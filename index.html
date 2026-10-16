@@ -1,0 +1,42 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>J2ME</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#12151b">
+  <link rel="stylesheet" href="style/index.css">
+  <script src="config/i18n.js"></script>
+</head>
+<body>
+  <header>
+    <h1>J2ME</h1>
+    <div class="actions">
+      <button id="about" class="ghost-btn" type="button" title="Об эмуляторе" data-en-title="About">?</button>
+      <label class="btn"><span data-en="Add .jar">Добавить .jar</span><input id="upload" type="file" accept=".jar" multiple hidden></label>
+    </div>
+  </header>
+  <main id="apps"></main>
+  <div id="about-box" hidden>
+    <div class="about">
+      <div class="about-head">
+        <b data-en="J2ME in the browser">J2ME в браузере</b>
+        <button class="about-close" type="button" title="Закрыть" data-en-title="Close">✕</button>
+      </div>
+      <p data-en="An emulator of games and apps for keypad phones (Java ME, MIDP 2.0). Runs right in the browser on a computer or a smartphone.">Эмулятор игр и приложений для кнопочных телефонов (Java ME, MIDP 2.0). Работает прямо в браузере — на компьютере и смартфоне.</p>
+      <ul>
+        <li data-en="Add a .jar with the button or drop the file — it is stored in this browser.">Добавьте .jar кнопкой или перетащите файл — он сохранится в этом браузере.</li>
+        <li data-en="⋮ on an icon: clear data, reset settings, delete.">⋮ на иконке — очистить данные, сбросить настройки, удалить.</li>
+        <li data-en="⚙ in a game: screen size, scale, keypad, platform, phone files.">⚙ в игре — размер экрана, масштаб, клавиатура, платформа, файлы телефона.</li>
+        <li data-en="PC keyboard: arrows and Enter — joystick, Q/E — soft keys, 0–9 * # — digits, Backspace — C, Esc — Back.">Клавиатура ПК: стрелки и Enter — джойстик, Q/E — софт-клавиши, 0–9 * # — цифры, Backspace — C, Esc — Назад.</li>
+        <li data-en="Bluetooth games are played online: create a room and send its name and password to a friend.">Bluetooth-игры работают по сети: создайте комнату и передайте другу её название и пароль.</li>
+      </ul>
+      <p class="about-foot" data-en="Based on pluotsorbet by Mozilla.">Основан на pluotsorbet от Mozilla.</p>
+    </div>
+  </div>
+  <p id="empty" hidden data-en="Add a .jar with the button above or drop a file here.">Добавьте .jar кнопкой выше или перетащите файл сюда.</p>
+  <script src="config/settings.js"></script>
+  <script src="config/localjars.js"></script>
+  <script src="index.js"></script>
+</body>
+</html>
