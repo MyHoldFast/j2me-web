@@ -151,8 +151,25 @@
     setTimeout(function () { node.classList.remove('tap'); }, 160);
   }
 
-  // 虚拟按键：多指各自独立（pointerId -> code）
+  // 虚拟按键：多指各自独立（pointerId -> code）；长按连发（对齐 j2me-web 手感参数，MR 平台无 keyState 查询，
+  // 游戏持续移动依赖平台重复下发 PRESS —— 真机行为如此）
   var heldPtr = {};
+  var reps = {};  // pointerId -> {t1, iv}
+  var REPEAT_DELAY = 450, REPEAT_INTERVAL = 100;
+  if (new URLSearchParams(location.search).get('repeat') === '0') { REPEAT_DELAY = 0; }
+  function stopRepeat(pid) {
+    var r = reps[pid];
+    if (r) { clearTimeout(r.t1); clearInterval(r.iv); delete reps[pid]; }
+  }
+  function startRepeat(pid, code) {
+    if (!REPEAT_DELAY) return;
+    stopRepeat(pid);
+    reps[pid] = {
+      t1: setTimeout(function () {
+        reps[pid].iv = setInterval(function () { cEvent(0, code); }, REPEAT_INTERVAL);
+      }, REPEAT_DELAY)
+    };
+  }
   function bindKey(id) {
     var node = document.getElementById(id);
     if (!node || KEYCODES[id] === undefined) return;
@@ -163,11 +180,13 @@
       heldPtr[e.pointerId] = code;
       cEvent(0, code);
       tapFx(node);
+      startRepeat(e.pointerId, code);
       try { node.setPointerCapture(e.pointerId); } catch (_) {}
     });
     var up = function (e) {
       if (heldPtr[e.pointerId] !== code) return;
       delete heldPtr[e.pointerId];
+      stopRepeat(e.pointerId);
       cEvent(1, code);
     };
     node.addEventListener('pointerup', up);
