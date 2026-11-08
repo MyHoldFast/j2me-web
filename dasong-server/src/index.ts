@@ -1,0 +1,2 @@
+import {config} from './config.js'; import {openDb} from './storage/db.js'; import {Repo} from './storage/repository.js'; import {createServer} from './protocol/http.js';
+const c=config(); const db=openDb(c.database); const server=createServer(new Repo(db),c.version); server.listen(c.port,c.host,()=>console.log(`dasong-server listening on http://${c.host}:${c.port}`)); process.on('SIGINT',()=>server.close(()=>{db.close();process.exit(0)}));
