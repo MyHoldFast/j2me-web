@@ -173,21 +173,31 @@
   }
   Object.keys(KEYCODES).forEach(bindKey);
 
-  // 物理键盘
+  // 物理键盘：emscripten SDL 路径已内置处理方向/确认/数字/软键/挂机（vmrp main.c keyEvent），
+  // 桥接会与之重复投递（游戏收到两次 press，菜单选择跳两格回到原位，表现为"方向键失灵"）。
+  // 因此物理键只做三件事：防滚动默认行为、补 SDL 未映射的键（Backspace/＊/#）、对话框打开时完全放行。
+  function physCode(e) {
+    return PHYS[e.key] !== undefined ? PHYS[e.key] : PHYS[e.code];
+  }
   document.addEventListener('keydown', function (e) {
-    var code = PHYS[e.key] !== undefined ? PHYS[e.key] : PHYS[e.code];
-    if (code === undefined || e.repeat) return;
+    var code = physCode(e);
+    if (code === undefined) return;
+    if (dialog.classList.contains('show')) return;  // 输入框打开时不拦截，让 textarea 正常打字
     e.preventDefault();
-    cEvent(0, code);
-    var node = document.getElementById(
-      Object.keys(KEYCODES).filter(function (k) { return KEYCODES[k] === code; })[0]);
-    if (node) tapFx(node);
+    if (e.repeat) return;
+    // SDL 未映射的键才走桥：Backspace→清除(23)，'*'(10)，'#'(11)
+    if (e.key === 'Backspace') cEvent(0, 23);
+    else if (e.key === '*' || e.key === '-') cEvent(0, 10);
+    else if (e.key === '#' || e.key === '=') cEvent(0, 11);
   });
   document.addEventListener('keyup', function (e) {
-    var code = PHYS[e.key] !== undefined ? PHYS[e.key] : PHYS[e.code];
+    var code = physCode(e);
     if (code === undefined) return;
+    if (dialog.classList.contains('show')) return;
     e.preventDefault();
-    cEvent(1, code);
+    if (e.key === 'Backspace') cEvent(1, 23);
+    else if (e.key === '*' || e.key === '-') cEvent(1, 10);
+    else if (e.key === '#' || e.key === '=') cEvent(1, 11);
   });
 
   /* ---------- 画布等比缩放 ---------- */
