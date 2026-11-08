@@ -1,0 +1,432 @@
+<!doctype html>
+<html>
+
+<head>
+  <meta charset="UTF-8">
+  <link rel="icon" href="data:,">
+  <title>冒泡社区</title>
+  <link rel="stylesheet" type="text/css" href="style/main.css">
+  <link rel="stylesheet" type="text/css" href="style/feedback.css">
+  <meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#12151b">
+  <script src="config/i18n.js"></script>
+  <script src="ui-feedback.js"></script>
+  <!-- 冒泡内核（vmrp wasm）：midi 合成器在前，VM 胶水在 body 末尾 async 加载 -->
+  <script src="maopao/vmrp_v1.0/midi.js"></script>
+  <style>
+    /* —— 手机壳内嵌 MRP 画布：240x320 等比缩放 —— */
+    #display { background: #000; }
+    #canvas {
+      width: 240px; height: 320px;
+      image-rendering: pixelated;
+      background-color: black;
+      display: block;
+    }
+    /* —— MRP 对话框/输入框（vmrp js_dialog/js_edit 回调）—— */
+    #mrp-dialog {
+      display: none; flex-direction: column;
+      position: absolute; inset: 0;
+      background: #fff; color: #111; z-index: 9;
+      font-family: -apple-system, "PingFang SC", sans-serif;
+    }
+    #mrp-dialog.show { display: flex; }
+    #mrp-dialog h2 {
+      text-align: center; margin: 0; padding: 6px 8px; font-size: 1em;
+      border-bottom: 1px solid #999; white-space: nowrap; overflow: hidden;
+    }
+    #mrp-dialog textarea {
+      flex: 1; border: 0; resize: none; outline: none;
+      font-size: 1em; padding: 6px;
+    }
+    #mrp-dialog .bar {
+      display: flex; justify-content: space-between; align-items: center;
+      border-top: 1px solid #999; padding: 4px 8px;
+    }
+    #mrp-dialog .bar button { padding: 6px 16px; }
+    #mrp-dialog .bar span { color: #888; font-size: 12px; }
+    /* 加载态 */
+    #mrp-loading {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 10px;
+      background: #000; color: #9fb6d8; z-index: 8; font-size: 14px;
+    }
+    #mrp-loading.hide { display: none; }
+    #mrp-loading progress { width: 70%; }
+  </style>
+</head>
+
+<body>
+  <div id="display-container">
+    <div id="display">
+      <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+      <div id="mrp-loading">
+        <div id="mrp-loading-text">正在启动冒泡社区…</div>
+        <progress id="mrp-progress" value="0" max="100"></progress>
+      </div>
+      <div id="mrp-dialog">
+        <h2 id="mrp-dialog-title">标题</h2>
+        <textarea id="mrp-dialog-text"></textarea>
+        <div class="bar">
+          <button id="mrp-dialog-ok" type="button">确定</button>
+          <span id="mrp-dialog-info"></span>
+          <button id="mrp-dialog-cancel" type="button">取消</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="keypad">
+    <div id="nav">
+      <button id="choice" class="key soft" title="左软键"></button>
+      <div id="dpad">
+        <button id="up" class="key dir"></button>
+        <button id="left" class="key dir"></button>
+        <button id="ok" class="key"></button>
+        <button id="right" class="key dir"></button>
+        <button id="down" class="key dir"></button>
+      </div>
+      <button id="back" class="key soft" title="右软键"></button>
+      <button id="ret" class="key mini" title="挂机键">↩</button>
+      <button id="clear" class="key mini" title="清除">C</button>
+    </div>
+    <div id="numpad">
+      <button id="num1" class="key"><b>1</b><i>.,?</i></button>
+      <button id="num2" class="key"><b>2</b><i>abc</i></button>
+      <button id="num3" class="key"><b>3</b><i>def</i></button>
+      <button id="num4" class="key"><b>4</b><i>ghi</i></button>
+      <button id="num5" class="key"><b>5</b><i>jkl</i></button>
+      <button id="num6" class="key"><b>6</b><i>mno</i></button>
+      <button id="num7" class="key"><b>7</b><i>pqrs</i></button>
+      <button id="num8" class="key"><b>8</b><i>tuv</i></button>
+      <button id="num9" class="key"><b>9</b><i>wxyz</i></button>
+      <button id="star" class="key"><b>*</b><i>+</i></button>
+      <button id="num0" class="key"><b>0</b><i>␣</i></button>
+      <button id="pound" class="key"><b>#</b><i>⇧</i></button>
+    </div>
+  </div>
+
+<script>
+/* =====================================================================
+ * maopao.html —— 冒泡(MRP)运行时的手机壳
+ * 复用 j2me-web 的手机外观(style/main.css+feedback.css)，内核换 vmrp wasm。
+ * 键码桥：j2me-web 按键 DOM -> Module._c_event(type, code, 0)
+ *   type: 0=按下 1=松开；code 按 MR 平台枚举(mrporting.h)：
+ *   0-9 数字, 10=*, 11=#, 12-15=方向, 16=挂机, 17/18=软键, 20=确认, 23=清除
+ * ===================================================================== */
+(function () {
+  var BASE = '/maopao';  // 本页由 j2me-web 服务，vmrp 资源挂在 /maopao/ 下
+
+  function qs(name) {
+    var m = location.search.substr(1).match(new RegExp('(^|&)' + name + '=([^&]*)(&|$)'));
+    return m ? decodeURIComponent(m[2]) : null;
+  }
+
+  // 游戏文件：?mrp=<文件名>（推荐）或 ?f=<完整路径>
+  var mrpFile = qs('mrp');
+  var f = qs('f') || (mrpFile ? BASE + '/public/mrps/' + mrpFile : null);
+  if (qs('title')) document.title = qs('title');
+
+  /* ---------- 键码桥 ---------- */
+  var KEYCODES = {
+    up: 12, down: 13, left: 14, right: 15, ok: 20,
+    choice: 17, back: 18, ret: 16, clear: 23,
+    star: 10, pound: 11,
+    num0: 0, num1: 1, num2: 2, num3: 3, num4: 4,
+    num5: 5, num6: 6, num7: 7, num8: 8, num9: 9
+  };
+  var PHYS = {
+    ArrowUp: 12, ArrowDown: 13, ArrowLeft: 14, ArrowRight: 15,
+    Enter: 20, q: 17, e: 18, Q: 17, E: 18,
+    Escape: 16, Backspace: 23,
+    '*': 10, '-': 10, '#': 11, '=': 11
+  };
+  for (var d = 0; d <= 9; d++) PHYS[String(d)] = d;
+
+  function cEvent(type, code) {
+    if (window.Module && Module._c_event) Module._c_event(type, code, 0);
+  }
+  function tapFx(node) {
+    node.classList.add('tap');
+    setTimeout(function () { node.classList.remove('tap'); }, 160);
+  }
+
+  // 虚拟按键：多指各自独立（pointerId -> code）
+  var heldPtr = {};
+  function bindKey(id) {
+    var node = document.getElementById(id);
+    if (!node || KEYCODES[id] === undefined) return;
+    var code = KEYCODES[id];
+    node.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      heldPtr[e.pointerId] = code;
+      cEvent(0, code);
+      tapFx(node);
+      try { node.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    var up = function (e) {
+      if (heldPtr[e.pointerId] !== code) return;
+      delete heldPtr[e.pointerId];
+      cEvent(1, code);
+    };
+    node.addEventListener('pointerup', up);
+    node.addEventListener('pointercancel', up);
+  }
+  Object.keys(KEYCODES).forEach(bindKey);
+
+  // 物理键盘
+  document.addEventListener('keydown', function (e) {
+    var code = PHYS[e.key] !== undefined ? PHYS[e.key] : PHYS[e.code];
+    if (code === undefined || e.repeat) return;
+    e.preventDefault();
+    cEvent(0, code);
+    var node = document.getElementById(
+      Object.keys(KEYCODES).filter(function (k) { return KEYCODES[k] === code; })[0]);
+    if (node) tapFx(node);
+  });
+  document.addEventListener('keyup', function (e) {
+    var code = PHYS[e.key] !== undefined ? PHYS[e.key] : PHYS[e.code];
+    if (code === undefined) return;
+    e.preventDefault();
+    cEvent(1, code);
+  });
+
+  /* ---------- 画布等比缩放 ---------- */
+  var canvas = document.getElementById('canvas');
+  function fit() {
+    var box = document.getElementById('display-container');
+    if (!box) return;
+    var s = Math.min(box.clientWidth / 240, box.clientHeight / 320);
+    if (!isFinite(s) || s <= 0) s = 1;
+    canvas.style.width = Math.floor(240 * s) + 'px';
+    canvas.style.height = Math.floor(320 * s) + 'px';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+
+  /* ---------- 对话框 / 文本（vmrp js_* 回调所需） ---------- */
+  var MR_DIALOG_EVENT = 6, MR_DIALOG_KEY_OK = 0, MR_DIALOG_KEY_CANCEL = 1;
+  var MR_DIALOG_OK = 0, MR_DIALOG_OK_CANCEL = 1, MR_DIALOG_CANCEL = 2;
+  var MR_EDIT_NUMERIC = 1, MR_EDIT_PASSWORD = 2;
+  var dialog = document.getElementById('mrp-dialog');
+  var dlgTitle = document.getElementById('mrp-dialog-title');
+  var dlgText = document.getElementById('mrp-dialog-text');
+  var dlgOk = document.getElementById('mrp-dialog-ok');
+  var dlgCancel = document.getElementById('mrp-dialog-cancel');
+  var dlgInfo = document.getElementById('mrp-dialog-info');
+  var dlgEditAble = false, dlgMax = 0;
+
+  function getUnicodeStr(p) {
+    var i = p / 2, arr = [];
+    if (!window.Module || !Module.HEAPU16) return '';
+    while (Module.HEAPU16[i]) {
+      var v = Module.HEAPU16[i];
+      arr.push(String.fromCharCode((v >> 8 | v << 8) & 0xffff));
+      i++;
+    }
+    return arr.join('');
+  }
+  function getDialogText() {
+    var s = dlgText.value.replace(/\r\n/g, '\n').replace(/\n/g, '\r\n');
+    return s;
+  }
+  function updateDialogInfo() {
+    var len = getDialogText().length;
+    dlgInfo.textContent = len + '/' + dlgMax;
+    dlgInfo.style.color = len > dlgMax ? 'red' : '#888';
+  }
+  function dialogOpen(title, text, keyType, editAble, editType, maxSize) {
+    if (!window.Module) return 0;
+    Module._setEventEnable(false);
+    dlgEditAble = !!editAble; dlgMax = maxSize || 0;
+    dlgTitle.textContent = getUnicodeStr(title);
+    dlgText.value = getUnicodeStr(text);
+    dlgText.readOnly = !editAble;
+    dlgText.type = (editType == MR_EDIT_PASSWORD) ? 'password'
+      : (editType == MR_EDIT_NUMERIC) ? 'number' : 'text';
+    dlgOk.style.visibility = (keyType == MR_DIALOG_CANCEL) ? 'hidden' : 'visible';
+    dlgCancel.style.visibility = (keyType == MR_DIALOG_OK) ? 'hidden' : 'visible';
+    dlgOk.onclick = dlgCancel.onclick = null;
+    if (keyType == MR_DIALOG_OK_CANCEL || keyType == MR_DIALOG_OK) {
+      dlgOk.onclick = function () {
+        if (editAble && getDialogText().length > dlgMax) return;
+        dlgText.readOnly = true;
+        Module._c_event(MR_DIALOG_EVENT, MR_DIALOG_KEY_OK, 0);
+      };
+    }
+    if (keyType == MR_DIALOG_OK_CANCEL || keyType == MR_DIALOG_CANCEL) {
+      dlgCancel.onclick = function () {
+        Module._c_event(MR_DIALOG_EVENT, MR_DIALOG_KEY_CANCEL, 0);
+      };
+    }
+    if (editAble) dlgText.oninput = updateDialogInfo;
+    else dlgText.oninput = null;
+    updateDialogInfo();
+    dialog.classList.add('show');
+    return 1234;
+  }
+  function dialogClose() {
+    dialog.classList.remove('show');
+    dlgOk.onclick = dlgCancel.onclick = null;
+    if (window.Module) Module._setEventEnable(true);
+  }
+  window.js_dialogCreate = function (title, text, type) {
+    return dialogOpen(title, text, type, false, 0, 0);
+  };
+  window.js_dialogRelease = function () { dialogClose(); return 0; };
+  window.js_dialogRefresh = function (handle, title, text, keyType) {
+    dlgTitle.textContent = getUnicodeStr(title);
+    dlgText.value = getUnicodeStr(text);
+    if (keyType == -1) return 0;
+    dlgOk.style.visibility = 'hidden';
+    dlgCancel.style.visibility = 'hidden';
+    dlgOk.onclick = dlgCancel.onclick = null;
+    if (keyType == MR_DIALOG_OK_CANCEL || keyType == MR_DIALOG_OK) {
+      dlgOk.style.visibility = 'visible';
+      dlgOk.onclick = function () { Module._c_event(MR_DIALOG_EVENT, MR_DIALOG_KEY_OK, 0); };
+    }
+    if (keyType == MR_DIALOG_OK_CANCEL || keyType == MR_DIALOG_CANCEL) {
+      dlgCancel.style.visibility = 'visible';
+      dlgCancel.onclick = function () { Module._c_event(MR_DIALOG_EVENT, MR_DIALOG_KEY_CANCEL, 0); };
+    }
+    return 0;
+  };
+  window.js_textCreate = function (title, text, type) {
+    return dialogOpen(title, text, type, false, 0, 0);
+  };
+  window.js_textRelease = function () { dialogClose(); return 0; };
+  window.js_textRefresh = function (handle, title, text) {
+    dlgTitle.textContent = getUnicodeStr(title);
+    dlgText.value = getUnicodeStr(text);
+    return 0;
+  };
+  window.js_editCreate = function (title, text, type, maxSize) {
+    return dialogOpen(title, text, MR_DIALOG_OK_CANCEL, true, type, maxSize);
+  };
+  window.js_editRelease = function () { dialogClose(); return 0; };
+  var holdTextMem = 0;
+  window.js_editGetText = function () {
+    var str = getDialogText();
+    var len = str.length + 1;
+    if (holdTextMem != 0 && Module._my_freeExt) Module._my_freeExt(holdTextMem);
+    holdTextMem = 0;
+    if (Module._my_mallocExt) {
+      holdTextMem = Module._my_mallocExt(len * 2);
+      if (holdTextMem != 0) {
+        var ptr = holdTextMem;
+        for (var a = 0; a < str.length; a++) {
+          var v = str.charCodeAt(a);
+          Module.HEAPU8[ptr++] = (v >> 8) & 0xff;
+          Module.HEAPU8[ptr++] = v & 0xff;
+        }
+        Module.HEAPU8[ptr++] = 0;
+        Module.HEAPU8[ptr] = 0;
+      }
+    }
+    return holdTextMem;
+  };
+
+  /* ---------- 音频 / 振动 ---------- */
+  var midi = null;
+  try { midi = MidiPlayer(); } catch (e) { midi = null; }
+  window.js_playSound = function (type, data, dataLen, loop) {
+    if (type == 0 && midi) {           // MR_SOUND_MIDI
+      try { midi.play(Module.HEAPU8.slice(data, data + dataLen).buffer, loop); } catch (e) {}
+    }
+    // WAV/MP3：上游网页版也未实现，仅记日志
+    return 0;
+  };
+  window.js_stopSound = function () {
+    if (midi) { try { midi.stop(); } catch (e) {} }
+    return 0;
+  };
+  var shakeTimer = 0;
+  window.js_startShake = function (ms) {
+    var start = Date.now();
+    shakeTimer = setInterval(function () {
+      if (Date.now() - start >= ms) {
+        clearInterval(shakeTimer); shakeTimer = 0;
+        canvas.style.marginLeft = '';
+        return;
+      }
+      canvas.style.marginLeft = canvas.style.marginLeft === '-2px' ? '2px' : '-2px';
+    }, 40);
+    return 0;
+  };
+  window.js_stopShake = function () {
+    if (shakeTimer) { clearInterval(shakeTimer); shakeTimer = 0; }
+    canvas.style.marginLeft = '';
+    return 0;
+  };
+
+  /* ---------- 加载态 ---------- */
+  var loading = document.getElementById('mrp-loading');
+  var loadingText = document.getElementById('mrp-loading-text');
+  var progress = document.getElementById('mrp-progress');
+
+  /* ---------- Module 配置 + FS 预载 ---------- */
+  window.Module = {
+    preRun: [],
+    postRun: [
+      function () {
+        loading.classList.add('hide');
+        fit();
+      }
+    ],
+    print: function (t) { console.log(t); },
+    printErr: function (t) { console.error(t); },
+    canvas: canvas,
+    setStatus: function (text) {
+      if (!text) return;
+      var m = text.match(/([^(]+)\((\d+(\.\d+)?)\/(\d+)\)/);
+      if (m) {
+        progress.value = parseFloat(m[2]) * 100;
+        progress.max = parseFloat(m[4]) * 100;
+        loadingText.textContent = '下载内核中…';
+      } else {
+        loadingText.textContent = text;
+      }
+    },
+    totalDependencies: 0,
+    monitorRunDependencies: function (left) {
+      this.totalDependencies = Math.max(this.totalDependencies, left);
+      loadingText.textContent = left ? '准备文件…(' + (this.totalDependencies - left) + '/' + this.totalDependencies + ')' : '下载完成';
+    }
+  };
+  window.onerror = function () {
+    loading.classList.remove('hide');
+    loadingText.textContent = '启动失败，请看浏览器控制台';
+    if (window.toast) toast('冒泡内核启动失败', false);
+  };
+
+  if (!f) {
+    loadingText.textContent = '缺少游戏参数：用 ?mrp=<文件名>.mrp 打开';
+  } else {
+    Module.preRun.push(function () {
+      var FS_ROOT = BASE + '/vmrp_v1.0/fs';
+      var dirs = ['/mythroad', '/mythroad/plugins', '/mythroad/plugins/ose', '/mythroad/system'];
+      var files = [
+        '/mythroad/dsm_gm.mrp', '/mythroad/mpc.mrp', '/mythroad/ydqtwo.mrp',
+        '/mythroad/plugins/netpay.mrp', '/mythroad/plugins/flaengine.mrp',
+        '/mythroad/plugins/ose/brwcore.mrp',
+        '/mythroad/system/gb12.uc2', '/mythroad/system/gb16.uc2',
+        '/cfunction.ext'
+      ];
+      dirs.forEach(function (v) { FS.mkdir(v); });
+      files.forEach(function (v) {
+        var parent = v.substring(0, v.lastIndexOf('/'));
+        var name = v.substring(v.lastIndexOf('/') + 1);
+        if (name === 'dsm_gm.mrp') {
+          FS.createPreloadedFile(parent, name, f, true, true);   // 游戏本体
+        } else {
+          FS.createPreloadedFile(parent, name, FS_ROOT + v, true, true);
+        }
+      });
+    });
+    Module.setStatus('Downloading...');
+  }
+})();
+</script>
+<script async src="maopao/vmrp_v1.0/vmrp.js"></script>
+</body>
+
+</html>
