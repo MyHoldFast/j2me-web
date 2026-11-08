@@ -11,6 +11,8 @@
   <meta name="theme-color" content="#12151b">
   <script src="config/i18n.js"></script>
   <script src="ui-feedback.js"></script>
+  <!-- 虚拟键盘手势内核（与 j2me keymap.js 共用的 SSOT） -->
+  <script src="touchpad.js"></script>
   <!-- 冒泡内核（vmrp wasm）：midi 合成器在前，VM 胶水在 body 末尾 async 加载 -->
   <script src="maopao/vmrp_v1.0/midi.js"></script>
   <style>
@@ -156,48 +158,32 @@
     setTimeout(function () { node.classList.remove('tap'); }, 160);
   }
 
-  // 虚拟按键：多指各自独立（pointerId -> code）；长按连发（对齐 j2me-web 手感参数，MR 平台无 keyState 查询，
-  // 游戏持续移动依赖平台重复下发 PRESS —— 真机行为如此）
-  var heldPtr = {};
-  var reps = {};  // pointerId -> {t1, iv}
+  // 虚拟按键：与 j2me 共用 Touchpad 手势内核（touchpad.js，SSOT）——
+  // 滑动切向、滞回防抖、斜向双键、中心确认、.down 按住高亮、震动、连发、防卡键。
+  // 本页只提供 MR 平台交付层：键码(12-15/20/17/18/16/23/10/11/0-9) -> c_event。
+  // 连发参数与 j2me 默认一致（450ms 延迟 / 100ms 间隔），?repeat=0 关闭。
   var REPEAT_DELAY = 450, REPEAT_INTERVAL = 100;
   if (new URLSearchParams(location.search).get('repeat') === '0') { REPEAT_DELAY = 0; }
-  function stopRepeat(pid) {
-    var r = reps[pid];
-    if (r) { clearTimeout(r.t1); clearInterval(r.iv); delete reps[pid]; }
-  }
-  function startRepeat(pid, code) {
-    if (!REPEAT_DELAY) return;
-    stopRepeat(pid);
-    reps[pid] = {
-      t1: setTimeout(function () {
-        reps[pid].iv = setInterval(function () { cEvent(0, code); }, REPEAT_INTERVAL);
-      }, REPEAT_DELAY)
-    };
-  }
-  function bindKey(id) {
-    var node = document.getElementById(id);
-    if (!node || KEYCODES[id] === undefined) return;
-    var code = KEYCODES[id];
-    node.addEventListener('pointerdown', function (e) {
-      e.preventDefault();
-      try { canvas.focus(); } catch (_) {}   // 键盘焦点归位到游戏画面
-      heldPtr[e.pointerId] = code;
-      cEvent(0, code);
-      tapFx(node);
-      startRepeat(e.pointerId, code);
-      try { node.setPointerCapture(e.pointerId); } catch (_) {}
-    });
-    var up = function (e) {
-      if (heldPtr[e.pointerId] !== code) return;
-      delete heldPtr[e.pointerId];
-      stopRepeat(e.pointerId);
-      cEvent(1, code);
-    };
-    node.addEventListener('pointerup', up);
-    node.addEventListener('pointercancel', up);
-  }
-  Object.keys(KEYCODES).forEach(bindKey);
+  var phone = window.matchMedia && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 800;
+  Touchpad.bind({
+    buttons: KEYCODES,
+    sink: {
+      press: function (code) { cEvent(0, code); },
+      release: function (code) { cEvent(1, code); },
+      repeat: function (code) { cEvent(0, code); }  // MR 平台无 keyState 查询，连发即重复 PRESS（真机行为）
+    },
+    feedback: {
+      vibrate: phone ? 10 : 0,
+      keyRepeat: REPEAT_DELAY !== 0,
+      repeatDelay: REPEAT_DELAY || 450,
+      repeatInterval: REPEAT_INTERVAL,
+      dpadOk: 'press',
+      okHold: 200,
+      tapMs: 240
+    },
+    exclude: '#mrp-dialog',
+    onActivate: function () { try { canvas.focus(); } catch (_) {} }
+  });
 
   // code -> DOM 按钮反查（物理键按下时点亮对应虚拟键，作为"按键已收到"的视觉反馈）
   var CODE2ID = {};
