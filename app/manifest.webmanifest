@@ -1,6 +1,6 @@
 {
-  "name": "老游戏复活馆",
-  "short_name": "复活馆",
+  "name": "小潮霸王",
+  "short_name": "小潮霸王",
   "description": "J2ME 与冒泡(MRP) 按键手机游戏，在浏览器里复活",
   "id": "/app/",
   "start_url": "/app/",

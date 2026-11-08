@@ -43,6 +43,23 @@
   <script type="text/javascript" src="touchpad.js"></script>
   <script type="text/javascript" src="keymap.js"></script>
 
+  <script>
+  /* 沙箱边界：MIDlet 退出时 bld/main-all.js 的 showExitScreen() 会
+   * window.location.href = "index.html"——在启动器的 iframe 里这会劫持 iframe 导航，
+   * 把整个启动器套娃渲染进来。iframe 场景改为 postMessage 通知父层（React Player
+   * 收到 revival-exit 自动返回大厅）；顶层直接打开时保留旧行为（退回大厅）。
+   * 须在 defer 的 main-all.js 执行完之后覆盖，故挂 DOMContentLoaded。 */
+  (function () {
+    window.addEventListener('DOMContentLoaded', function () {
+      if (window.top === window.self) return;
+      window.showExitScreen = function () {
+        try { if (typeof myflushAll === 'function') myflushAll(); } catch (e) {}
+        window.parent.postMessage({ type: 'revival-exit' }, window.location.origin);
+      };
+    });
+  })();
+  </script>
+
 </head>
 
 <body>
