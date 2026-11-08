@@ -23,6 +23,11 @@
       display: block;
     }
     #canvas:focus { outline: none; }
+    /* 修复方向键点击失效：main.css 中 #choice/#back/#ret/#clear 是 50%×50% 绝对定位块
+       （z-index:2），用 mask: radial-gradient 只裁剪“绘制”，不裁剪“命中测试”，
+       其完整矩形命中区压住 #dpad 四角（z-index:1）——点方向键实际命中软键/清除键。
+       把 #dpad 提到软键之上，可见圆形区域内点击归 dpad；软键可见的角部环带仍可点击。 */
+    #dpad { z-index: 3; }
     /* —— MRP 对话框/输入框（vmrp js_dialog/js_edit 回调）—— */
     #mrp-dialog {
       display: none; flex-direction: column;
