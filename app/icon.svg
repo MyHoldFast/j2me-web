@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1c2530"/>
+      <stop offset="1" stop-color="#0d1117"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#bg)"/>
+  <!-- 按键手机轮廓 -->
+  <rect x="156" y="72" width="200" height="368" rx="28" fill="#242c38" stroke="#4da3ff" stroke-width="8"/>
+  <!-- 屏幕 -->
+  <rect x="180" y="108" width="152" height="176" rx="8" fill="#0b1e33"/>
+  <!-- 屏幕里的像素微笑 -->
+  <rect x="212" y="160" width="16" height="16" fill="#4da3ff"/>
+  <rect x="284" y="160" width="16" height="16" fill="#4da3ff"/>
+  <rect x="216" y="216" width="12" height="12" fill="#3fd08c"/>
+  <rect x="230" y="228" width="24" height="12" fill="#3fd08c"/>
+  <rect x="256" y="228" width="24" height="12" fill="#3fd08c"/>
+  <rect x="282" y="216" width="12" height="12" fill="#3fd08c"/>
+  <!-- 导航圆键 -->
+  <circle cx="256" cy="330" r="34" fill="#313b4a"/>
+  <rect x="248" y="314" width="16" height="10" fill="#8fa3bd"/>
+  <rect x="248" y="336" width="16" height="10" fill="#8fa3bd"/>
+  <rect x="240" y="324" width="10" height="16" fill="#8fa3bd"/>
+  <rect x="262" y="324" width="10" height="16" fill="#8fa3bd"/>
+  <!-- 数字键 -->
+  <g fill="#3a4556">
+    <rect x="188" y="384" width="30" height="18" rx="4"/>
+    <rect x="241" y="384" width="30" height="18" rx="4"/>
+    <rect x="294" y="384" width="30" height="18" rx="4"/>
+  </g>
+</svg>
