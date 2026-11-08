@@ -22,6 +22,7 @@
       background-color: black;
       display: block;
     }
+    #canvas:focus { outline: none; }
     /* —— MRP 对话框/输入框（vmrp js_dialog/js_edit 回调）—— */
     #mrp-dialog {
       display: none; flex-direction: column;
@@ -158,6 +159,7 @@
     var code = KEYCODES[id];
     node.addEventListener('pointerdown', function (e) {
       e.preventDefault();
+      try { canvas.focus(); } catch (_) {}   // 键盘焦点归位到游戏画面
       heldPtr[e.pointerId] = code;
       cEvent(0, code);
       tapFx(node);
@@ -173,9 +175,13 @@
   }
   Object.keys(KEYCODES).forEach(bindKey);
 
+  // code -> DOM 按钮反查（物理键按下时点亮对应虚拟键，作为"按键已收到"的视觉反馈）
+  var CODE2ID = {};
+  Object.keys(KEYCODES).forEach(function (k) { CODE2ID[KEYCODES[k]] = k; });
+
   // 物理键盘：emscripten SDL 路径已内置处理方向/确认/数字/软键/挂机（vmrp main.c keyEvent），
   // 桥接会与之重复投递（游戏收到两次 press，菜单选择跳两格回到原位，表现为"方向键失灵"）。
-  // 因此物理键只做三件事：防滚动默认行为、补 SDL 未映射的键（Backspace/＊/#）、对话框打开时完全放行。
+  // 因此物理键只做三件事：防滚动默认行为 + 按键视觉反馈、补 SDL 未映射的键（Backspace/＊/#）、对话框打开时完全放行。
   function physCode(e) {
     return PHYS[e.key] !== undefined ? PHYS[e.key] : PHYS[e.code];
   }
@@ -184,6 +190,8 @@
     if (code === undefined) return;
     if (dialog.classList.contains('show')) return;  // 输入框打开时不拦截，让 textarea 正常打字
     e.preventDefault();
+    var node = CODE2ID[code] && document.getElementById(CODE2ID[code]);
+    if (node) tapFx(node);
     if (e.repeat) return;
     // SDL 未映射的键才走桥：Backspace→清除(23)，'*'(10)，'#'(11)
     if (e.key === 'Backspace') cEvent(0, 23);
@@ -379,6 +387,7 @@
     postRun: [
       function () {
         loading.classList.add('hide');
+        try { canvas.focus(); } catch (_) {}
         fit();
       }
     ],
