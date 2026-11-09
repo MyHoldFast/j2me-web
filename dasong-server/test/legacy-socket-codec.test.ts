@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {encodeLegacySocketBatch, encodeLegacySocketHandshake} from '../src/protocol/legacy-socket-codec.js';
+import {decodeLegacySocketBatch, encodeLegacySocketBatch, encodeLegacySocketHandshake} from '../src/protocol/legacy-socket-codec.js';
 
 describe('confirmed legacy socket framing', () => {
   it('builds the CONNECT handshake and rr mode for a user-agent', () => {
@@ -10,5 +10,6 @@ describe('confirmed legacy socket framing', () => {
     const result = encodeLegacySocketBatch(['<getua>0'], {prefix: Buffer.from([1, 2, 3, 4]), lcg: 0});
     expect(result.payload?.toString('hex')).toBe('0102030400123c5b3e4a3f5e60505a');
     expect(result.remaining).toEqual([]);
+    expect(decodeLegacySocketBatch(result.payload!, {prefix: Buffer.from([1, 2, 3, 4]), lcg: 0}).lines).toEqual(['<getua>0']);
   });
 });
