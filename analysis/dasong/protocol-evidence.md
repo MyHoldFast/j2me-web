@@ -37,6 +37,30 @@
 - 响应码使用 `200` 和 `204` 分支处理；读取内容前后存在自定义二进制处理方法。
 - 另有 `StreamConnection` 分支，说明客户端可能支持长连接/流式连接，但具体 URL、帧边界和握手仍为 **UNKNOWN**。
 
+### `O0OOOO.O0000O0()[B` 请求体构造
+
+等级：**CONFIRMED**。
+
+- 通过 `ByteArrayOutputStream` 构造请求体。
+- 初始写入两个 `0x00` 字节。
+- 从共享 `Vector` 取字符串，使用 `UTF-8` 编码。
+- 每条字符串以 `0x0A` 分隔；单次批量长度比较常量 `0x200`（512）字节。
+- 批量完成后计算长度/计数并写回共享状态，随后由 `O00OOO()` 以 `application/octet-stream` POST。
+- 不能仅凭该方法确定两个初始字节的字段含义、后续计数的端序或 payload 是否另有压缩/加密。
+
+这说明主链路不是当前本地 JSON 协议可以直接兼容的文本 API；下一步应优先恢复 `Vector` 入队调用者和 `O0OOOO.OOOOO([B)` 响应解析器。
+
+### `O0OOOO.OOOOO([B)V` 响应解析器
+
+等级：**CONFIRMED**。
+
+- 先按收到的 byte 数更新 `downtraffic` 统计。
+- 输入按 byte 索引扫描，并调用 3 个自定义 byte/边界解析方法：`O00O0OO([B,I)I`、`O0OO00O([B,I)I`、`OOOOOO([B,I)I`。
+- 将解析出的片段复制到新 byte array，优先用 `UTF-8` 构造 `String`，失败时回退到平台默认构造。
+- 删除片段中的 `0x0A`，执行 `trim()`，再放入共享 `Vector`。
+- 解析器存在多个特殊 byte 分支（包括 `0xEF`、`0xC0` 等比较常量）；这些分支的确切含义需要结合 3 个边界解析方法继续确认。
+- 因此响应至少是“二进制帧中包含可拆分文本片段”的混合格式；不能把整个 HTTP response 当作单个 UTF-8 文本。
+
 ### `O00OO.OOOOO0(String)`
 
 等级：**CONFIRMED**，但与主游戏登录链路的关系 **UNKNOWN**。

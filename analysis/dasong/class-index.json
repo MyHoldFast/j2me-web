@@ -70,6 +70,9 @@
           "descriptor": "()V",
           "access": 1,
           "codeLength": 5,
+          "calls": [
+            "javax/microedition/midlet/MIDlet.<init>()V"
+          ],
           "networkReferences": []
         },
         {
@@ -77,6 +80,7 @@
           "descriptor": "(Z)V",
           "access": 1,
           "codeLength": 1,
+          "calls": [],
           "networkReferences": []
         },
         {
@@ -84,6 +88,7 @@
           "descriptor": "()V",
           "access": 1,
           "codeLength": 1,
+          "calls": [],
           "networkReferences": []
         },
         {
@@ -91,6 +96,23 @@
           "descriptor": "()V",
           "access": 1,
           "codeLength": 134,
+          "calls": [
+            "Heart2.notifyDestroyed()V",
+            "Heart2.platformRequest(Ljava/lang/String;)Z",
+            "O00O000.O0OO000()V",
+            "O00O000.OOO0LO0OO00O;",
+            "O00O000.OOO0O0I",
+            "O0OO00O.OO00O(Ljava/lang/Object;I)Ljava/lang/Object;",
+            "java/lang/String.charAt(I)C",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;",
+            "javax/microedition/lcdui/Alert.<init>(Ljava/lang/String;)V",
+            "javax/microedition/lcdui/Alert.setString(Ljava/lang/String;)V",
+            "javax/microedition/lcdui/Alert.setTimeout(I)V",
+            "javax/microedition/lcdui/Display.getDisplay(Ljavax/microedition/midlet/MIDlet;)Ljavax/microedition/lcdui/Display;",
+            "javax/microedition/lcdui/Display.setCurrent(Ljavax/microedition/lcdui/Displayable;)V"
+          ],
           "networkReferences": []
         }
       ],
@@ -107,6 +129,19 @@
           "descriptor": "()V",
           "access": 1,
           "codeLength": 158,
+          "calls": [
+            "O0000.O00OO[Ljava/lang/String;",
+            "O00O000.O0000LO00OO;",
+            "O00O000.OOO0LO0OO00O;",
+            "O00O000.OOO0O0I",
+            "O00OO.O0OO000Ljava/util/Vector;",
+            "O0OO00O.OO00O(Ljava/lang/Object;I)Ljava/lang/Object;",
+            "java/lang/Object.<init>()V",
+            "java/lang/String.length()I",
+            "java/lang/String.substring(I)Ljava/lang/String;",
+            "java/lang/String.substring(II)Ljava/lang/String;",
+            "java/util/Vector.addElement(Ljava/lang/Object;)V"
+          ],
           "networkReferences": []
         },
         {
@@ -114,6 +149,15 @@
           "descriptor": "(I)I",
           "access": 17,
           "codeLength": 60,
+          "calls": [
+            "O00O000.O000O0OLjavax/microedition/midlet/MIDlet;",
+            "O00O000.O00OO00(Ljava/lang/String;)Ljava/lang/String;",
+            "O00O000.O0OO0OZ",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;",
+            "javax/microedition/midlet/MIDlet.platformRequest(Ljava/lang/String;)Z"
+          ],
           "networkReferences": []
         },
         {
@@ -121,6 +165,18 @@
           "descriptor": "(Ljavax/microedition/lcdui/Graphics;)V",
           "access": 17,
           "codeLength": 107,
+          "calls": [
+            "O0000.O00OO[Ljava/lang/String;",
+            "O00O000.O00OO0LO00O000;",
+            "O00O000.O0O0000I",
+            "O00O000.O0OO(Ljavax/microedition/lcdui/Graphics;Ljava/lang/String;Ljava/lang/String;Z)V",
+            "O00O000.O0OOO00I",
+            "O00O000.OO0OO0I",
+            "javax/microedition/lcdui/Graphics.drawString(Ljava/lang/String;III)V",
+            "javax/microedition/lcdui/Graphics.fillRect(IIII)V",
+            "javax/microedition/lcdui/Graphics.setClip(IIII)V",
+            "javax/microedition/lcdui/Graphics.setColor(I)V"
+          ],
           "networkReferences": []
         },
         {
@@ -128,6 +184,7 @@
           "descriptor": "(Ljava/util/Vector;)B",
           "access": 17,
           "codeLength": 2,
+          "calls": [],
           "networkReferences": []
         },
         {
@@ -135,6 +192,11 @@
           "descriptor": "([I)[I",
           "access": 17,
           "codeLength": 37,
+          "calls": [
+            "O0000.O0O0O00(I)I",
+            "O00O000.O0O([I)Z",
+            "O00O000.OO00O([I)Z"
+          ],
           "networkReferences": []
         }
       ],
@@ -150,6 +212,23 @@
           "descriptor": "()V",
           "access": 1,
           "codeLength": 102,
+          "calls": [
+            "O00OO.O00[Ljava/lang/String;",
+            "O00OO.O0OO000Ljava/util/Vector;",
+            "O00OO.O0OOOLOO00OO;",
+            "O00OO.O0OOOO0LOO00OO;",
+            "O00OO.OO000LOO00000;",
+            "O00OO.OO0OOI",
+            "O00OO.OO0OOLjava/util/Vector;",
+            "O00OO.OOLOOOOO;",
+            "OO00000.<init>()V",
+            "OO00000.O0O00()Ljava/lang/String;",
+            "OO00OO.<init>(I)V",
+            "OO00OO.O0O000I",
+            "OOOOO.<init>()V",
+            "java/lang/Object.<init>()V",
+            "java/util/Vector.<init>()V"
+          ],
           "networkReferences": []
         },
         {
@@ -157,6 +236,33 @@
           "descriptor": "(I)I",
           "access": 17,
           "codeLength": 292,
+          "calls": [
+            "O00O000.O00000OLOO0000;",
+            "O00O000.O00OO0OZ",
+            "O00O000.O00OOO0Ljava/util/Vector;",
+            "O00O000.O0O0O00B",
+            "O00O000.O0Z",
+            "O00OO.O0000LO0O0O;",
+            "O00OO.O000B",
+            "O00OO.O00O0O0Z",
+            "O00OO.O0OO000Ljava/util/Vector;",
+            "O00OO.OO000LOO00000;",
+            "O00OO.OO0O00()V",
+            "O0O0O.O00O0O0Z",
+            "OO0000.O0O0O00(I)I",
+            "OO00000.O000O00Z",
+            "OO00000.O00OOO0I",
+            "OO00000.O0O00()Ljava/lang/String;",
+            "OO00000.O0OOOO()V",
+            "OO00000.OO00O0Ljava/lang/String;",
+            "OO00000.OOOO0B",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;",
+            "java/util/Vector.addElement(Ljava/lang/Object;)V",
+            "java/util/Vector.lastElement()Ljava/lang/Object;",
+            "java/util/Vector.size()I"
+          ],
           "networkReferences": []
         },
         {
@@ -164,6 +270,16 @@
           "descriptor": "([I)[I",
           "access": 17,
           "codeLength": 70,
+          "calls": [
+            "O00O000.O000O0O([IIIII)Z",
+            "O00O000.O0OOO00I",
+            "O00OO.O000B",
+            "O00OO.O0O0O00(I)I",
+            "O00OO.O0OO000Ljava/util/Vector;",
+            "OO0000.O00OOO0([I)[I",
+            "java/util/Vector.lastElement()Ljava/lang/Object;",
+            "java/util/Vector.size()I"
+          ],
           "networkReferences": []
         },
         {
@@ -171,6 +287,43 @@
           "descriptor": "(Ljavax/microedition/lcdui/Graphics;)V",
           "access": 17,
           "codeLength": 758,
+          "calls": [
+            "O00O000.O000(Ljavax/microedition/lcdui/Graphics;IILjava/lang/String;II)V",
+            "O00O000.O00OO0LO00O000;",
+            "O00O000.O0O0000I",
+            "O00O000.O0O00OO(Ljavax/microedition/lcdui/Graphics;Ljava/lang/String;IIII)V",
+            "O00O000.O0OOO00I",
+            "O00O000.OO0OOO(Ljava/lang/String;)Ljavax/microedition/lcdui/Image;",
+            "O00O000.OOO0O0I",
+            "O00OO.O000B",
+            "O00OO.O00OOI",
+            "O00OO.O0O0O00I",
+            "O00OO.O0OO000Ljava/util/Vector;",
+            "O00OO.O0OO00I",
+            "O00OO.O0OOOLOO00OO;",
+            "O00OO.OO0000OLOOOO0;",
+            "O00OO.OO0OO0Z",
+            "O00OO.OO0OOI",
+            "O00OO.OO0OOLjava/util/Vector;",
+            "O00OO.OO0OOOI",
+            "OO0000.O0O0OO(Ljavax/microedition/lcdui/Graphics;)V",
+            "OO00OO.O0O00Ljava/util/Vector;",
+            "OO00OO.O0O00OOI",
+            "OO00OO.O0O0OO(Ljavax/microedition/lcdui/Graphics;)V",
+            "OO00OO.OO000O0I",
+            "OOOO0.O0OO0OOI",
+            "OOOO0.O0OOOOI",
+            "OOOO0.OOO0O0(Ljavax/microedition/lcdui/Graphics;IIIZ)V",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(I)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;",
+            "java/util/Vector.elementAt(I)Ljava/lang/Object;",
+            "java/util/Vector.removeElementAt(I)V",
+            "java/util/Vector.size()I",
+            "javax/microedition/lcdui/Graphics.drawImage(Ljavax/microedition/lcdui/Image;III)V",
+            "javax/microedition/lcdui/Graphics.setClip(IIII)V"
+          ],
           "networkReferences": []
         },
         {
@@ -178,6 +331,14 @@
           "descriptor": "(Ljava/util/Vector;)B",
           "access": 17,
           "codeLength": 74,
+          "calls": [
+            "O00OO.O0000OO(Ljava/lang/String;)B",
+            "java/lang/Class.isArray()Z",
+            "java/lang/Object.getClass()Ljava/lang/Class;",
+            "java/util/Vector.elementAt(I)Ljava/lang/Object;",
+            "java/util/Vector.removeElementAt(I)V",
+            "java/util/Vector.size()I"
+          ],
           "networkReferences": []
         },
         {
@@ -185,6 +346,158 @@
           "descriptor": "(Ljava/lang/String;)B",
           "access": 17,
           "codeLength": 2775,
+          "calls": [
+            "O0000OO.<init>(LO00OO;Ljava/lang/String;)V",
+            "O0000OO.start()V",
+            "O000OOO.<init>()V",
+            "O000OOO.O0O00OLjava/lang/String;",
+            "O000OOO.O0OO0I",
+            "O00O000.O00000OLOO0000;",
+            "O00O000.O0000LO00OO;",
+            "O00O000.O0000OO()V",
+            "O00O000.O000O0Ljava/util/Vector;",
+            "O00O000.O000O0OLjavax/microedition/midlet/MIDlet;",
+            "O00O000.O000OLjava/lang/String;",
+            "O00O000.O000OO0I",
+            "O00O000.O00O00LO0OO00O;",
+            "O00O000.O00O0LO0OO00O;",
+            "O00O000.O00O0O0LO0O000O;",
+            "O00O000.O00OO0LO00O000;",
+            "O00O000.O00OO0OZ",
+            "O00O000.O00OOO0Ljava/util/Vector;",
+            "O00O000.O00OOOO(Ljava/lang/String;)V",
+            "O00O000.O0O000OLOO00O;",
+            "O00O000.O0O0O0O(Ljavax/microedition/lcdui/Displayable;)V",
+            "O00O000.O0OO00LO000OOO;",
+            "O00O000.O0OO0OOLO0OOOO;",
+            "O00O000.O0OO0OZ",
+            "O00O000.O0OOLjava/lang/String;",
+            "O00O000.O0OOO0Ljava/lang/String;",
+            "O00O000.O0OOO0OI",
+            "O00O000.OO000OLjavax/microedition/lcdui/Display;",
+            "O00O000.OO00I",
+            "O00O000.OO00OOLO0OO00O;",
+            "O00O000.OO0O00Z",
+            "O00O000.OOLO0OO00O;",
+            "O00O000.OOO0LO0OO00O;",
+            "O00O000.OOO0O0I",
+            "O00O000.OOO0OI",
+            "O00O000.OOO0OO()Z",
+            "O00O000.OOOO0Ljava/util/Stack;",
+            "O00O000.OOOOO0Z",
+            "O00O000.OOOOOO[B",
+            "O00O0O.<init>(Ljavax/microedition/lcdui/Display;)V",
+            "O00O0O.O0OOOO0(Ljava/lang/String;)V",
+            "O00OO.O00000Z",
+            "O00OO.O0000LO0O0O;",
+            "O00OO.O000B",
+            "O00OO.O00O(Ljava/lang/String;)B",
+            "O00OO.O00O000LO0OOO00;",
+            "O00OO.O00O0O0Z",
+            "O00OO.O00OOOOLjava/lang/String;",
+            "O00OO.O00[Ljava/lang/String;",
+            "O00OO.O0O000OZ",
+            "O00OO.O0O0OOO(Ljava/lang/String;)B",
+            "O00OO.O0OO000Ljava/util/Vector;",
+            "O00OO.O0OO00O(LOO00OO;Ljava/lang/String;Z)V",
+            "O00OO.O0OOOLOO00OO;",
+            "O00OO.O0OOOO(Ljava/lang/String;)V",
+            "O00OO.O0OOOO0LOO00OO;",
+            "O00OO.OO00(Ljava/lang/String;)V",
+            "O00OO.OO0000OLOOOO0;",
+            "O00OO.OO000LOO00000;",
+            "O00OO.OO00O0(Ljava/lang/String;)V",
+            "O00OO.OO00O0(Ljava/lang/String;Z)LOO00OO;",
+            "O00OO.OO0OOI",
+            "O00OO.OO0OOLjava/util/Vector;",
+            "O00OO.OOLOOOOO;",
+            "O00OO.OOO0()V",
+            "O00OO.OOO000(Ljava/lang/String;)B",
+            "O00OO.OOOLjava/lang/String;",
+            "O00OO.OOOO0O(Ljava/lang/String;C)V",
+            "O0O00.<init>(Ljava/lang/String;)V",
+            "O0O000O.<init>()V",
+            "O0O000O.O0000O0Ljava/lang/String;",
+            "O0O000O.O0O0O(Ljava/lang/String;)V",
+            "O0O000O.O0OO00Ljavax/microedition/lcdui/Displayable;",
+            "O0O000O.O0OOOO0Ljava/lang/String;",
+            "O0O000O.O0OOO[Ljavax/microedition/lcdui/TextField;",
+            "O0O000O.OOO0OOLjava/lang/String;",
+            "O0O0O.OOOOOO(Ljava/lang/String;)B",
+            "O0O0OO.<init>(Ljava/util/Vector;Ljava/lang/String;IJ)V",
+            "O0O0OOO.<init>()V",
+            "O0O0OOO.O0000O()V",
+            "O0OO000.<init>()V",
+            "O0OO000.OO0000O(Ljava/lang/String;)Z",
+            "O0OO00O.O0O0O0O()V",
+            "O0OO00O.O0OO0O0(Ljava/lang/Object;)Ljava/lang/Object;",
+            "O0OO00O.OO00O(Ljava/lang/Object;I)Ljava/lang/Object;",
+            "O0OO00O.OO00O0(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+            "O0OO0O.<init>()V",
+            "O0OO0O.O00O0OI",
+            "O0OO0O.O0OOO00[Ljavax/microedition/lcdui/Image;",
+            "O0OO0O.OO00000Ljavax/microedition/lcdui/Image;",
+            "O0OO0O.OOOOOOLjavax/microedition/lcdui/Image;",
+            "O0OO0OO.<init>()V",
+            "O0OO0OO.O000OOOZ",
+            "O0OO0OO.O00OOO(Ljava/lang/String;)I",
+            "O0OO0OO.O0OO0O0I",
+            "O0OOO00.<init>()V",
+            "O0OOO00.O000O0(Ljava/lang/String;)V",
+            "O0OOO00.O00OLjava/lang/String;",
+            "O0OOO00.O0O00O0(Ljava/lang/String;)B",
+            "O0OOO0O.<init>(Ljava/lang/String;)V",
+            "O0OOO0O.OO00OLjavax/microedition/lcdui/Image;",
+            "OO00000.O000OO0(Ljava/lang/String;)B",
+            "OO00000.OOOO0B",
+            "OO00O.O00OOO0()V",
+            "OO00O.O0OO0Z",
+            "OO00O0.O00O0O0(Ljava/lang/String;ILjava/lang/String;)V",
+            "OO00O0.OOOO00()Ljava/lang/String;",
+            "OO00OO.O0000(Ljava/lang/String;)V",
+            "OO00OO.O000O(LOO00OO;C)V",
+            "OO00OO.O0O00Ljava/util/Vector;",
+            "OOO.<init>(Ljava/lang/String;)V",
+            "OOO00.O0000OOLOOO0O;",
+            "OOO00.O000OOLOOO0O;",
+            "OOO00.O00OO00LOOO0O;",
+            "OOO00.O0O00LOOO0O;",
+            "OOO0O.OO0OO()V",
+            "OOOOO.O00O00(Ljava/lang/String;)V",
+            "OOOOO.O0O000O()V",
+            "OOOOO.O0O0O0(Ljava/lang/String;)V",
+            "java/lang/Integer.parseInt(Ljava/lang/String;)I",
+            "java/lang/Object.equals(Ljava/lang/Object;)Z",
+            "java/lang/String.charAt(I)C",
+            "java/lang/String.endsWith(Ljava/lang/String;)Z",
+            "java/lang/String.equals(Ljava/lang/Object;)Z",
+            "java/lang/String.indexOf(I)I",
+            "java/lang/String.indexOf(II)I",
+            "java/lang/String.indexOf(Ljava/lang/String;)I",
+            "java/lang/String.indexOf(Ljava/lang/String;I)I",
+            "java/lang/String.length()I",
+            "java/lang/String.startsWith(Ljava/lang/String;)Z",
+            "java/lang/String.startsWith(Ljava/lang/String;I)Z",
+            "java/lang/String.substring(I)Ljava/lang/String;",
+            "java/lang/String.substring(II)Ljava/lang/String;",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(I)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;",
+            "java/lang/System.gc()V",
+            "java/util/Stack.removeAllElements()V",
+            "java/util/Vector.<init>()V",
+            "java/util/Vector.addElement(Ljava/lang/Object;)V",
+            "java/util/Vector.elementAt(I)Ljava/lang/Object;",
+            "java/util/Vector.removeAllElements()V",
+            "java/util/Vector.removeElement(Ljava/lang/Object;)Z",
+            "java/util/Vector.removeElementAt(I)V",
+            "java/util/Vector.size()I",
+            "java/util/Vector.trimToSize()V",
+            "javax/microedition/lcdui/TextField.getString()Ljava/lang/String;",
+            "javax/microedition/lcdui/TextField.setString(Ljava/lang/String;)V",
+            "javax/microedition/midlet/MIDlet.platformRequest(Ljava/lang/String;)Z"
+          ],
           "networkReferences": []
         },
         {
@@ -192,6 +505,10 @@
           "descriptor": "(Ljava/lang/String;)B",
           "access": 10,
           "codeLength": 16,
+          "calls": [
+            "O0O0O.<init>()V",
+            "O0O0O.O0O0O0O(Ljava/lang/String;)Z"
+          ],
           "networkReferences": []
         },
         {
@@ -199,6 +516,16 @@
           "descriptor": "(Ljava/lang/String;)V",
           "access": 9,
           "codeLength": 107,
+          "calls": [
+            "O00O000.O00OO00(Ljava/lang/String;)Ljava/lang/String;",
+            "O0O0OO.<init>(Ljava/util/Vector;Ljava/lang/String;IJ)V",
+            "java/lang/String.length()I",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;",
+            "java/util/Vector.<init>()V",
+            "java/util/Vector.addElement(Ljava/lang/Object;)V"
+          ],
           "networkReferences": []
         },
         {
@@ -206,6 +533,32 @@
           "descriptor": "(Ljava/lang/String;)B",
           "access": 17,
           "codeLength": 273,
+          "calls": [
+            "O00O000.O0O0000I",
+            "O00O000.O0OOO00I",
+            "O00OO.O000B",
+            "O00OO.O0OOOLOO00OO;",
+            "O00OO.OO000LOO00000;",
+            "O00OO.OO0OO0Z",
+            "O00OO.OOLOOOOO;",
+            "O00OO.OOOO0(Ljava/lang/String;)I",
+            "O00OO.OOOO0O(Ljava/lang/String;C)V",
+            "OO00000.O00(Ljava/lang/String;Z)B",
+            "OO00000.OOOO0B",
+            "OO00OO.O000O0I",
+            "OO00OO.O000O0O(Ljava/lang/String;CI)I",
+            "OO00OO.O00OOO0I",
+            "OO00OO.O0O00Ljava/util/Vector;",
+            "OO00OO.O0O00OOI",
+            "OO00OO.O0O0OO0I",
+            "OOOO0.O0OOOOI",
+            "OOOOO.OO(Ljava/lang/String;)V",
+            "java/lang/String.indexOf(Ljava/lang/String;)I",
+            "java/lang/String.substring(I)Ljava/lang/String;",
+            "java/util/Vector.elementAt(I)Ljava/lang/Object;",
+            "java/util/Vector.removeElementAt(I)V",
+            "java/util/Vector.size()I"
+          ],
           "networkReferences": []
         },
         {
@@ -213,6 +566,46 @@
           "descriptor": "(LOO00OO;Ljava/lang/String;Z)V",
           "access": 17,
           "codeLength": 645,
+          "calls": [
+            "O00O000.O0O0000I",
+            "O00O000.O0OOO00I",
+            "O00O000.OO0OO0I",
+            "O00OO.O000B",
+            "O00OO.O0OO000Ljava/util/Vector;",
+            "O00OO.OO000LOO00000;",
+            "O00OO.OOOO0(Ljava/lang/String;)I",
+            "OO00000.O00(Ljava/lang/String;Z)B",
+            "OO00000.OOOO0B",
+            "OO00O0.O00O0O0(Ljava/lang/String;ILjava/lang/String;)V",
+            "OO00O0.OOOO00()Ljava/lang/String;",
+            "OO00OO.O0000OO[Ljava/lang/String;",
+            "OO00OO.O000O0I",
+            "OO00OO.O000O0O(Ljava/lang/String;CI)I",
+            "OO00OO.O000OOOLjava/lang/String;",
+            "OO00OO.O00O00OLjava/lang/String;",
+            "OO00OO.O00OOO0I",
+            "OO00OO.O0I",
+            "OO00OO.O0O0000I",
+            "OO00OO.O0O00Ljava/util/Vector;",
+            "OO00OO.O0O00OOI",
+            "OO00OO.O0O0OO0I",
+            "OO00OO.OO000O0I",
+            "OO00OO.OOO00OLOO00OO;",
+            "OO00OO.OOOO0O[Ljava/lang/String;",
+            "OOOO0.O0OOOOI",
+            "java/lang/String.indexOf(I)I",
+            "java/lang/String.indexOf(II)I",
+            "java/lang/String.startsWith(Ljava/lang/String;I)Z",
+            "java/lang/String.substring(I)Ljava/lang/String;",
+            "java/lang/String.substring(II)Ljava/lang/String;",
+            "java/util/Vector.<init>()V",
+            "java/util/Vector.addElement(Ljava/lang/Object;)V",
+            "java/util/Vector.contains(Ljava/lang/Object;)Z",
+            "java/util/Vector.copyInto([Ljava/lang/Object;)V",
+            "java/util/Vector.elementAt(I)Ljava/lang/Object;",
+            "java/util/Vector.removeAllElements()V",
+            "java/util/Vector.size()I"
+          ],
           "networkReferences": []
         },
         {
@@ -220,6 +613,69 @@
           "descriptor": "(Ljava/lang/String;)B",
           "access": 17,
           "codeLength": 1246,
+          "calls": [
+            "O00O000.O0O0(Ljava/lang/String;C)V",
+            "O00O000.O0O0000I",
+            "O00O000.O0OOO00I",
+            "O00O000.OO0OO0I",
+            "O00O000.OOOO0Ljava/util/Stack;",
+            "O00OO.O0O000OZ",
+            "O00OO.O0OO000Ljava/util/Vector;",
+            "O00OO.OO000LOO00000;",
+            "O00OO.OOLOOOOO;",
+            "O00OO.OOO00(Ljava/lang/String;Ljava/lang/String;)[Ljava/lang/String;",
+            "O00OO.OOOO0(Ljava/lang/String;)I",
+            "OO00000.O00(Ljava/lang/String;Z)B",
+            "OO00O0.O00O0O0(Ljava/lang/String;ILjava/lang/String;)V",
+            "OO00O0.OOOO00()Ljava/lang/String;",
+            "OO00OO.<init>(I)V",
+            "OO00OO.O0000OO[Ljava/lang/String;",
+            "OO00OO.O000O0I",
+            "OO00OO.O000O0O(Ljava/lang/String;CI)I",
+            "OO00OO.O000OOOLjava/lang/String;",
+            "OO00OO.O00O000Z",
+            "OO00OO.O00O00LOOOO0;",
+            "OO00OO.O00O00OLjava/lang/String;",
+            "OO00OO.O00O0Z",
+            "OO00OO.O00OOC",
+            "OO00OO.O00OOO0I",
+            "OO00OO.O00OOOOB",
+            "OO00OO.O00Z",
+            "OO00OO.O0O000I",
+            "OO00OO.O0O000OI",
+            "OO00OO.O0O00OOI",
+            "OO00OO.O0O0O00Ljava/lang/String;",
+            "OO00OO.O0O0OI",
+            "OO00OO.O0O0OO0I",
+            "OO00OO.O0OOO0I",
+            "OO00OO.OO000O0I",
+            "OO00OO.OO0C",
+            "OO00OO.OO0OOLjava/lang/String;",
+            "OO00OO.OOO0OOZ",
+            "OO00OO.OOOO0O[Ljava/lang/String;",
+            "OO00OO.OOOOOOLjava/lang/String;",
+            "OOOO0.<init>()V",
+            "OOOO0.O0OOO(Ljava/lang/String;IICC)I",
+            "OOOO0.O0OOOOI",
+            "OOOOO.OO(Ljava/lang/String;)V",
+            "java/lang/String.charAt(I)C",
+            "java/lang/String.equals(Ljava/lang/Object;)Z",
+            "java/lang/String.indexOf(I)I",
+            "java/lang/String.indexOf(II)I",
+            "java/lang/String.indexOf(Ljava/lang/String;I)I",
+            "java/lang/String.length()I",
+            "java/lang/String.startsWith(Ljava/lang/String;I)Z",
+            "java/lang/String.substring(I)Ljava/lang/String;",
+            "java/lang/String.substring(II)Ljava/lang/String;",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;",
+            "java/util/Stack.removeAllElements()V",
+            "java/util/Vector.<init>()V",
+            "java/util/Vector.addElement(Ljava/lang/Object;)V",
+            "java/util/Vector.copyInto([Ljava/lang/Object;)V",
+            "java/util/Vector.size()I"
+          ],
           "networkReferences": []
         },
         {
@@ -227,6 +683,28 @@
           "descriptor": "(Ljava/lang/String;)V",
           "access": 2,
           "codeLength": 291,
+          "calls": [
+            "O00OO.O0OO000Ljava/util/Vector;",
+            "O00OO.OOOO0(Ljava/lang/String;)I",
+            "O00OO00.<init>()V",
+            "O00OO00.O00O00LOOOO0;",
+            "O00OO00.O0O00Ljava/lang/String;",
+            "O00OO00.O0OO0O0Ljava/util/Vector;",
+            "OO00O0.O00O0O0(Ljava/lang/String;ILjava/lang/String;)V",
+            "OO00O0.OOOO00()Ljava/lang/String;",
+            "OOOO0.<init>()V",
+            "OOOO0.O0OOO(Ljava/lang/String;IICC)I",
+            "OOOO0.O0OOOOI",
+            "java/lang/String.equals(Ljava/lang/Object;)Z",
+            "java/lang/String.indexOf(I)I",
+            "java/lang/String.indexOf(Ljava/lang/String;I)I",
+            "java/lang/String.startsWith(Ljava/lang/String;I)Z",
+            "java/lang/String.substring(II)Ljava/lang/String;",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;",
+            "java/util/Vector.addElement(Ljava/lang/Object;)V"
+          ],
           "networkReferences": []
         },
         {
@@ -234,6 +712,76 @@
           "descriptor": "(Ljava/lang/String;Z)LOO00OO;",
           "access": 17,
           "codeLength": 1487,
+          "calls": [
+            "O00O000.O0O0(Ljava/lang/String;C)V",
+            "O00O000.O0O0000I",
+            "O00O000.O0OOO00I",
+            "O00O000.OOO0O0I",
+            "O00O000.OOOO0Ljava/util/Stack;",
+            "O00OO.O0OO000Ljava/util/Vector;",
+            "O00OO.OOO00(Ljava/lang/String;Ljava/lang/String;)[Ljava/lang/String;",
+            "O00OO.OOOO0(Ljava/lang/String;)I",
+            "OO00O0.O00O0O0(Ljava/lang/String;ILjava/lang/String;)V",
+            "OO00O0.O0O00OI",
+            "OO00O0.OO0OOOLjava/lang/String;",
+            "OO00O0.OOO000Ljava/lang/String;",
+            "OO00O0.OOOO00()Ljava/lang/String;",
+            "OO00OO.<init>(I)V",
+            "OO00OO.O0000OO[Ljava/lang/String;",
+            "OO00OO.O000O0I",
+            "OO00OO.O000O0O(Ljava/lang/String;CI)I",
+            "OO00OO.O000OOOLjava/lang/String;",
+            "OO00OO.O00O00LOOOO0;",
+            "OO00OO.O00O00OLjava/lang/String;",
+            "OO00OO.O00O0Z",
+            "OO00OO.O00OO0I",
+            "OO00OO.O00OOC",
+            "OO00OO.O00OOO0I",
+            "OO00OO.O00OOOOB",
+            "OO00OO.O0I",
+            "OO00OO.O0O000I",
+            "OO00OO.O0O000OI",
+            "OO00OO.O0O00Ljava/util/Vector;",
+            "OO00OO.O0O00OOI",
+            "OO00OO.O0O0O00Ljava/lang/String;",
+            "OO00OO.O0O0OO0I",
+            "OO00OO.O0O0OOOI",
+            "OO00OO.O0OO0O0Z",
+            "OO00OO.O0OOO0I",
+            "OO00OO.OO0000Z",
+            "OO00OO.OO000I",
+            "OO00OO.OO000O0I",
+            "OO00OO.OO0C",
+            "OO00OO.OO0OOLjava/lang/String;",
+            "OO00OO.OOLjava/lang/String;",
+            "OO00OO.OOOO0O[Ljava/lang/String;",
+            "OOOO0.<init>()V",
+            "OOOO0.O000OOLjava/lang/String;",
+            "OOOO0.O0OO0OOI",
+            "OOOO0.O0OOO(Ljava/lang/String;IICC)I",
+            "OOOO0.O0OOOOI",
+            "java/lang/Integer.parseInt(Ljava/lang/String;)I",
+            "java/lang/String.charAt(I)C",
+            "java/lang/String.equals(Ljava/lang/Object;)Z",
+            "java/lang/String.indexOf(I)I",
+            "java/lang/String.indexOf(II)I",
+            "java/lang/String.indexOf(Ljava/lang/String;)I",
+            "java/lang/String.indexOf(Ljava/lang/String;I)I",
+            "java/lang/String.startsWith(Ljava/lang/String;I)Z",
+            "java/lang/String.substring(I)Ljava/lang/String;",
+            "java/lang/String.substring(II)Ljava/lang/String;",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(I)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;",
+            "java/util/Stack.removeAllElements()V",
+            "java/util/Vector.<init>()V",
+            "java/util/Vector.addElement(Ljava/lang/Object;)V",
+            "java/util/Vector.copyInto([Ljava/lang/Object;)V",
+            "java/util/Vector.elementAt(I)Ljava/lang/Object;",
+            "java/util/Vector.setElementAt(Ljava/lang/Object;I)V",
+            "java/util/Vector.size()I"
+          ],
           "networkReferences": []
         },
         {
@@ -241,6 +789,20 @@
           "descriptor": "(Ljava/lang/String;C)V",
           "access": 2,
           "codeLength": 80,
+          "calls": [
+            "O00O000.O0O0000I",
+            "O00OO.OO0OOLjava/util/Vector;",
+            "O00OO.OOLOOOOO;",
+            "OOOO0.<init>()V",
+            "OOOO0.O0OOO(Ljava/lang/String;IICC)I",
+            "OOOO0.OO000I",
+            "OOOOO.OO(Ljava/lang/String;)V",
+            "java/lang/String.indexOf(Ljava/lang/String;)I",
+            "java/lang/String.substring(I)Ljava/lang/String;",
+            "java/util/Vector.addElement(Ljava/lang/Object;)V",
+            "java/util/Vector.removeElementAt(I)V",
+            "java/util/Vector.size()I"
+          ],
           "networkReferences": []
         },
         {
@@ -248,6 +810,12 @@
           "descriptor": "(Ljava/lang/String;Ljava/lang/String;)[Ljava/lang/String;",
           "access": 9,
           "codeLength": 155,
+          "calls": [
+            "java/lang/String.indexOf(I)I",
+            "java/lang/String.length()I",
+            "java/lang/String.substring(I)Ljava/lang/String;",
+            "java/lang/String.substring(II)Ljava/lang/String;"
+          ],
           "networkReferences": []
         },
         {
@@ -255,6 +823,12 @@
           "descriptor": "(Ljava/lang/String;)[Ljava/lang/String;",
           "access": 9,
           "codeLength": 36,
+          "calls": [
+            "O00OO.OOO00(Ljava/lang/String;Ljava/lang/String;)[Ljava/lang/String;",
+            "java/lang/String.indexOf(I)I",
+            "java/lang/String.substring(I)Ljava/lang/String;",
+            "java/lang/String.substring(II)Ljava/lang/String;"
+          ],
           "networkReferences": []
         },
         {
@@ -262,6 +836,29 @@
           "descriptor": "(Ljava/lang/String;)V",
           "access": 10,
           "codeLength": 362,
+          "calls": [
+            "O00O000.O00OOO0Ljava/util/Vector;",
+            "O00O000.O00OOOO(Ljava/lang/String;)V",
+            "java/lang/Exception.printStackTrace()V",
+            "java/lang/Integer.parseInt(Ljava/lang/String;)I",
+            "java/lang/String.equals(Ljava/lang/Object;)Z",
+            "java/lang/String.indexOf(I)I",
+            "java/lang/String.indexOf(II)I",
+            "java/lang/String.startsWith(Ljava/lang/String;I)Z",
+            "java/lang/String.substring(I)Ljava/lang/String;",
+            "java/lang/String.substring(II)Ljava/lang/String;",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(I)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;",
+            "java/lang/System.getProperty(Ljava/lang/String;)Ljava/lang/String;",
+            "java/util/Vector.addElement(Ljava/lang/Object;)V",
+            "javax/microedition/io/Connector.open(Ljava/lang/String;)Ljavax/microedition/io/Connection;",
+            "javax/wireless/messaging/MessageConnection.close()V",
+            "javax/wireless/messaging/MessageConnection.newMessage(Ljava/lang/String;)Ljavax/wireless/messaging/Message;",
+            "javax/wireless/messaging/MessageConnection.send(Ljavax/wireless/messaging/Message;)V",
+            "javax/wireless/messaging/TextMessage.setPayloadText(Ljava/lang/String;)V"
+          ],
           "networkReferences": [
             "javax/microedition/io/Connector.open(Ljava/lang/String;)Ljavax/microedition/io/Connection;",
             "javax/wireless/messaging/MessageConnection.close()V",
@@ -275,6 +872,21 @@
           "descriptor": "()V",
           "access": 2,
           "codeLength": 120,
+          "calls": [
+            "O00OO.O000B",
+            "O00OO.O00O0O0Z",
+            "O00OO.O0OO000Ljava/util/Vector;",
+            "O00OO.O0OOOLOO00OO;",
+            "O00OO.OO000LOO00000;",
+            "O00OO.OOLOOOOO;",
+            "OO00000.O0OOOO()V",
+            "OO00000.OO000O()Z",
+            "OO00OO.O0O00Ljava/util/Vector;",
+            "OOOOO.O000O()V",
+            "java/util/Vector.addElement(Ljava/lang/Object;)V",
+            "java/util/Vector.removeAllElements()V",
+            "java/util/Vector.removeElement(Ljava/lang/Object;)Z"
+          ],
           "networkReferences": []
         },
         {
@@ -282,6 +894,10 @@
           "descriptor": "(Ljava/lang/String;)I",
           "access": 9,
           "codeLength": 45,
+          "calls": [
+            "java/lang/String.indexOf(I)I",
+            "java/lang/String.indexOf(II)I"
+          ],
           "networkReferences": []
         },
         {
@@ -289,6 +905,14 @@
           "descriptor": "(Ljava/lang/String;)V",
           "access": 2,
           "codeLength": 169,
+          "calls": [
+            "O00OO.O0000O[[I",
+            "O00OO.O0OO0O[Ljava/lang/String;",
+            "O00OO.OOO0()V",
+            "OO00O0.O0O00O0(Ljava/lang/String;Ljava/lang/String;)[Ljava/lang/String;",
+            "java/lang/Integer.parseInt(Ljava/lang/String;)I",
+            "java/lang/String.length()I"
+          ],
           "networkReferences": []
         },
         {
@@ -296,6 +920,10 @@
           "descriptor": "()V",
           "access": 2,
           "codeLength": 14,
+          "calls": [
+            "O00OO.O0000O[[I",
+            "O00OO.O0OO0O[Ljava/lang/String;"
+          ],
           "networkReferences": []
         },
         {
@@ -303,6 +931,9 @@
           "descriptor": "(LO00OO;Ljava/lang/String;)V",
           "access": 9,
           "codeLength": 5,
+          "calls": [
+            "O00OO.OOOOO0(Ljava/lang/String;)V"
+          ],
           "networkReferences": []
         },
         {
@@ -310,6 +941,7 @@
           "descriptor": "()V",
           "access": 9,
           "codeLength": 1,
+          "calls": [],
           "networkReferences": []
         }
       ],
@@ -337,6 +969,19 @@
           "descriptor": "(Ljava/util/Vector;Ljava/lang/String;IJ)V",
           "access": 1,
           "codeLength": 59,
+          "calls": [
+            "O000.<init>(LO0O0OO;LOOO0O0;)V",
+            "O000.start()V",
+            "O0O0OO.O0O00OJ",
+            "O0O0OO.O0O00OOI",
+            "O0O0OO.O0OO0O0Ljava/lang/String;",
+            "O0O0OO.OO0O0Ljava/lang/String;",
+            "O0O0OO.OO0OZ",
+            "O0O0OO.OOO0OLjava/util/Vector;",
+            "java/lang/Thread.<init>()V",
+            "java/lang/Thread.<init>(Ljava/lang/Runnable;)V",
+            "java/lang/Thread.start()V"
+          ],
           "networkReferences": []
         },
         {
@@ -344,6 +989,68 @@
           "descriptor": "()V",
           "access": 17,
           "codeLength": 1189,
+          "calls": [
+            "O00O000.O000OO0I",
+            "O00O000.O00OOO0Ljava/util/Vector;",
+            "O0O0OO.O00000O(Ljava/lang/String;I)I",
+            "O0O0OO.O0000O0(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+            "O0O0OO.O00O00Z",
+            "O0O0OO.O00O0OOLjava/lang/String;",
+            "O0O0OO.O0O00Ljava/lang/String;",
+            "O0O0OO.O0O00OOI",
+            "O0O0OO.O0O0I",
+            "O0O0OO.O0O0O00I",
+            "O0O0OO.O0OO00OLjava/lang/String;",
+            "O0O0OO.O0OO0O0Ljava/lang/String;",
+            "O0O0OO.O0OOO0O(Ljava/lang/String;)V",
+            "O0O0OO.O0OOOOOLjava/lang/String;",
+            "O0O0OO.OO00000(Ljava/lang/String;)Ljava/lang/String;",
+            "O0O0OO.OO00000Ljava/lang/String;",
+            "O0O0OO.OO00O00J",
+            "O0O0OO.OO0O0Ljava/lang/String;",
+            "O0O0OO.OO0OO0(Ljava/lang/String;)V",
+            "O0O0OO.OO0OZ",
+            "O0O0OO.OOO0OLjava/util/Vector;",
+            "O0O0OO.OOOO0(Ljava/lang/String;)Ljava/lang/String;",
+            "O0O0OO.OOOOO(Ljava/lang/String;)Z",
+            "OO00O0.O00O0O0(Ljava/lang/String;ILjava/lang/String;)V",
+            "OO00O0.OOOO00()Ljava/lang/String;",
+            "java/io/ByteArrayOutputStream.<init>()V",
+            "java/io/ByteArrayOutputStream.toByteArray()[B",
+            "java/io/ByteArrayOutputStream.write([BII)V",
+            "java/io/InputStream.close()V",
+            "java/io/InputStream.read([B)I",
+            "java/io/OutputStream.close()V",
+            "java/io/OutputStream.write([B)V",
+            "java/lang/Exception.printStackTrace()V",
+            "java/lang/String.<init>([BLjava/lang/String;)V",
+            "java/lang/String.equals(Ljava/lang/Object;)Z",
+            "java/lang/String.getBytes(Ljava/lang/String;)[B",
+            "java/lang/String.indexOf(II)I",
+            "java/lang/String.indexOf(Ljava/lang/String;)I",
+            "java/lang/String.indexOf(Ljava/lang/String;I)I",
+            "java/lang/String.length()I",
+            "java/lang/String.startsWith(Ljava/lang/String;)Z",
+            "java/lang/String.substring(I)Ljava/lang/String;",
+            "java/lang/String.substring(II)Ljava/lang/String;",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(I)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;",
+            "java/lang/System.currentTimeMillis()J",
+            "java/lang/System.getProperty(Ljava/lang/String;)Ljava/lang/String;",
+            "java/util/Vector.addElement(Ljava/lang/Object;)V",
+            "java/util/Vector.elementAt(I)Ljava/lang/Object;",
+            "java/util/Vector.size()I",
+            "javax/microedition/io/Connector.open(Ljava/lang/String;IZ)Ljavax/microedition/io/Connection;",
+            "javax/microedition/io/HttpConnection.close()V",
+            "javax/microedition/io/HttpConnection.getHeaderField(Ljava/lang/String;)Ljava/lang/String;",
+            "javax/microedition/io/HttpConnection.getResponseCode()I",
+            "javax/microedition/io/HttpConnection.openInputStream()Ljava/io/InputStream;",
+            "javax/microedition/io/HttpConnection.openOutputStream()Ljava/io/OutputStream;",
+            "javax/microedition/io/HttpConnection.setRequestMethod(Ljava/lang/String;)V",
+            "javax/microedition/io/HttpConnection.setRequestProperty(Ljava/lang/String;Ljava/lang/String;)V"
+          ],
           "networkReferences": [
             "javax/microedition/io/Connector.open(Ljava/lang/String;IZ)Ljavax/microedition/io/Connection;",
             "javax/microedition/io/HttpConnection.close()V",
@@ -360,6 +1067,18 @@
           "descriptor": "(Ljava/lang/String;)Ljava/lang/String;",
           "access": 10,
           "codeLength": 120,
+          "calls": [
+            "java/lang/String.charAt(I)C",
+            "java/lang/String.indexOf(Ljava/lang/String;)I",
+            "java/lang/String.length()I",
+            "java/lang/String.substring(II)Ljava/lang/String;",
+            "java/lang/String.toLowerCase()Ljava/lang/String;",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(C)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.length()I",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;"
+          ],
           "networkReferences": []
         },
         {
@@ -367,6 +1086,23 @@
           "descriptor": "(Ljava/lang/String;)V",
           "access": 2,
           "codeLength": 212,
+          "calls": [
+            "O00O000.O00OO00(Ljava/lang/String;)Ljava/lang/String;",
+            "O00O000.O00OOO0Ljava/util/Vector;",
+            "O00O000.OOO0LO0OO00O;",
+            "O00O000.OOO0OO()Z",
+            "O0O0OO.O00O0O(Ljava/lang/String;)Ljava/lang/String;",
+            "O0O0OO.O00O0OOLjava/lang/String;",
+            "O0O0OO.OO0OZ",
+            "O0OO00O.OO00O0(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+            "java/lang/String.indexOf(Ljava/lang/String;)I",
+            "java/lang/String.length()I",
+            "java/lang/String.toLowerCase()Ljava/lang/String;",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;",
+            "java/util/Vector.addElement(Ljava/lang/Object;)V"
+          ],
           "networkReferences": []
         },
         {
@@ -374,6 +1110,17 @@
           "descriptor": "(Ljava/lang/String;)Ljava/lang/String;",
           "access": 2,
           "codeLength": 123,
+          "calls": [
+            "O0O0OO.O00OOOO(Ljava/lang/String;)Ljava/lang/String;",
+            "java/lang/String.indexOf(II)I",
+            "java/lang/String.indexOf(Ljava/lang/String;)I",
+            "java/lang/String.indexOf(Ljava/lang/String;I)I",
+            "java/lang/String.substring(I)Ljava/lang/String;",
+            "java/lang/String.substring(II)Ljava/lang/String;",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;"
+          ],
           "networkReferences": []
         },
         {
@@ -381,6 +1128,11 @@
           "descriptor": "(Ljava/lang/String;)Ljava/lang/String;",
           "access": 10,
           "codeLength": 73,
+          "calls": [
+            "java/lang/String.charAt(I)C",
+            "java/lang/String.length()I",
+            "java/lang/String.substring(II)Ljava/lang/String;"
+          ],
           "networkReferences": []
         },
         {
@@ -388,6 +1140,12 @@
           "descriptor": "(Ljava/lang/String;)Z",
           "access": 10,
           "codeLength": 73,
+          "calls": [
+            "java/lang/String.charAt(I)C",
+            "java/lang/String.indexOf(II)I",
+            "java/lang/String.indexOf(Ljava/lang/String;)I",
+            "java/lang/String.toLowerCase()Ljava/lang/String;"
+          ],
           "networkReferences": []
         },
         {
@@ -395,6 +1153,23 @@
           "descriptor": "(Ljava/lang/String;I)I",
           "access": 2,
           "codeLength": 436,
+          "calls": [
+            "O0O0OO.O0O00Ljava/lang/String;",
+            "O0O0OO.O0OOOOOLjava/lang/String;",
+            "O0O0OO.OO00000Ljava/lang/String;",
+            "java/lang/String.charAt(I)C",
+            "java/lang/String.equals(Ljava/lang/Object;)Z",
+            "java/lang/String.indexOf(I)I",
+            "java/lang/String.indexOf(II)I",
+            "java/lang/String.indexOf(Ljava/lang/String;)I",
+            "java/lang/String.indexOf(Ljava/lang/String;I)I",
+            "java/lang/String.length()I",
+            "java/lang/String.substring(I)Ljava/lang/String;",
+            "java/lang/String.substring(II)Ljava/lang/String;",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;"
+          ],
           "networkReferences": []
         },
         {
@@ -402,6 +1177,22 @@
           "descriptor": "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
           "access": 2,
           "codeLength": 194,
+          "calls": [
+            "O0O0OO.O00000O(Ljava/lang/String;I)I",
+            "O0O0OO.O0O00Ljava/lang/String;",
+            "O0O0OO.O0O0I",
+            "O0O0OO.O0OOOOOLjava/lang/String;",
+            "java/lang/String.charAt(I)C",
+            "java/lang/String.endsWith(Ljava/lang/String;)Z",
+            "java/lang/String.indexOf(Ljava/lang/String;)I",
+            "java/lang/String.indexOf(Ljava/lang/String;I)I",
+            "java/lang/String.startsWith(Ljava/lang/String;)Z",
+            "java/lang/String.substring(I)Ljava/lang/String;",
+            "java/lang/String.substring(II)Ljava/lang/String;",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;"
+          ],
           "networkReferences": []
         },
         {
@@ -409,6 +1200,15 @@
           "descriptor": "([B)Ljava/lang/String;",
           "access": 10,
           "codeLength": 64,
+          "calls": [
+            "java/lang/Integer.toHexString(I)Ljava/lang/String;",
+            "java/lang/String.length()I",
+            "java/lang/String.toUpperCase()Ljava/lang/String;",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(C)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;"
+          ],
           "networkReferences": []
         },
         {
@@ -416,6 +1216,10 @@
           "descriptor": "(Ljava/lang/String;)Ljava/lang/String;",
           "access": 2,
           "codeLength": 52,
+          "calls": [
+            "O0O0OO.OO000O0([B)Ljava/lang/String;",
+            "java/lang/String.getBytes()[B"
+          ],
           "networkReferences": []
         },
         {
@@ -423,6 +1227,16 @@
           "descriptor": "(Ljava/lang/String;)V",
           "access": 2,
           "codeLength": 84,
+          "calls": [
+            "O00O000.O000OO0I",
+            "O00O000.O00OOO0Ljava/util/Vector;",
+            "O0O0OO.O0OO0O0Ljava/lang/String;",
+            "O0O0OO.OO0OO0(Ljava/lang/String;)V",
+            "O0O0OO.OO0OZ",
+            "O0OO0OO.O000OOOZ",
+            "java/lang/String.equals(Ljava/lang/Object;)Z",
+            "java/util/Vector.addElement(Ljava/lang/Object;)V"
+          ],
           "networkReferences": []
         },
         {
@@ -430,6 +1244,9 @@
           "descriptor": "(LO0O0OO;)Ljava/lang/String;",
           "access": 9,
           "codeLength": 5,
+          "calls": [
+            "O0O0OO.O0OO0O0Ljava/lang/String;"
+          ],
           "networkReferences": []
         },
         {
@@ -437,6 +1254,9 @@
           "descriptor": "(LO0O0OO;Ljava/lang/String;)V",
           "access": 9,
           "codeLength": 6,
+          "calls": [
+            "O0O0OO.OO0OO0(Ljava/lang/String;)V"
+          ],
           "networkReferences": []
         }
       ],
@@ -463,6 +1283,10 @@
           "descriptor": "()V",
           "access": 1,
           "codeLength": 10,
+          "calls": [
+            "O0O0OOO.O0OLjavax/microedition/media/control/VideoControl;",
+            "java/lang/Object.<init>()V"
+          ],
           "networkReferences": []
         },
         {
@@ -470,6 +1294,28 @@
           "descriptor": "()V",
           "access": 17,
           "codeLength": 179,
+          "calls": [
+            "O00O000.O00OO0LO00O000;",
+            "O00O000.O00OOO0Ljava/util/Vector;",
+            "O00O000.O0O0O0O(Ljavax/microedition/lcdui/Displayable;)V",
+            "O0O0OOO.O000OOOB",
+            "O0O0OOO.O0O0O00Ljavax/microedition/media/Player;",
+            "O0O0OOO.O0OLjavax/microedition/media/control/VideoControl;",
+            "O0O0OOO.OOO0OLjavax/microedition/lcdui/Form;",
+            "java/util/Vector.addElement(Ljava/lang/Object;)V",
+            "javax/microedition/lcdui/Command.<init>(Ljava/lang/String;II)V",
+            "javax/microedition/lcdui/Form.<init>(Ljava/lang/String;)V",
+            "javax/microedition/lcdui/Form.addCommand(Ljavax/microedition/lcdui/Command;)V",
+            "javax/microedition/lcdui/Form.append(Ljavax/microedition/lcdui/Item;)I",
+            "javax/microedition/lcdui/Form.setCommandListener(Ljavax/microedition/lcdui/CommandListener;)V",
+            "javax/microedition/lcdui/Item.setLayout(I)V",
+            "javax/microedition/media/Manager.createPlayer(Ljava/lang/String;)Ljavax/microedition/media/Player;",
+            "javax/microedition/media/Player.getControl(Ljava/lang/String;)Ljavax/microedition/media/Control;",
+            "javax/microedition/media/Player.realize()V",
+            "javax/microedition/media/Player.start()V",
+            "javax/microedition/media/control/VideoControl.initDisplayMode(ILjava/lang/Object;)Ljava/lang/Object;",
+            "javax/microedition/media/control/VideoControl.setVisible(Z)V"
+          ],
           "networkReferences": []
         },
         {
@@ -477,6 +1323,35 @@
           "descriptor": "(Ljavax/microedition/lcdui/Command;Ljavax/microedition/lcdui/Displayable;)V",
           "access": 17,
           "codeLength": 278,
+          "calls": [
+            "O00O000.O000OO0I",
+            "O00O000.O00OO0LO00O000;",
+            "O00O000.O00OOO0Ljava/util/Vector;",
+            "O00O000.O0O0O0O(Ljavax/microedition/lcdui/Displayable;)V",
+            "O0O0OOO.O0000O0I",
+            "O0O0OOO.O000OOOB",
+            "O0O0OOO.O0O00(Ljava/lang/String;IZ)V",
+            "O0O0OOO.O0O0000Ljavax/microedition/lcdui/ChoiceGroup;",
+            "O0O0OOO.O0O000O(Ljava/lang/String;Ljava/lang/String;)V",
+            "O0O0OOO.O0O0O00Ljavax/microedition/media/Player;",
+            "O0O0OOO.O0O0OO0()V",
+            "O0O0OOO.O0O0O[B",
+            "O0O0OOO.O0OLjavax/microedition/media/control/VideoControl;",
+            "O0O0OOO.OO000OOLjavax/microedition/lcdui/TextField;",
+            "O0O0OOO.OO00O[B",
+            "O0O0OOO.OOO0OLjavax/microedition/lcdui/Form;",
+            "O0O0OOO.OOO0OOLjava/lang/String;",
+            "java/lang/String.equals(Ljava/lang/Object;)Z",
+            "java/lang/String.length()I",
+            "java/lang/Thread.<init>(Ljava/lang/Runnable;)V",
+            "java/lang/Thread.start()V",
+            "java/util/Vector.addElement(Ljava/lang/Object;)V",
+            "javax/microedition/lcdui/ChoiceGroup.getSelectedIndex()I",
+            "javax/microedition/lcdui/Command.getLabel()Ljava/lang/String;",
+            "javax/microedition/lcdui/TextField.getString()Ljava/lang/String;",
+            "javax/microedition/media/Player.close()V",
+            "javax/microedition/media/control/VideoControl.getSnapshot(Ljava/lang/String;)[B"
+          ],
           "networkReferences": []
         },
         {
@@ -484,6 +1359,19 @@
           "descriptor": "(Ljava/lang/String;Ljava/lang/String;)V",
           "access": 2,
           "codeLength": 111,
+          "calls": [
+            "O00O000.O0O0O0O(Ljavax/microedition/lcdui/Displayable;)V",
+            "O0O0OOO.O000OOOB",
+            "O0O0OOO.OO000OOLjavax/microedition/lcdui/TextField;",
+            "O0O0OOO.OOO0OLjavax/microedition/lcdui/Form;",
+            "javax/microedition/lcdui/Command.<init>(Ljava/lang/String;II)V",
+            "javax/microedition/lcdui/Form.<init>(Ljava/lang/String;)V",
+            "javax/microedition/lcdui/Form.addCommand(Ljavax/microedition/lcdui/Command;)V",
+            "javax/microedition/lcdui/Form.append(Ljavax/microedition/lcdui/Item;)I",
+            "javax/microedition/lcdui/Form.setCommandListener(Ljavax/microedition/lcdui/CommandListener;)V",
+            "javax/microedition/lcdui/TextField.<init>(Ljava/lang/String;Ljava/lang/String;II)V",
+            "javax/microedition/lcdui/TextField.setString(Ljava/lang/String;)V"
+          ],
           "networkReferences": []
         },
         {
@@ -491,6 +1379,19 @@
           "descriptor": "(Ljava/lang/String;IZ)V",
           "access": 2,
           "codeLength": 174,
+          "calls": [
+            "O00O000.O0O0O0O(Ljavax/microedition/lcdui/Displayable;)V",
+            "O0O0OOO.O000OOOB",
+            "O0O0OOO.O0O0000Ljavax/microedition/lcdui/ChoiceGroup;",
+            "O0O0OOO.OOO0OLjavax/microedition/lcdui/Form;",
+            "javax/microedition/lcdui/ChoiceGroup.<init>(Ljava/lang/String;I[Ljava/lang/String;[Ljavax/microedition/lcdui/Image;)V",
+            "javax/microedition/lcdui/ChoiceGroup.setSelectedIndex(IZ)V",
+            "javax/microedition/lcdui/Command.<init>(Ljava/lang/String;II)V",
+            "javax/microedition/lcdui/Form.<init>(Ljava/lang/String;)V",
+            "javax/microedition/lcdui/Form.addCommand(Ljavax/microedition/lcdui/Command;)V",
+            "javax/microedition/lcdui/Form.append(Ljavax/microedition/lcdui/Item;)I",
+            "javax/microedition/lcdui/Form.setCommandListener(Ljavax/microedition/lcdui/CommandListener;)V"
+          ],
           "networkReferences": []
         },
         {
@@ -498,6 +1399,35 @@
           "descriptor": "()V",
           "access": 17,
           "codeLength": 358,
+          "calls": [
+            "O00O000.O000OO0I",
+            "O00O000.O00OO0LO00O000;",
+            "O00O000.O00OOO0Ljava/util/Vector;",
+            "O00O000.O0O0O0O(Ljavax/microedition/lcdui/Displayable;)V",
+            "O00O000.OOO0LO0OO00O;",
+            "O00O000.OOO0O0I",
+            "O0O0OOO.O0000O0I",
+            "O0O0OOO.O0O00(Ljava/lang/String;IZ)V",
+            "O0O0OOO.O0O000(Ljavax/microedition/io/HttpConnection;)V",
+            "O0O0OOO.O0O0O[B",
+            "O0OO00O.OO00O(Ljava/lang/Object;I)Ljava/lang/Object;",
+            "java/io/OutputStream.close()V",
+            "java/io/OutputStream.write([B)V",
+            "java/lang/Exception.printStackTrace()V",
+            "java/lang/String.indexOf(Ljava/lang/String;I)I",
+            "java/lang/String.substring(I)Ljava/lang/String;",
+            "java/lang/String.substring(II)Ljava/lang/String;",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(I)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;",
+            "java/util/Vector.addElement(Ljava/lang/Object;)V",
+            "javax/microedition/io/Connector.open(Ljava/lang/String;IZ)Ljavax/microedition/io/Connection;",
+            "javax/microedition/io/HttpConnection.close()V",
+            "javax/microedition/io/HttpConnection.getResponseCode()I",
+            "javax/microedition/io/HttpConnection.openOutputStream()Ljava/io/OutputStream;",
+            "javax/microedition/io/HttpConnection.setRequestProperty(Ljava/lang/String;Ljava/lang/String;)V"
+          ],
           "networkReferences": [
             "O0O0OOO.O0O000(Ljavax/microedition/io/HttpConnection;)V",
             "javax/microedition/io/Connector.open(Ljava/lang/String;IZ)Ljavax/microedition/io/Connection;",
@@ -512,6 +1442,10 @@
           "descriptor": "(Ljavax/microedition/io/HttpConnection;)V",
           "access": 10,
           "codeLength": 49,
+          "calls": [
+            "javax/microedition/io/HttpConnection.setRequestMethod(Ljava/lang/String;)V",
+            "javax/microedition/io/HttpConnection.setRequestProperty(Ljava/lang/String;Ljava/lang/String;)V"
+          ],
           "networkReferences": [
             "javax/microedition/io/HttpConnection.setRequestMethod(Ljava/lang/String;)V",
             "javax/microedition/io/HttpConnection.setRequestProperty(Ljava/lang/String;Ljava/lang/String;)V"
@@ -522,6 +1456,20 @@
           "descriptor": "()V",
           "access": 2,
           "codeLength": 163,
+          "calls": [
+            "O00O000.O0O00O0([B)[B",
+            "O00O000.OOO0LO0OO00O;",
+            "O00O000.OOO0O0I",
+            "O0O0OOO.O0O0O[B",
+            "O0O0OOO.OO00O[B",
+            "O0O0OOO.OOO0OOLjava/lang/String;",
+            "O0OO00O.OO00O(Ljava/lang/Object;I)Ljava/lang/Object;",
+            "java/io/ByteArrayOutputStream.<init>()V",
+            "java/io/ByteArrayOutputStream.toByteArray()[B",
+            "java/io/ByteArrayOutputStream.write(I)V",
+            "java/io/ByteArrayOutputStream.write([B)V",
+            "java/lang/String.getBytes(Ljava/lang/String;)[B"
+          ],
           "networkReferences": []
         }
       ],
@@ -549,6 +1497,25 @@
           "descriptor": "()V",
           "access": 1,
           "codeLength": 158,
+          "calls": [
+            "O00O000.O0000LO00OO;",
+            "O00O000.O000OO0I",
+            "O00O000.O00O0LO0OO00O;",
+            "O00O000.O00OOO0Ljava/util/Vector;",
+            "O00O000.O0OOO0OI",
+            "O00OO.O0O000OZ",
+            "O00OO.O0OO000Ljava/util/Vector;",
+            "O0OO00O.O0OO0O0(Ljava/lang/Object;)Ljava/lang/Object;",
+            "O0OO0OO.O000OOOZ",
+            "O0OO0OO.O00O00OLjava/lang/String;",
+            "O0OO0OO.O0O0OOI",
+            "O0OO0OO.O0OO0O0I",
+            "O0OO0OO.OOO00O[I",
+            "O0OO0OO.OOOO0O(I)V",
+            "java/lang/Object.<init>()V",
+            "java/util/Vector.addElement(Ljava/lang/Object;)V",
+            "java/util/Vector.removeAllElements()V"
+          ],
           "networkReferences": []
         },
         {
@@ -556,6 +1523,10 @@
           "descriptor": "(I)V",
           "access": 9,
           "codeLength": 52,
+          "calls": [
+            "O0OO0OO.OO000O()V",
+            "O0OO0OO.OOOO(II)V"
+          ],
           "networkReferences": []
         },
         {
@@ -563,6 +1534,26 @@
           "descriptor": "()V",
           "access": 10,
           "codeLength": 94,
+          "calls": [
+            "O00O000.O0O0O0(Ljava/lang/String;Ljava/lang/String;)Z",
+            "O00O000.O0OOLjava/lang/String;",
+            "O00O000.O0OOO0OI",
+            "O00O000.OOO0LO0OO00O;",
+            "O00O000.OOO0O0I",
+            "O0OO00O.OO00O(Ljava/lang/Object;I)Ljava/lang/Object;",
+            "O0OO0OO.O0LO0OOOO;",
+            "O0OO0OO.O0O0O0O()V",
+            "O0OO0OO.O0O0OO0I",
+            "O0OO0OO.O0O0OOOJ",
+            "O0OO0OO.O0O0OZ",
+            "O0OOOO.<init>()V",
+            "O0OOOO.start()V",
+            "OO0O0.<init>(LO0O000;)V",
+            "OO0O0.start()V",
+            "java/lang/String.indexOf(Ljava/lang/String;)I",
+            "java/lang/String.substring(I)Ljava/lang/String;",
+            "java/lang/System.currentTimeMillis()J"
+          ],
           "networkReferences": []
         },
         {
@@ -570,6 +1561,16 @@
           "descriptor": "(II)V",
           "access": 10,
           "codeLength": 92,
+          "calls": [
+            "O00O000.O00OO00(Ljava/lang/String;)Ljava/lang/String;",
+            "O0O0OO.<init>(Ljava/util/Vector;Ljava/lang/String;IJ)V",
+            "java/lang/String.length()I",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;",
+            "java/util/Vector.<init>()V",
+            "java/util/Vector.addElement(Ljava/lang/Object;)V"
+          ],
           "networkReferences": []
         },
         {
@@ -577,6 +1578,44 @@
           "descriptor": "(Ljava/lang/String;)I",
           "access": 9,
           "codeLength": 377,
+          "calls": [
+            "O000OOO.O0O0OO0(Ljava/lang/String;Ljava/lang/String;)V",
+            "O000OOO.O0OO0I",
+            "O000OOO.OOOO0OZ",
+            "O00O000.O0000LO00OO;",
+            "O00O000.O00O0LO0OO00O;",
+            "O00O000.O00OO0LO00O000;",
+            "O00O000.O00OOO0Ljava/util/Vector;",
+            "O00O000.O00OOOO(Ljava/lang/String;)V",
+            "O00O000.O0OO00LO000OOO;",
+            "O00O000.O0OOLjava/lang/String;",
+            "O00O000.OOO0LO0OO00O;",
+            "O00O000.OOO0O0I",
+            "O00OO.O0O000OZ",
+            "O00OO.O0OO000Ljava/util/Vector;",
+            "O0OO00O.OO00O(Ljava/lang/Object;I)Ljava/lang/Object;",
+            "O0OO00O.OO00O0(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+            "O0OO0OO.O000OOOZ",
+            "O0OO0OO.O0O0OOI",
+            "O0OO0OO.O0OO0O0I",
+            "O0OO0OO.O0OO0OO(I)V",
+            "O0OO0OO.OO0OOO(I)V",
+            "O0OO0OO.OOO00O[I",
+            "O0OO0OO.OOOO0O(I)V",
+            "java/io/PrintStream.println(Ljava/lang/String;)V",
+            "java/lang/String.charAt(I)C",
+            "java/lang/String.indexOf(II)I",
+            "java/lang/String.startsWith(Ljava/lang/String;)Z",
+            "java/lang/String.substring(I)Ljava/lang/String;",
+            "java/lang/String.substring(II)Ljava/lang/String;",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(I)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;",
+            "java/lang/System.outLjava/io/PrintStream;",
+            "java/util/Vector.addElement(Ljava/lang/Object;)V",
+            "java/util/Vector.removeAllElements()V"
+          ],
           "networkReferences": []
         },
         {
@@ -584,6 +1623,36 @@
           "descriptor": "()V",
           "access": 10,
           "codeLength": 510,
+          "calls": [
+            "O000OOO.O000O0I",
+            "O00O000.O0000LO00OO;",
+            "O00O000.O000OLjava/lang/String;",
+            "O00O000.O000OO0I",
+            "O00O000.O00O0LO0OO00O;",
+            "O00O000.O00OO00(Ljava/lang/String;)Ljava/lang/String;",
+            "O00O000.O0O0Ljava/util/Vector;",
+            "O00O000.O0OOO0Ljava/lang/String;",
+            "O00O000.OO00I",
+            "O00O000.OO00OOLO0OO00O;",
+            "O00O000.OOO0LO0OO00O;",
+            "O00O000.OOO0O0I",
+            "O00OO.O00O0O0Z",
+            "O00OO.O0O000OZ",
+            "O00OO.O0OO000Ljava/util/Vector;",
+            "O00OO.OO000LOO00000;",
+            "O0OO00O.O0O0O0O()V",
+            "O0OO00O.OO00O(Ljava/lang/Object;I)Ljava/lang/Object;",
+            "O0OO00O.OO00O0(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+            "OO00000.O00OOOOJ",
+            "java/lang/String.equals(Ljava/lang/Object;)Z",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(I)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.append(J)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;",
+            "java/util/Vector.addElement(Ljava/lang/Object;)V",
+            "java/util/Vector.removeAllElements()V"
+          ],
           "networkReferences": []
         },
         {
@@ -591,6 +1660,20 @@
           "descriptor": "(I)V",
           "access": 9,
           "codeLength": 185,
+          "calls": [
+            "O00O000.O0000LO00OO;",
+            "O00O000.O00OOO0Ljava/util/Vector;",
+            "O00O000.O0OOO0OI",
+            "O00OO.O0O000OZ",
+            "O00OO.O0OO000Ljava/util/Vector;",
+            "O0OO0OO.O00O00OLjava/lang/String;",
+            "O0OO0OO.OO0OOO(I)V",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;",
+            "java/util/Vector.addElement(Ljava/lang/Object;)V",
+            "java/util/Vector.removeAllElements()V"
+          ],
           "networkReferences": []
         },
         {
@@ -598,6 +1681,16 @@
           "descriptor": "(I)V",
           "access": 10,
           "codeLength": 39,
+          "calls": [
+            "O00O000.O0OOO0OI",
+            "O00O000.OOO0LO0OO00O;",
+            "O00O000.OOO0OO()Z",
+            "O0OO00O.OO00O0(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(I)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;"
+          ],
           "networkReferences": []
         },
         {
@@ -605,6 +1698,11 @@
           "descriptor": "()V",
           "access": 9,
           "codeLength": 29,
+          "calls": [
+            "O0OO0OO.O00000OJ",
+            "O0OO0OO.O0O0OO0I",
+            "O0OO0OO.OOO00O[I"
+          ],
           "networkReferences": []
         }
       ],
@@ -620,6 +1718,10 @@
           "descriptor": "()V",
           "access": 1,
           "codeLength": 10,
+          "calls": [
+            "O0OOOO.O0OOI",
+            "java/lang/Thread.<init>()V"
+          ],
           "networkReferences": []
         },
         {
@@ -627,6 +1729,24 @@
           "descriptor": "()V",
           "access": 17,
           "codeLength": 157,
+          "calls": [
+            "O00O000.O0OOO0OI",
+            "O00O000.O0OOOOO[Ljava/lang/String;",
+            "O00O000.OO0OO0[Ljava/lang/String;",
+            "O0OO0OO.O0O0OO0I",
+            "O0OOOO.O00O00O()Z",
+            "O0OOOO.O00OOO()V",
+            "O0OOOO.O0I",
+            "O0OOOO.O0O0OI",
+            "O0OOOO.O0O0OO0()V",
+            "O0OOOO.O0OO0I",
+            "OO000.<init>(LO0OOOO;LOOO000;)V",
+            "OO000.start()V",
+            "OO0O.<init>(LO0OOOO;LOOO000;)V",
+            "OO0O.start()V",
+            "java/lang/Exception.printStackTrace()V",
+            "java/lang/System.currentTimeMillis()J"
+          ],
           "networkReferences": []
         },
         {
@@ -634,6 +1754,59 @@
           "descriptor": "()V",
           "access": 2,
           "codeLength": 1329,
+          "calls": [
+            "O00O000.O0O00OJ",
+            "O00O000.O0O0Ljava/util/Vector;",
+            "O00O000.O0OO0OOLO0OOOO;",
+            "O00O000.O0OOLjava/lang/String;",
+            "O00O000.O0OOO0Ljava/lang/String;",
+            "O00O000.O0OOO0OI",
+            "O00O000.OO000OO([BB)V",
+            "O00O000.OO00I",
+            "O00O000.OO0OO0[Ljava/lang/String;",
+            "O00O000.OOO0LO0OO00O;",
+            "O00O000.OOO0O0I",
+            "O0OO00O.OO00O0(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+            "O0OOOO.O0000(Ljavax/microedition/io/HttpConnection;)V",
+            "O0OOOO.O0000O0()[B",
+            "O0OOOO.O000Ljava/lang/String;",
+            "O0OOOO.O000OOI",
+            "O0OOOO.O00OO00I",
+            "O0OOOO.O00OOOO[B",
+            "O0OOOO.O0O000Ljava/io/OutputStream;",
+            "O0OOOO.O0O000OLjava/io/InputStream;",
+            "O0OOOO.O0O0OO0()V",
+            "O0OOOO.O0O0OO[B",
+            "O0OOOO.O0OO0I",
+            "O0OOOO.O0OOI",
+            "O0OOOO.OOI",
+            "O0OOOO.OOO00I",
+            "O0OOOO.OOO0O(Ljava/io/InputStream;)I",
+            "O0OOOO.OOOOO([B)V",
+            "O0OOOO.yield()V",
+            "java/io/IOException.printStackTrace()V",
+            "java/io/InputStream.close()V",
+            "java/io/InputStream.read()I",
+            "java/io/OutputStream.close()V",
+            "java/io/OutputStream.write([B)V",
+            "java/lang/Exception.printStackTrace()V",
+            "java/lang/SecurityException.printStackTrace()V",
+            "java/lang/String.indexOf(I)I",
+            "java/lang/String.substring(II)Ljava/lang/String;",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(I)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.append(J)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;",
+            "java/lang/Thread.sleep(J)V",
+            "java/util/Vector.size()I",
+            "javax/microedition/io/Connector.open(Ljava/lang/String;IZ)Ljavax/microedition/io/Connection;",
+            "javax/microedition/io/HttpConnection.close()V",
+            "javax/microedition/io/HttpConnection.getResponseCode()I",
+            "javax/microedition/io/HttpConnection.openDataInputStream()Ljava/io/DataInputStream;",
+            "javax/microedition/io/HttpConnection.openDataOutputStream()Ljava/io/DataOutputStream;",
+            "javax/microedition/io/HttpConnection.setRequestProperty(Ljava/lang/String;Ljava/lang/String;)V"
+          ],
           "networkReferences": [
             "O0OOOO.O0000(Ljavax/microedition/io/HttpConnection;)V",
             "javax/microedition/io/Connector.open(Ljava/lang/String;IZ)Ljavax/microedition/io/Connection;",
@@ -649,6 +1822,23 @@
           "descriptor": "()[B",
           "access": 10,
           "codeLength": 197,
+          "calls": [
+            "O00O000.O0O00OJ",
+            "O00O000.O0O0Ljava/util/Vector;",
+            "O00O000.OO00I",
+            "O00O000.OOO0O0I",
+            "O0OOOO.OOI",
+            "java/io/ByteArrayOutputStream.<init>()V",
+            "java/io/ByteArrayOutputStream.close()V",
+            "java/io/ByteArrayOutputStream.size()I",
+            "java/io/ByteArrayOutputStream.toByteArray()[B",
+            "java/io/ByteArrayOutputStream.write(I)V",
+            "java/io/ByteArrayOutputStream.write([B)V",
+            "java/lang/String.getBytes(Ljava/lang/String;)[B",
+            "java/util/Vector.elementAt(I)Ljava/lang/Object;",
+            "java/util/Vector.removeElementAt(I)V",
+            "java/util/Vector.size()I"
+          ],
           "networkReferences": []
         },
         {
@@ -656,6 +1846,17 @@
           "descriptor": "(Ljava/io/InputStream;)I",
           "access": 2,
           "codeLength": 121,
+          "calls": [
+            "O0OOOO.O000Ljava/lang/String;",
+            "O0OOOO.O0O0OO[B",
+            "O0OOOO.O0OOI",
+            "O0OOOO.OOO00I",
+            "java/io/InputStream.read([BII)I",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(I)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;"
+          ],
           "networkReferences": []
         },
         {
@@ -663,6 +1864,10 @@
           "descriptor": "(Ljavax/microedition/io/HttpConnection;)V",
           "access": 10,
           "codeLength": 49,
+          "calls": [
+            "javax/microedition/io/HttpConnection.setRequestMethod(Ljava/lang/String;)V",
+            "javax/microedition/io/HttpConnection.setRequestProperty(Ljava/lang/String;Ljava/lang/String;)V"
+          ],
           "networkReferences": [
             "javax/microedition/io/HttpConnection.setRequestMethod(Ljava/lang/String;)V",
             "javax/microedition/io/HttpConnection.setRequestProperty(Ljava/lang/String;Ljava/lang/String;)V"
@@ -673,6 +1878,29 @@
           "descriptor": "()Z",
           "access": 2,
           "codeLength": 166,
+          "calls": [
+            "O00O000.O0OOLjava/lang/String;",
+            "O00O000.O0OOO0OI",
+            "O00O000.O0OOOOI",
+            "O00O000.O0OOOOO[Ljava/lang/String;",
+            "O0OOOO.O000OO0()[B",
+            "O0OOOO.O0O0000Ljavax/microedition/io/StreamConnection;",
+            "O0OOOO.O0O000Ljava/io/OutputStream;",
+            "O0OOOO.O0O000OLjava/io/InputStream;",
+            "O0OOOO.O0OO0I",
+            "java/io/OutputStream.flush()V",
+            "java/io/OutputStream.write([B)V",
+            "java/lang/Exception.printStackTrace()V",
+            "java/lang/String.getBytes()[B",
+            "java/lang/String.indexOf(I)I",
+            "java/lang/String.substring(II)Ljava/lang/String;",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;",
+            "javax/microedition/io/Connector.open(Ljava/lang/String;)Ljavax/microedition/io/Connection;",
+            "javax/microedition/io/StreamConnection.openInputStream()Ljava/io/InputStream;",
+            "javax/microedition/io/StreamConnection.openOutputStream()Ljava/io/OutputStream;"
+          ],
           "networkReferences": [
             "O0OOOO.O0O0000Ljavax/microedition/io/StreamConnection;",
             "javax/microedition/io/Connector.open(Ljava/lang/String;)Ljavax/microedition/io/Connection;",
@@ -685,6 +1913,17 @@
           "descriptor": "()[B",
           "access": 10,
           "codeLength": 122,
+          "calls": [
+            "O00O000.O0OOO0Ljava/lang/String;",
+            "O00O000.OO0OO[B",
+            "java/io/ByteArrayOutputStream.<init>()V",
+            "java/io/ByteArrayOutputStream.close()V",
+            "java/io/ByteArrayOutputStream.toByteArray()[B",
+            "java/io/ByteArrayOutputStream.write(I)V",
+            "java/io/ByteArrayOutputStream.write([B)V",
+            "java/lang/String.getBytes()[B",
+            "java/lang/String.length()I"
+          ],
           "networkReferences": []
         },
         {
@@ -692,6 +1931,21 @@
           "descriptor": "()V",
           "access": 2,
           "codeLength": 97,
+          "calls": [
+            "O00O000.O0000LO00OO;",
+            "O00O000.O000OO0I",
+            "O00O000.O00OOO0Ljava/util/Vector;",
+            "O00O000.O0OO0OOLO0OOOO;",
+            "O00O000.O0OOO0OI",
+            "O00OO.O00O0O0Z",
+            "O00OO.O00[Ljava/lang/String;",
+            "O0OOOO.<init>()V",
+            "O0OOOO.O00O000()Z",
+            "O0OOOO.O0O0OI",
+            "O0OOOO.OO000()V",
+            "O0OOOO.start()V",
+            "java/util/Vector.addElement(Ljava/lang/Object;)V"
+          ],
           "networkReferences": []
         },
         {
@@ -699,6 +1953,21 @@
           "descriptor": "()Z",
           "access": 10,
           "codeLength": 104,
+          "calls": [
+            "O00O000.O0000LO00OO;",
+            "O00O000.O00OOO0Ljava/util/Vector;",
+            "O00O000.O00OOOO(Ljava/lang/String;)V",
+            "O00O000.O0O0Ljava/util/Vector;",
+            "O00O000.O0OO0OOLO0OOOO;",
+            "O00O000.OOO0O0I",
+            "O00OO.O00[Ljava/lang/String;",
+            "O0OOOO.O000000I",
+            "O0OOOO.OOI",
+            "java/lang/Integer.parseInt(Ljava/lang/String;)I",
+            "java/lang/Thread.sleep(J)V",
+            "java/util/Vector.addElement(Ljava/lang/Object;)V",
+            "java/util/Vector.removeAllElements()V"
+          ],
           "networkReferences": []
         },
         {
@@ -706,6 +1975,14 @@
           "descriptor": "()V",
           "access": 2,
           "codeLength": 62,
+          "calls": [
+            "O0OOOO.O0O0000Ljavax/microedition/io/StreamConnection;",
+            "O0OOOO.O0O000Ljava/io/OutputStream;",
+            "O0OOOO.O0O000OLjava/io/InputStream;",
+            "java/io/InputStream.close()V",
+            "java/io/OutputStream.close()V",
+            "javax/microedition/io/StreamConnection.close()V"
+          ],
           "networkReferences": [
             "O0OOOO.O0O0000Ljavax/microedition/io/StreamConnection;",
             "javax/microedition/io/StreamConnection.close()V"
@@ -716,6 +1993,23 @@
           "descriptor": "()[B",
           "access": 10,
           "codeLength": 305,
+          "calls": [
+            "O00O000.O0O0Ljava/util/Vector;",
+            "O00O000.O0OOOOI",
+            "O00O000.OO0OO[B",
+            "O00O000.OOO0O0I",
+            "O0OOOO.OOI",
+            "java/io/ByteArrayOutputStream.<init>()V",
+            "java/io/ByteArrayOutputStream.close()V",
+            "java/io/ByteArrayOutputStream.size()I",
+            "java/io/ByteArrayOutputStream.toByteArray()[B",
+            "java/io/ByteArrayOutputStream.write(I)V",
+            "java/io/ByteArrayOutputStream.write([B)V",
+            "java/lang/String.getBytes(Ljava/lang/String;)[B",
+            "java/util/Vector.elementAt(I)Ljava/lang/Object;",
+            "java/util/Vector.removeElementAt(I)V",
+            "java/util/Vector.size()I"
+          ],
           "networkReferences": []
         },
         {
@@ -723,6 +2017,30 @@
           "descriptor": "([B)V",
           "access": 2,
           "codeLength": 383,
+          "calls": [
+            "O00O000.O00OOO0Ljava/util/Vector;",
+            "O00O000.O0O00OJ",
+            "O00O000.OOO0LO0OO00O;",
+            "O0OO00O.OO00O0(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+            "O0OOOO.O00O0OO([BI)I",
+            "O0OOOO.O0O00OI",
+            "O0OOOO.O0O0OO[B",
+            "O0OOOO.O0OO00O([BI)I",
+            "O0OOOO.OOOOOO([BI)I",
+            "java/lang/String.<init>([B)V",
+            "java/lang/String.<init>([BLjava/lang/String;)V",
+            "java/lang/String.trim()Ljava/lang/String;",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.<init>(Ljava/lang/String;)V",
+            "java/lang/StringBuffer.append(I)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.charAt(I)C",
+            "java/lang/StringBuffer.deleteCharAt(I)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.length()I",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;",
+            "java/lang/System.arraycopy(Ljava/lang/Object;ILjava/lang/Object;II)V",
+            "java/util/Vector.addElement(Ljava/lang/Object;)V"
+          ],
           "networkReferences": []
         },
         {
@@ -730,6 +2048,14 @@
           "descriptor": "([BI)I",
           "access": 10,
           "codeLength": 119,
+          "calls": [
+            "O00O000.O00O00LO0OO00O;",
+            "O0OO00O.O0O0O0O()V",
+            "O0OO00O.OO00O0(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+            "java/lang/String.<init>([B)V",
+            "java/lang/System.arraycopy(Ljava/lang/Object;ILjava/lang/Object;II)V",
+            "javax/microedition/lcdui/Image.createImage([BII)Ljavax/microedition/lcdui/Image;"
+          ],
           "networkReferences": []
         },
         {
@@ -737,6 +2063,12 @@
           "descriptor": "([BI)I",
           "access": 10,
           "codeLength": 103,
+          "calls": [
+            "O00O000.OO0Ljava/lang/String;",
+            "O00O000.OOOOOO[B",
+            "java/lang/String.<init>([B)V",
+            "java/lang/System.arraycopy(Ljava/lang/Object;ILjava/lang/Object;II)V"
+          ],
           "networkReferences": []
         },
         {
@@ -744,6 +2076,11 @@
           "descriptor": "([BI)I",
           "access": 10,
           "codeLength": 289,
+          "calls": [
+            "OOO00.O000OO(S[B)V",
+            "OOO00.OOO00(S[B)V",
+            "java/lang/System.arraycopy(Ljava/lang/Object;ILjava/lang/Object;II)V"
+          ],
           "networkReferences": []
         },
         {
@@ -751,6 +2088,11 @@
           "descriptor": "()[B",
           "access": 10,
           "codeLength": 132,
+          "calls": [
+            "O00O000.O0OOOOI",
+            "O00O000.OO0OO[B",
+            "java/lang/System.arraycopy(Ljava/lang/Object;ILjava/lang/Object;II)V"
+          ],
           "networkReferences": []
         },
         {
@@ -758,6 +2100,9 @@
           "descriptor": "(LO0OOOO;)Ljava/io/OutputStream;",
           "access": 9,
           "codeLength": 5,
+          "calls": [
+            "O0OOOO.O0O000Ljava/io/OutputStream;"
+          ],
           "networkReferences": []
         },
         {
@@ -765,6 +2110,9 @@
           "descriptor": "()I",
           "access": 9,
           "codeLength": 4,
+          "calls": [
+            "O0OOOO.OOI"
+          ],
           "networkReferences": []
         },
         {
@@ -772,6 +2120,9 @@
           "descriptor": "(LO0OOOO;)[B",
           "access": 9,
           "codeLength": 4,
+          "calls": [
+            "O0OOOO.O0O00()[B"
+          ],
           "networkReferences": []
         },
         {
@@ -779,6 +2130,9 @@
           "descriptor": "(I)I",
           "access": 9,
           "codeLength": 6,
+          "calls": [
+            "O0OOOO.OOO0O0I"
+          ],
           "networkReferences": []
         },
         {
@@ -786,6 +2140,9 @@
           "descriptor": "(LO0OOOO;)[B",
           "access": 9,
           "codeLength": 4,
+          "calls": [
+            "O0OOOO.O000O0O()[B"
+          ],
           "networkReferences": []
         },
         {
@@ -793,6 +2150,9 @@
           "descriptor": "(I)I",
           "access": 9,
           "codeLength": 6,
+          "calls": [
+            "O0OOOO.OOI"
+          ],
           "networkReferences": []
         },
         {
@@ -800,6 +2160,9 @@
           "descriptor": "()I",
           "access": 9,
           "codeLength": 4,
+          "calls": [
+            "O0OOOO.OOO0O0I"
+          ],
           "networkReferences": []
         },
         {
@@ -807,6 +2170,9 @@
           "descriptor": "()I",
           "access": 9,
           "codeLength": 4,
+          "calls": [
+            "O0OOOO.O0O0OI"
+          ],
           "networkReferences": []
         },
         {
@@ -814,6 +2180,9 @@
           "descriptor": "()I",
           "access": 9,
           "codeLength": 10,
+          "calls": [
+            "O0OOOO.O0O0OI"
+          ],
           "networkReferences": []
         },
         {
@@ -821,6 +2190,9 @@
           "descriptor": "(LO0OOOO;Ljava/lang/Exception;)V",
           "access": 9,
           "codeLength": 5,
+          "calls": [
+            "O0OOOO.O0O0OO0()V"
+          ],
           "networkReferences": []
         },
         {
@@ -828,6 +2200,9 @@
           "descriptor": "(LO0OOOO;Ljava/io/OutputStream;)Ljava/io/OutputStream;",
           "access": 9,
           "codeLength": 7,
+          "calls": [
+            "O0OOOO.O0O000Ljava/io/OutputStream;"
+          ],
           "networkReferences": []
         },
         {
@@ -835,6 +2210,9 @@
           "descriptor": "(LO0OOOO;)Ljavax/microedition/io/StreamConnection;",
           "access": 9,
           "codeLength": 5,
+          "calls": [
+            "O0OOOO.O0O0000Ljavax/microedition/io/StreamConnection;"
+          ],
           "networkReferences": [
             "O0OOOO.O0O0000Ljavax/microedition/io/StreamConnection;"
           ]
@@ -844,6 +2222,9 @@
           "descriptor": "(LO0OOOO;Ljavax/microedition/io/StreamConnection;)Ljavax/microedition/io/StreamConnection;",
           "access": 9,
           "codeLength": 7,
+          "calls": [
+            "O0OOOO.O0O0000Ljavax/microedition/io/StreamConnection;"
+          ],
           "networkReferences": [
             "O0OOOO.O0O0000Ljavax/microedition/io/StreamConnection;"
           ]
@@ -853,6 +2234,9 @@
           "descriptor": "(LO0OOOO;I)I",
           "access": 9,
           "codeLength": 7,
+          "calls": [
+            "O0OOOO.O0OOI"
+          ],
           "networkReferences": []
         },
         {
@@ -860,6 +2244,9 @@
           "descriptor": "(LO0OOOO;)Ljava/io/InputStream;",
           "access": 9,
           "codeLength": 5,
+          "calls": [
+            "O0OOOO.O0O000OLjava/io/InputStream;"
+          ],
           "networkReferences": []
         },
         {
@@ -867,6 +2254,9 @@
           "descriptor": "(LO0OOOO;)[B",
           "access": 9,
           "codeLength": 5,
+          "calls": [
+            "O0OOOO.O0O0OO[B"
+          ],
           "networkReferences": []
         },
         {
@@ -874,6 +2264,9 @@
           "descriptor": "(LO0OOOO;[B)[B",
           "access": 9,
           "codeLength": 7,
+          "calls": [
+            "O0OOOO.O0O0OO[B"
+          ],
           "networkReferences": []
         },
         {
@@ -881,6 +2274,9 @@
           "descriptor": "(LO0OOOO;)I",
           "access": 9,
           "codeLength": 5,
+          "calls": [
+            "O0OOOO.O0OOI"
+          ],
           "networkReferences": []
         },
         {
@@ -888,6 +2284,9 @@
           "descriptor": "(LO0OOOO;I)I",
           "access": 9,
           "codeLength": 12,
+          "calls": [
+            "O0OOOO.O0OOI"
+          ],
           "networkReferences": []
         },
         {
@@ -895,6 +2294,9 @@
           "descriptor": "(LO0OOOO;[B)V",
           "access": 9,
           "codeLength": 6,
+          "calls": [
+            "O0OOOO.OOOOO([B)V"
+          ],
           "networkReferences": []
         },
         {
@@ -902,6 +2304,9 @@
           "descriptor": "(I)I",
           "access": 9,
           "codeLength": 6,
+          "calls": [
+            "O0OOOO.O0O0OI"
+          ],
           "networkReferences": []
         },
         {
@@ -909,6 +2314,9 @@
           "descriptor": "(LO0OOOO;Ljava/io/InputStream;)Ljava/io/InputStream;",
           "access": 9,
           "codeLength": 7,
+          "calls": [
+            "O0OOOO.O0O000OLjava/io/InputStream;"
+          ],
           "networkReferences": []
         },
         {
@@ -916,6 +2324,10 @@
           "descriptor": "()V",
           "access": 9,
           "codeLength": 9,
+          "calls": [
+            "O0OOOO.O00OO00I",
+            "O0OOOO.O0O00OI"
+          ],
           "networkReferences": []
         }
       ],
@@ -955,6 +2367,10 @@
           "descriptor": "(LO0OOOO;)V",
           "access": 2,
           "codeLength": 10,
+          "calls": [
+            "OO000.OO000OOLO0OOOO;",
+            "java/lang/Thread.<init>()V"
+          ],
           "networkReferences": []
         },
         {
@@ -962,6 +2378,36 @@
           "descriptor": "()V",
           "access": 49,
           "codeLength": 442,
+          "calls": [
+            "O00O000.O0OO0OOLO0OOOO;",
+            "O00O000.OO000OO([BB)V",
+            "O00O000.OO0OO[B",
+            "O00O000.OOO0O0I",
+            "O0OO0OO.O000OOOZ",
+            "O0OO0OO.O0O0OZ",
+            "O0OOOO.O00O(LO0OOOO;Ljavax/microedition/io/StreamConnection;)Ljavax/microedition/io/StreamConnection;",
+            "O0OOOO.O00OO0O(LO0OOOO;[B)V",
+            "O0OOOO.O0O(LO0OOOO;I)I",
+            "O0OOOO.O0OO000(I)I",
+            "O0OOOO.O0OO00O(LO0OOOO;[B)[B",
+            "O0OOOO.O0OOO00(LO0OOOO;)Ljavax/microedition/io/StreamConnection;",
+            "O0OOOO.OO000(LO0OOOO;I)I",
+            "O0OOOO.OO00O0(LO0OOOO;)Ljava/io/InputStream;",
+            "O0OOOO.OO0O(LO0OOOO;Ljava/lang/Exception;)V",
+            "O0OOOO.OO0OOO(LO0OOOO;)[B",
+            "O0OOOO.OOO(LO0OOOO;Ljava/io/InputStream;)Ljava/io/InputStream;",
+            "O0OOOO.OOO000(LO0OOOO;)I",
+            "O0OOOO.OOOOO0(I)I",
+            "OO000.OO000OOLO0OOOO;",
+            "OO000.yield()V",
+            "java/io/InputStream.close()V",
+            "java/io/InputStream.read([B)I",
+            "java/io/InputStream.read([BII)I",
+            "java/lang/Exception.printStackTrace()V",
+            "java/lang/Object.wait(J)V",
+            "java/lang/System.arraycopy(Ljava/lang/Object;ILjava/lang/Object;II)V",
+            "javax/microedition/io/StreamConnection.close()V"
+          ],
           "networkReferences": [
             "O0OOOO.O00O(LO0OOOO;Ljavax/microedition/io/StreamConnection;)Ljavax/microedition/io/StreamConnection;",
             "O0OOOO.O0OOO00(LO0OOOO;)Ljavax/microedition/io/StreamConnection;",
@@ -973,6 +2419,9 @@
           "descriptor": "(LO0OOOO;LOOO000;)V",
           "access": 1,
           "codeLength": 6,
+          "calls": [
+            "OO000.<init>(LO0OOOO;)V"
+          ],
           "networkReferences": []
         }
       ],
@@ -993,6 +2442,10 @@
           "descriptor": "(LO0OOOO;)V",
           "access": 2,
           "codeLength": 10,
+          "calls": [
+            "OO0O.OO00000LO0OOOO;",
+            "java/lang/Thread.<init>()V"
+          ],
           "networkReferences": []
         },
         {
@@ -1000,6 +2453,45 @@
           "descriptor": "()V",
           "access": 49,
           "codeLength": 372,
+          "calls": [
+            "O00O000.O0000OO()V",
+            "O00O000.O000OO0I",
+            "O00O000.O0O0Ljava/util/Vector;",
+            "O00O000.O0OO0OOLO0OOOO;",
+            "O00O000.OOO0LO0OO00O;",
+            "O00O000.OOO0O0I",
+            "O00O000.OOO0OI",
+            "O0OO00O.OO00O0(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+            "O0OO0OO.O000OOOZ",
+            "O0OO0OO.O0O0OZ",
+            "O0OOOO.O00000O(LO0OOOO;)[B",
+            "O0OOOO.O0000O0()I",
+            "O0OOOO.O00O(LO0OOOO;Ljavax/microedition/io/StreamConnection;)Ljavax/microedition/io/StreamConnection;",
+            "O0OOOO.O00OO00I",
+            "O0OOOO.O0O0OO()I",
+            "O0OOOO.O0OO000(I)I",
+            "O0OOOO.O0OOO()I",
+            "O0OOOO.O0OOO00(LO0OOOO;)Ljavax/microedition/io/StreamConnection;",
+            "O0OOOO.OO00()I",
+            "O0OOOO.OO00O(LO0OOOO;Ljava/io/OutputStream;)Ljava/io/OutputStream;",
+            "O0OOOO.OO00OO(LO0OOOO;)[B",
+            "O0OOOO.OO0O(LO0OOOO;Ljava/lang/Exception;)V",
+            "O0OOOO.OO0OO0(I)I",
+            "O0OOOO.OOO0(LO0OOOO;)Ljava/io/OutputStream;",
+            "OO0O.OO00000LO0OOOO;",
+            "OO0O.yield()V",
+            "java/io/OutputStream.close()V",
+            "java/io/OutputStream.flush()V",
+            "java/io/OutputStream.write([B)V",
+            "java/lang/Exception.printStackTrace()V",
+            "java/lang/Object.wait(J)V",
+            "java/lang/StringBuffer.<init>()V",
+            "java/lang/StringBuffer.append(I)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.append(Ljava/lang/String;)Ljava/lang/StringBuffer;",
+            "java/lang/StringBuffer.toString()Ljava/lang/String;",
+            "java/util/Vector.size()I",
+            "javax/microedition/io/StreamConnection.close()V"
+          ],
           "networkReferences": [
             "O0OOOO.O00O(LO0OOOO;Ljavax/microedition/io/StreamConnection;)Ljavax/microedition/io/StreamConnection;",
             "O0OOOO.O0OOO00(LO0OOOO;)Ljavax/microedition/io/StreamConnection;",
@@ -1011,6 +2503,9 @@
           "descriptor": "(LO0OOOO;LOOO000;)V",
           "access": 1,
           "codeLength": 6,
+          "calls": [
+            "OO0O.<init>(LO0OOOO;)V"
+          ],
           "networkReferences": []
         }
       ],

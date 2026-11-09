@@ -26,7 +26,9 @@ class ClassIndexTest(unittest.TestCase):
         self.assertIn("O0OOOO.class", network)
         self.assertTrue(any("Connector" in ref for item in data["networkCallSites"] for ref in item["references"]))
         target = next(item for item in data["networkCallSites"] if item["class"] == "O0OOOO.class")
-        self.assertTrue(any(method.get("networkReferences") for method in target["methods"]))
+        method = next(method for method in target["methods"] if method["name"] == "O00OOO")
+        self.assertIn("javax/microedition/io/Connector.open(Ljava/lang/String;IZ)Ljavax/microedition/io/Connection;", method["calls"])
+        self.assertTrue(method.get("networkReferences"))
 
     def test_original_jar_is_not_rewritten(self):
         with zipfile.ZipFile(JAR) as archive:

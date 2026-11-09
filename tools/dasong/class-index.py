@@ -181,8 +181,9 @@ def parse_methods(reader: Reader, pool, include_code=False):
                 code = payload[8 : 8 + code_length]
                 if include_code:
                     method["codeHex"] = code.hex()
+                method["calls"] = bytecode_references(code, pool)
                 method["networkReferences"] = [
-                    ref for ref in bytecode_references(code, pool)
+                    ref for ref in method["calls"]
                     if any(word.lower() in ref.lower() for word in NETWORK_WORDS)
                 ]
         methods.append(method)
