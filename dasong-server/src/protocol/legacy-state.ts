@@ -56,3 +56,28 @@ export function legacyEndpointSuffix(page: string): '_1' | '_2' | '_3' | '_4' {
   if (lower.includes('wp/login')) return '_3';
   return '_4';
 }
+
+export type LegacyBootstrapFields = {
+  username?: string;
+  password?: string;
+  slot?: number;
+  clientVersion: string;
+  serverVersion: string;
+  clientMarker: string;
+  lastId?: string;
+  storedLastId?: string;
+  storedLastUser?: string;
+  maps?: string;
+};
+
+/** Exact queue lines assembled by O0OO0OO.O0O0O0O(). */
+export function buildLegacyBootstrapQueue(fields: LegacyBootstrapFields): string[] {
+  const hasCredentials = fields.username != null && fields.password != null;
+  const first = hasCredentials
+    ? `${fields.username}\x1f${fields.password}\x1eds`
+    : `new ${fields.slot ?? 0}`;
+  const sameResume = Boolean(fields.lastId && fields.lastId === fields.storedLastId && fields.username === fields.storedLastUser);
+  const resume = fields.lastId ? `|${fields.lastId}` : '';
+  const second = `${fields.clientVersion}.${fields.serverVersion}\x1d${fields.clientMarker}\x1d${sameResume ? '0' : '1'}${resume}`;
+  return [first, second, `#maps ${fields.maps ?? '60'}`, '#chs'];
+}

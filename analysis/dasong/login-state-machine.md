@@ -22,6 +22,21 @@
 4. 写入本地 `usr` / `pwd` 配置。
 5. 向共享网络 Vector 加入 `<getua>0`。
 
+## 首个业务包
+
+`O0OO0OO.O0O0O0O()` 会把以下四行加入同一出站队列：
+
+```text
+<usr>\x1f<pwd>\x1eds
+<clientVersion>.<serverVersion>\x1d<clientMarker>\x1d<resumeFlag>[|<lastID>]
+#maps <maps>
+#chs
+```
+
+没有账号时第一行是 `new <slot>`。当前默认地图值为 `60`；版本、线路标识、客户端 marker 和 lastID 来自运行时配置。
+
+该队列随后经过 `legacy-codec.ts` 的 HTTP body 变换或 `legacy-socket-codec.ts` 的 socket 变换。
+
 ## 已确认响应标签
 
 客户端存在以下分支/标签：

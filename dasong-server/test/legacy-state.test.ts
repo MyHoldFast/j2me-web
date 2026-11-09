@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {classifyLegacyRequest, classifyLegacyResponse, decodeLegacyClientUa, encodeLegacyClientUa, legacyEndpointSuffix} from '../src/protocol/legacy-state.js';
+import {buildLegacyBootstrapQueue, classifyLegacyRequest, classifyLegacyResponse, decodeLegacyClientUa, encodeLegacyClientUa, legacyEndpointSuffix} from '../src/protocol/legacy-state.js';
 
 describe('confirmed legacy login state transitions', () => {
   it('parses logon credentials separated by 0x1e', () => {
@@ -33,5 +33,19 @@ describe('confirmed WAP/UA helpers', () => {
     expect(legacyEndpointSuffix('/wp/home')).toBe('_2');
     expect(legacyEndpointSuffix('/wp/login')).toBe('_3');
     expect(legacyEndpointSuffix('/other')).toBe('_4');
+  });
+});
+
+describe('confirmed bootstrap request', () => {
+  it('builds the credentialed first packet queue exactly', () => {
+    expect(buildLegacyBootstrapQueue({username: 'alice', password: 'secret', clientVersion: '1.11.0', serverVersion: 'N73', clientMarker: 'UA', maps: '60'})).toEqual([
+      'alice\x1fsecret\x1eds', '1.11.0.N73\x1dUA\x1d1', '#maps 60', '#chs',
+    ]);
+  });
+
+  it('builds the new-slot packet and resume flag', () => {
+    expect(buildLegacyBootstrapQueue({slot: 2, clientVersion: '1.11.0', serverVersion: 'N73', clientMarker: 'UA', lastId: '42', storedLastId: '42', storedLastUser: 'alice'})).toEqual([
+      'new 2', '1.11.0.N73\x1dUA\x1d1|42', '#maps 60', '#chs',
+    ]);
   });
 });

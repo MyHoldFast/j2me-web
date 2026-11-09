@@ -39,7 +39,9 @@
     "requestPrefix": "<logon",
     "credentialSeparatorHex": "1e",
     "nextClientCommand": "<getua>0",
-    "responseTags": ["charset", "cnt", "finish_getua", "create", "name", "logon"]
+    "responseTags": ["charset", "cnt", "finish_getua", "create", "name", "logon"],
+    "bootstrapQueue": ["<usr>\\x1f<pwd>\\x1eds", "<clientVersion>.<serverVersion>\\x1d<clientMarker>\\x1d<resumeFlag>[|<lastID>]", "#maps 60", "#chs"],
+    "newSlotFirstLine": "new <slot>"
   },
   "clientUa": {
     "transform": "uppercaseHex(((byte XOR 0xff) + index) & 0xff)",
