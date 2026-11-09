@@ -9,7 +9,14 @@
       "prefixHex": "0000",
       "lineEncoding": "UTF-8",
       "separatorHex": "0a",
-      "batchLimitHex": "0200"
+      "batchLimitHex": "0200",
+      "bodyTransform": {
+        "checksum": "(payloadLength - 2) XOR protocolSeed",
+        "checksumEncoding": "little-endian",
+        "chainedXorStart": 2,
+        "staticSeedComponent": 1,
+        "runtimeSeedComponent": "OO00"
+      }
     }
   },
   "response": {

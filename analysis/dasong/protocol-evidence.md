@@ -48,6 +48,26 @@
 - 批量完成后计算长度/计数并写回共享状态，随后由 `O00OOO()` 以 `application/octet-stream` POST。
 - 不能仅凭该方法确定两个初始字节的字段含义、后续计数的端序或 payload 是否另有压缩/加密。
 
+### HTTP 请求体变换（CFR 交叉验证）
+
+等级：**CONFIRMED**。
+
+对上述明文批次，CFR 还原出以下变换：
+
+```text
+checksum = (payloadLength - 2) XOR (OO00 + (int) O0O00O)
+body[0] = checksum & 0xff
+body[1] = checksum >> 8
+previous = body[0]
+for i = 2 .. body.length-1:
+    body[i] = body[i] XOR previous
+    previous = body[i]
+```
+
+`O0O00O` 在 `O00O000.<clinit>` 中确认为 `1L`；`OO00` 是运行时状态。因此完整 HTTP codec 需要一个运行时 `protocolSeed = OO00 + 1`，不能把它固定成常量。
+
+`dasong-server/src/protocol/legacy-codec.ts` 已实现该变换的可逆编码/解码。
+
 这说明主链路不是当前本地 JSON 协议可以直接兼容的文本 API；下一步应优先恢复 `Vector` 入队调用者和 `O0OOOO.OOOOO([B)` 响应解析器。
 
 ### `O0OOOO.OOOOO([B)V` 响应解析器
