@@ -1,0 +1,19 @@
+{
+  "jar": "大宋豪侠2之武魂醒觉.jar",
+  "algorithm": "reverse previous-byte XOR; first byte XOR length&0xff",
+  "count": 2,
+  "resources": [
+    {
+      "path": "t/list.dat",
+      "inputSha256": "a5bcad9e544691f29bed61591c0572dd525f568326aec3d2b4b114db1bf70af2",
+      "outputSha256": "8064822698dd2d990598774940711efd164bf7a54aa41294806c3d0eee9984ea",
+      "size": 2372
+    },
+    {
+      "path": "csys/ver.dat",
+      "inputSha256": "68ab6cac510294f1c6b97403276a4e25e37f6321e8b905643700702186482d85",
+      "outputSha256": "d49ab541b61092ffd8bbe5f4c5108c4999e13c16693dcfea77a74e085b5bbd16",
+      "size": 21
+    }
+  ]
+}

@@ -14,6 +14,7 @@
 - `analysis/dasong/login-state-machine.md`：登录请求/响应状态机静态证据
 - `analysis/dasong/cfr-method-evidence.md`：CFR 交叉验证的 wire 算法证据
 - `analysis/dasong/resource-catalog.json`：443 个资源的大小、摘要、格式和编码候选
+- `analysis/dasong/resources/`：已解密的 `t/list.dat`、`csys/ver.dat` 和提取 manifest
 - `analysis/dasong/protocol-evidence.md`：网络调用与协议证据等级
 - `analysis/dasong/rea-artifact.json`：REA 6.8.0 对 JAR 容器的独立证据包
 - `tools/dasong/class-index.py`：无 JVM 依赖的 classfile 索引器
@@ -43,6 +44,8 @@ node --test tools/dasong/analyze-jar.test.mjs
 本地服务器已覆盖测试世界的注册、登录、角色、移动、NPC、基础战斗和 SQLite 存档流程。它使用 JSON/HTTP 研究协议，不冒充原始二进制协议。
 
 静态分析已经确认 HTTP 调用、旧 WAP 代理头、`.jsp` 路径、UTF-8 文本 POST、`application/octet-stream` 二进制 POST、响应标签和 StreamConnection 分支；原始二进制协议的字段、校验、压缩/加密和真实服务器状态仍未确认。
+
+资源层的 `OO000OO` 解密算法也已恢复：从尾部向前做前一字节 XOR，最后将首字节 XOR `length & 0xff`。使用 `tools/dasong/resource-decrypt.py` 可重建全部解密资源。
 
 目前已将确认的请求帧子集编码为可测试 codec：`0x00 0x00` 前缀、UTF-8 行、`0x0A` 分隔和 `0x200` 批次检查。它尚未接管原客户端连接，因为响应帧和业务命令仍不完整。
 
