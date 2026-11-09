@@ -12,6 +12,7 @@
 - `analysis/dasong/class-index.json`：56 个 class 的常量池、字段、方法和网络引用
 - `analysis/dasong/resource-catalog.json`：443 个资源的大小、摘要、格式和编码候选
 - `analysis/dasong/protocol-evidence.md`：网络调用与协议证据等级
+- `analysis/dasong/rea-artifact.json`：REA 6.8.0 对 JAR 容器的独立证据包
 - `tools/dasong/class-index.py`：无 JVM 依赖的 classfile 索引器
 - `tools/dasong/class-disasm.py`：选定方法的带偏移 bytecode 列表
 - `tools/dasong/resource-catalog.py`：资源目录工具
@@ -35,6 +36,10 @@ node --test tools/dasong/analyze-jar.test.mjs
 本地服务器已覆盖测试世界的注册、登录、角色、移动、NPC、基础战斗和 SQLite 存档流程。它使用 JSON/HTTP 研究协议，不冒充原始二进制协议。
 
 静态分析已经确认 HTTP 调用、旧 WAP 代理头、`.jsp` 路径、UTF-8 文本 POST、`application/octet-stream` 二进制 POST、响应标签和 StreamConnection 分支；原始二进制协议的字段、校验、压缩/加密和真实服务器状态仍未确认。
+
+## REA 加速结果
+
+已通过官方 `morluto/rea` 的 `rea-agents@6.8.0` 对 JAR 做独立容器审计。REA 确认样本为 ZIP/JAR、SHA-256 一致、容器条目覆盖完整；它本身没有把该 J2ME classfile 自动还原成 Java 源码，也没有产生网络协议字段，因此继续保留本项目的 classfile 解析器和证据链。REA 最适合后续处理授权的 HAR/pcap、进程捕获和真实响应样本。
 
 ## 诚实的完成标准
 
