@@ -44,6 +44,8 @@ node --test tools/dasong/analyze-jar.test.mjs
 
 目前已将确认的请求帧子集编码为可测试 codec：`0x00 0x00` 前缀、UTF-8 行、`0x0A` 分隔和 `0x200` 批次检查。它尚未接管原客户端连接，因为响应帧和业务命令仍不完整。
 
+进一步通过 CFR 交叉验证了 HTTP body 的小端 checksum 和链式 XOR 变换；codec 需要运行时 `OO00 + 1` seed，不能在没有会话证据时固定。响应扫描器也已按 `127/126/125` 分支和 typed-frame 结构实现。
+
 可用本地捕获器接收后续授权测试样本：
 
 ```bash
