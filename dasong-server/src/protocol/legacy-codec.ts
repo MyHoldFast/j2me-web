@@ -9,6 +9,8 @@ export type LegacyHttpCodecOptions = {
   protocolSeed: number;
 };
 
+export const INITIAL_LEGACY_HTTP_PROTOCOL_SEED = 1;
+
 /**
  * Confirmed from O0OOOO.O0000O0()[B.
  * The method emits two zero bytes, then consumes UTF-8 queue entries with LF
@@ -33,7 +35,7 @@ export function encodeLegacyBatch(queue: readonly string[], limit = LEGACY_BATCH
  * `protocolSeed` is the runtime value of OO00 + (int) O0O00O; static analysis
  * proves the transform but cannot assign the server/session seed.
  */
-export function encodeLegacyHttpBatch(queue: readonly string[], options: LegacyHttpCodecOptions, limit = LEGACY_BATCH_LIMIT): LegacyBatch {
+export function encodeLegacyHttpBatch(queue: readonly string[], options: LegacyHttpCodecOptions = {protocolSeed: INITIAL_LEGACY_HTTP_PROTOCOL_SEED}, limit = LEGACY_BATCH_LIMIT): LegacyBatch {
   const raw = encodeLegacyBatch(queue, limit).payload;
   const result = Buffer.from(raw);
   const checksum = ((result.length - 2) ^ options.protocolSeed) >>> 0;
@@ -48,7 +50,7 @@ export function encodeLegacyHttpBatch(queue: readonly string[], options: LegacyH
   return {payload: result, remaining: queue.slice(consumed)};
 }
 
-export function decodeLegacyHttpBatch(payload: Uint8Array, options: LegacyHttpCodecOptions): string[] {
+export function decodeLegacyHttpBatch(payload: Uint8Array, options: LegacyHttpCodecOptions = {protocolSeed: INITIAL_LEGACY_HTTP_PROTOCOL_SEED}): string[] {
   const decoded = Buffer.from(payload);
   if (decoded.length < 2) throw new Error('legacy HTTP body is shorter than header');
   let previous = decoded[0];

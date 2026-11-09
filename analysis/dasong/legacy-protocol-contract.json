@@ -15,7 +15,8 @@
         "checksumEncoding": "little-endian",
         "chainedXorStart": 2,
         "staticSeedComponent": 1,
-        "runtimeSeedComponent": "OO00"
+        "runtimeSeedComponent": "OO00",
+        "initialStaticSeed": 1
       }
     }
   },

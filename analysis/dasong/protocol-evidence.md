@@ -64,7 +64,7 @@ for i = 2 .. body.length-1:
     previous = body[i]
 ```
 
-`O0O00O` 在 `O00O000.<clinit>` 中确认为 `1L`；`OO00` 是运行时状态。因此完整 HTTP codec 需要一个运行时 `protocolSeed = OO00 + 1`，不能把它固定成常量。
+`O0O00O` 在 `O00O000.<clinit>` 中确认为 `1L`；`OO00` 默认初始化为 `0`，当前所有可见赋值也为 `0`。因此初始静态路径的 `protocolSeed = 1`；codec 仍保留显式 seed 参数，以防授权运行样本证明会话期间发生变化。
 
 `dasong-server/src/protocol/legacy-codec.ts` 已实现该变换的可逆编码/解码。
 

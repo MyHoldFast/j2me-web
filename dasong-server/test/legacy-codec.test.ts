@@ -37,4 +37,9 @@ describe('confirmed legacy HTTP body transform', () => {
     const encoded = encodeLegacyHttpBatch(['sendData1'], {protocolSeed: 7});
     expect(() => decodeLegacyHttpBatch(encoded.payload, {protocolSeed: 8})).toThrow(/checksum mismatch/);
   });
+
+  it('uses the statically recovered initial seed when options are omitted', () => {
+    const encoded = encodeLegacyHttpBatch(['<getua>0']);
+    expect(decodeLegacyHttpBatch(encoded.payload)).toEqual(['<getua>0']);
+  });
 });
