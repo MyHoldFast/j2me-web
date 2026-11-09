@@ -4,5 +4,5 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$ROOT"
 npm test --prefix dasong-server
 npm run typecheck --prefix dasong-server
-python3 -m unittest tools/dasong/test_class_index.py tools/dasong/test_resource_catalog.py
+python3 -m unittest tools/dasong/test_class_index.py tools/dasong/test_resource_catalog.py tools/dasong/test_protocol_candidates.py
 node --test tools/dasong/analyze-jar.test.mjs
