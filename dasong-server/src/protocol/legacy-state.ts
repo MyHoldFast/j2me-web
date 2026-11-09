@@ -34,3 +34,25 @@ export function classifyLegacyResponse(raw: string): LegacyResponse {
   if (raw.startsWith('<name>')) return {kind: 'response-tag', tag: 'name', value: raw.slice(6)};
   return {kind: 'unknown', raw};
 }
+
+export function encodeLegacyClientUa(value: string): string {
+  const bytes = Buffer.from(value, 'utf8');
+  const transformed = Buffer.alloc(bytes.length);
+  for (let index = 0; index < bytes.length; index += 1) transformed[index] = ((bytes[index] ^ 0xff) + index) & 0xff;
+  return transformed.toString('hex').toUpperCase();
+}
+
+export function decodeLegacyClientUa(hex: string): string {
+  if (!/^(?:[0-9a-f]{2})*$/i.test(hex)) throw new Error('invalid CLIENTUA hex');
+  const bytes = Buffer.from(hex, 'hex');
+  for (let index = 0; index < bytes.length; index += 1) bytes[index] = ((bytes[index] - index) ^ 0xff) & 0xff;
+  return bytes.toString('utf8');
+}
+
+export function legacyEndpointSuffix(page: string): '_1' | '_2' | '_3' | '_4' {
+  const lower = page.toLowerCase();
+  if (lower.includes('wp/register')) return '_1';
+  if (lower.includes('wp/home')) return '_2';
+  if (lower.includes('wp/login')) return '_3';
+  return '_4';
+}

@@ -175,6 +175,17 @@ wp/login
 
 `X-Online-Host: <host>` 和 fallback `http://10.0.0.172:80/` 同时出现，说明这可能是旧 WAP/代理网络兼容策略。不能将 `10.0.0.172` 直接当作可用的公网服务端。
 
+### CLIENTUA/WAP 探测
+
+等级：**CONFIRMED**。
+
+- `<postfield ...>` 标签会被解析为 `name=value` 拼接字符串。
+- `CLIENTUA` 完成值按字节执行 `((byte ^ 0xff) + index) & 0xff`，再转大写十六进制。
+- `wp/register`、`wp/home`、`wp/login` 分别选择 `_1`、`_2`、`_3`；其它页面选择 `_4`。
+- `Location` 后续页面会被解析，`<ua>finish_0` / `<ua>finish_1` 写入 `ua_finish=yes`。
+
+这些是客户端的 WAP/UA 探测协议，不代表账号认证已成功。
+
 ## 当前不能声称的内容
 
 - **UNKNOWN**：原始登录请求的完整字段和签名。

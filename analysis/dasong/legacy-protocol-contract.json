@@ -41,6 +41,11 @@
     "nextClientCommand": "<getua>0",
     "responseTags": ["charset", "cnt", "finish_getua", "create", "name", "logon"]
   },
+  "clientUa": {
+    "transform": "uppercaseHex(((byte XOR 0xff) + index) & 0xff)",
+    "endpointSuffixes": {"wp/register": "_1", "wp/home": "_2", "wp/login": "_3", "other": "_4"},
+    "completionTags": ["<ua>finish_0", "<ua>finish_1"]
+  },
   "unknowns": [
     "business field names and ordering",
     "marker meanings",
