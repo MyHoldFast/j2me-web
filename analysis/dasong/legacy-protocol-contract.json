@@ -1,0 +1,33 @@
+{
+  "name": "dasong-legacy-wire-subset",
+  "status": "partial-evidence",
+  "request": {
+    "transport": "HTTP POST",
+    "pathCandidates": ["wp/login", "wp/home", "wp/register"],
+    "headersObserved": ["X-Online-Host", "User-Agent", "Referer", "Content-Length"],
+    "body": {
+      "prefixHex": "0000",
+      "lineEncoding": "UTF-8",
+      "separatorHex": "0a",
+      "batchLimitHex": "0200"
+    }
+  },
+  "response": {
+    "controlMarkersHex": ["ffff", "fffe", "fffd"],
+    "ordinarySegmentTerminatorCandidateHex": "00 00",
+    "segmentKinds": ["text-candidate", "image-candidate", "business-control-unknown"]
+  },
+  "unknowns": [
+    "business field names and ordering",
+    "marker meanings",
+    "compression/encryption/checksum",
+    "server-side authentication semantics",
+    "StreamConnection handshake and frame boundaries"
+  ],
+  "failClosed": true,
+  "evidenceFiles": [
+    "protocol-evidence.md",
+    "class-index.json",
+    "connectivity-probe.json"
+  ]
+}
