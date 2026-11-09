@@ -15,3 +15,7 @@ The JSON command envelope is `{ "command": "login", "payload": {...} }`; authent
 request framing (`0x00 0x00` + UTF-8 lines + `0x0A`, 0x200 batch check). It is
 not wired in as an original-protocol claim; response binary markers and
 server-side command semantics remain evidence-gated.
+
+`src/protocol/legacy-response.ts` only scans the confirmed `0xFFFF`, `0xFFFE`,
+`0xFFFD` markers and double-zero-terminated segments. It deliberately leaves
+segment meaning and decoding as `unknown`.
