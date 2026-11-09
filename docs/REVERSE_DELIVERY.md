@@ -23,6 +23,7 @@
 - `tools/dasong/resource-catalog.py`：资源目录工具
 - `tools/dasong/frame-replay.mjs`、`hex-dump.mjs`：脱敏帧研究工具
 - `tools/dasong/legacy-capture.mjs`：仅监听 loopback 的 HTTP 请求捕获器
+- `tools/dasong/encode-bootstrap.mjs`：生成已恢复格式的本地首包（默认只生成无账号 slot 包）
 - `dasong-server/`：仅监听 loopback 的本地研究服务器
 - `dasong-server/src/protocol/legacy-codec.ts`：已确认的旧请求帧编码子集
 - `dasong-server/src/protocol/legacy-response.ts`：已确认标记/片段扫描子集
