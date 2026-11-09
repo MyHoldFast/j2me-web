@@ -50,6 +50,8 @@ node tools/dasong/legacy-capture.mjs --port 8092 --out analysis/dasong/captures 
 
 它只绑定 `127.0.0.1`，不访问外部地址；默认返回空 `204`，并记录请求路径、旧代理头、长度、摘要和可选 Base64 原始体。
 
+本地服务端也支持 `POST /legacy/<path>`。设置 `DASONG_LEGACY_REPLAY` 指向 JSONL 回放文件后，只有请求体 SHA-256 精确命中授权样本才返回样本响应；未知请求返回 `204`，并带 `x-legacy-replay: miss`。
+
 ## REA 加速结果
 
 已通过官方 `morluto/rea` 的 `rea-agents@6.8.0` 对 JAR 做独立容器审计。REA 确认样本为 ZIP/JAR、SHA-256 一致、容器条目覆盖完整；它本身没有把该 J2ME classfile 自动还原成 Java 源码，也没有产生网络协议字段，因此继续保留本项目的 classfile 解析器和证据链。REA 最适合后续处理授权的 HAR/pcap、进程捕获和真实响应样本。

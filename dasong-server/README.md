@@ -19,3 +19,18 @@ server-side command semantics remain evidence-gated.
 `src/protocol/legacy-response.ts` only scans the confirmed `0xFFFF`, `0xFFFE`,
 `0xFFFD` markers and double-zero-terminated segments. It deliberately leaves
 segment meaning and decoding as `unknown`.
+
+## Legacy replay gateway
+
+The server accepts raw research requests at `POST /legacy/<path>`. It hashes
+the body and looks up an optional JSONL replay file configured by
+`DASONG_LEGACY_REPLAY`:
+
+```json
+{"requestSha256":"<64 lowercase hex>","responseBase64":"...","contentType":"application/octet-stream"}
+```
+
+An exact hit returns `200` and `x-legacy-replay: hit`; an unknown request
+returns `204` and `x-legacy-replay: miss`. Both responses include
+`x-legacy-request-sha256`. This is intentionally fail-closed: no business
+response is invented for an unobserved request.
