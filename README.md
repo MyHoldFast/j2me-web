@@ -20,6 +20,8 @@
 → 脱敏回放 → 最小可玩闭环 → 交付审计
 ```
 
+当前业务状态机候选见 `analysis/dasong/protocol-candidates.json`，登录链路见 `analysis/dasong/login-state-machine.md`。
+
 当获得授权响应样本时，将 JSONL 回放文件放入 `analysis/dasong/replays/`，并设置 `DASONG_LEGACY_REPLAY` 启动服务端。未命中的旧协议请求会 fail-closed，不返回猜测数据。
 
 每一阶段必须有：输入证据、输出文件、自动化检查、未解决问题和下一阶段入口。没有证据的协议字段标记为 `UNKNOWN`，不猜测。

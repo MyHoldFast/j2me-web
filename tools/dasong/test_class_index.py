@@ -21,6 +21,7 @@ class ClassIndexTest(unittest.TestCase):
             )
             data = json.loads(output.read_text())
         self.assertEqual(data["classCount"], 56)
+        self.assertEqual(len(data["classDetails"]), 56)
         self.assertIn("Heart.class", data["classes"])
         network = {item["class"] for item in data["networkCallSites"]}
         self.assertIn("O0OOOO.class", network)
@@ -29,6 +30,7 @@ class ClassIndexTest(unittest.TestCase):
         method = next(method for method in target["methods"] if method["name"] == "O00OOO")
         self.assertIn("javax/microedition/io/Connector.open(Ljava/lang/String;IZ)Ljavax/microedition/io/Connection;", method["calls"])
         self.assertTrue(method.get("networkReferences"))
+        self.assertIn("LDC:uptraffic", method["calls"])
 
     def test_original_jar_is_not_rewritten(self):
         with zipfile.ZipFile(JAR) as archive:

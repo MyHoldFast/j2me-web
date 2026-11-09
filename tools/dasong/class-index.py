@@ -104,6 +104,23 @@ def member_ref(pool, index: int) -> str:
     return f"{owner}.<unknown>"
 
 
+def constant_ref(pool, index: int) -> str:
+    value = pool[index] if 0 < index < len(pool) else None
+    if not value:
+        return f"<cp:{index}>"
+    if value[0] == 8:
+        return utf8(pool, value[1])
+    if value[0] == 1:
+        return value[1]
+    if value[0] == 3:
+        return str(value[1])
+    if value[0] == 4:
+        return f"float:{value[1]}"
+    if value[0] in (5, 6):
+        return f"numeric:{value[1].hex()}"
+    return f"<cp:{index}>"
+
+
 def bytecode_references(code: bytes, pool):
     """Return constant-pool member references used by a method's bytecode."""
     refs = []
@@ -111,7 +128,12 @@ def bytecode_references(code: bytes, pool):
     while pc < len(code):
         opcode = code[pc]
         if opcode == 0x12 and pc + 1 < len(code):
+            refs.append(f"LDC:{constant_ref(pool, code[pc + 1])}")
             pc += 2
+            continue
+        if opcode in (0x13, 0x14) and pc + 2 < len(code):
+            refs.append(f"LDC:{constant_ref(pool, struct.unpack('>H', code[pc + 1:pc + 3])[0])}")
+            pc += 3
             continue
         if opcode in (0x13, 0x14, 0xb2, 0xb3, 0xb4, 0xb5, 0xb6, 0xb7, 0xb8, 0xbb, 0xbd, 0xc0, 0xc1):
             if pc + 2 < len(code):
@@ -255,6 +277,7 @@ def main() -> int:
         "jarSha256": hashlib.sha256(raw_jar).hexdigest(),
         "classCount": len(classes),
         "classes": [item["class"] for item in classes],
+        "classDetails": classes,
         "networkCallSites": network,
         "parseErrors": errors,
         "evidencePolicy": "constant-pool and method-table evidence only; no inferred protocol fields",

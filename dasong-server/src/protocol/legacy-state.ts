@@ -1,0 +1,36 @@
+export type LegacyRequest =
+  | {kind: 'logon'; username: string; password: string; next: '<getua>0'}
+  | {kind: 'bootstrap'; command: string; value?: string}
+  | {kind: 'unknown'; raw: string};
+
+export type LegacyResponse =
+  | {kind: 'response-tag'; tag: string; value?: string}
+  | {kind: 'unknown'; raw: string};
+
+/**
+ * Static state-machine facts recovered from O000OOO.O0OO0(String) and the
+ * response dispatch methods. This parser never authenticates or generates a
+ * response; it only labels observed client vocabulary.
+ */
+export function classifyLegacyRequest(raw: string): LegacyRequest {
+  if (raw.startsWith('<logon')) {
+    const separator = raw.indexOf('\x1e', 6);
+    if (separator < 0) return {kind: 'unknown', raw};
+    return {kind: 'logon', username: raw.slice(6, separator), password: raw.slice(separator + 1), next: '<getua>0'};
+  }
+  if (raw === 'sendData1' || raw === 'sendData2') return {kind: 'bootstrap', command: raw};
+  if (raw.startsWith('<getua>')) return {kind: 'bootstrap', command: 'getua', value: raw.slice(7)};
+  return {kind: 'unknown', raw};
+}
+
+export function classifyLegacyResponse(raw: string): LegacyResponse {
+  if (raw.startsWith('<r>')) {
+    const body = raw.slice(3);
+    const separator = body.indexOf(':');
+    return separator < 0
+      ? {kind: 'response-tag', tag: body}
+      : {kind: 'response-tag', tag: body.slice(0, separator), value: body.slice(separator + 1)};
+  }
+  if (raw.startsWith('<name>')) return {kind: 'response-tag', tag: 'name', value: raw.slice(6)};
+  return {kind: 'unknown', raw};
+}

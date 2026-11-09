@@ -17,6 +17,12 @@
     "ordinarySegmentTerminatorCandidateHex": "00 00",
     "segmentKinds": ["text-candidate", "image-candidate", "business-control-unknown"]
   },
+  "loginState": {
+    "requestPrefix": "<logon",
+    "credentialSeparatorHex": "1e",
+    "nextClientCommand": "<getua>0",
+    "responseTags": ["charset", "cnt", "finish_getua", "create", "name", "logon"]
+  },
   "unknowns": [
     "business field names and ordering",
     "marker meanings",
