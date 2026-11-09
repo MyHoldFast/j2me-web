@@ -1,0 +1,29 @@
+{
+  "generatedAt": "2026-11-09T15:22:45Z",
+  "method": "DNS-only plus unauthenticated GET timeout probe",
+  "results": [
+    {
+      "host": "10.0.0.172",
+      "dns": "resolved",
+      "addresses": [
+        "10.0.0.172"
+      ]
+    },
+    {
+      "host": "list.92le.com",
+      "dns": "unresolved",
+      "error": "[Errno 8] nodename nor servname provided, or not known"
+    },
+    {
+      "host": "hzw.92le.com",
+      "dns": "unresolved",
+      "error": "[Errno 8] nodename nor servname provided, or not known"
+    },
+    {
+      "host": "dl.92le.com",
+      "dns": "unresolved",
+      "error": "[Errno 8] nodename nor servname provided, or not known"
+    }
+  ],
+  "safety": "No credentials, POST, or game-state mutation sent."
+}

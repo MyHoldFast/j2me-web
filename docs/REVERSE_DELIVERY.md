@@ -17,6 +17,7 @@
 - `tools/dasong/class-disasm.py`：选定方法的带偏移 bytecode 列表
 - `tools/dasong/resource-catalog.py`：资源目录工具
 - `tools/dasong/frame-replay.mjs`、`hex-dump.mjs`：脱敏帧研究工具
+- `tools/dasong/legacy-capture.mjs`：仅监听 loopback 的 HTTP 请求捕获器
 - `dasong-server/`：仅监听 loopback 的本地研究服务器
 - `dasong-server/src/protocol/legacy-codec.ts`：已确认的旧请求帧编码子集
 - `dasong-server/src/protocol/legacy-response.ts`：已确认标记/片段扫描子集
@@ -40,6 +41,14 @@ node --test tools/dasong/analyze-jar.test.mjs
 静态分析已经确认 HTTP 调用、旧 WAP 代理头、`.jsp` 路径、UTF-8 文本 POST、`application/octet-stream` 二进制 POST、响应标签和 StreamConnection 分支；原始二进制协议的字段、校验、压缩/加密和真实服务器状态仍未确认。
 
 目前已将确认的请求帧子集编码为可测试 codec：`0x00 0x00` 前缀、UTF-8 行、`0x0A` 分隔和 `0x200` 批次检查。它尚未接管原客户端连接，因为响应帧和业务命令仍不完整。
+
+可用本地捕获器接收后续授权测试样本：
+
+```bash
+node tools/dasong/legacy-capture.mjs --port 8092 --out analysis/dasong/captures --record-body
+```
+
+它只绑定 `127.0.0.1`，不访问外部地址；默认返回空 `204`，并记录请求路径、旧代理头、长度、摘要和可选 Base64 原始体。
 
 ## REA 加速结果
 
