@@ -1,0 +1,1029 @@
+{
+  "tool": "tools/dasong/class-index.py",
+  "jar": "大宋豪侠2之武魂醒觉.jar",
+  "jarSha256": "056ee3558457fa6407b403c8727cd7472724110652a28307795c15015c9ef30c",
+  "classCount": 56,
+  "classes": [
+    "Heart.class",
+    "Heart2.class",
+    "O0.class",
+    "O00.class",
+    "O000.class",
+    "O0000.class",
+    "O00000O.class",
+    "O0000OO.class",
+    "O000OO0.class",
+    "O000OOO.class",
+    "O00O.class",
+    "O00O00.class",
+    "O00O000.class",
+    "O00O0O.class",
+    "O00O0O0.class",
+    "O00OO.class",
+    "O00OO00.class",
+    "O00OOO.class",
+    "O00OOO0.class",
+    "O00OOOO.class",
+    "O0O00.class",
+    "O0O000.class",
+    "O0O0000.class",
+    "O0O000O.class",
+    "O0O00O.class",
+    "O0O00O0.class",
+    "O0O00OO.class",
+    "O0O0O.class",
+    "O0O0OO.class",
+    "O0O0OOO.class",
+    "O0OO000.class",
+    "O0OO00O.class",
+    "O0OO0O.class",
+    "O0OO0OO.class",
+    "O0OOO00.class",
+    "O0OOO0O.class",
+    "O0OOOO.class",
+    "OO000.class",
+    "OO0000.class",
+    "OO00000.class",
+    "OO00O.class",
+    "OO00O0.class",
+    "OO00OO.class",
+    "OO0O.class",
+    "OO0O0.class",
+    "OO0O00.class",
+    "OO0O0O.class",
+    "OO0OO.class",
+    "OOO.class",
+    "OOO00.class",
+    "OOO000.class",
+    "OOO0O.class",
+    "OOO0O0.class",
+    "OOOO0.class",
+    "OOOO00.class",
+    "OOOOO.class"
+  ],
+  "networkCallSites": [
+    {
+      "class": "Heart2.class",
+      "methods": [
+        {
+          "name": "<init>",
+          "descriptor": "()V",
+          "access": 1,
+          "codeLength": 5,
+          "networkReferences": []
+        },
+        {
+          "name": "destroyApp",
+          "descriptor": "(Z)V",
+          "access": 1,
+          "codeLength": 1,
+          "networkReferences": []
+        },
+        {
+          "name": "pauseApp",
+          "descriptor": "()V",
+          "access": 1,
+          "codeLength": 1,
+          "networkReferences": []
+        },
+        {
+          "name": "startApp",
+          "descriptor": "()V",
+          "access": 1,
+          "codeLength": 134,
+          "networkReferences": []
+        }
+      ],
+      "references": [
+        "http://dl.92le.com/ad/fwdkd.jsp",
+        "javax/microedition/io/ConnectionNotFoundException"
+      ]
+    },
+    {
+      "class": "O0000.class",
+      "methods": [
+        {
+          "name": "<init>",
+          "descriptor": "()V",
+          "access": 1,
+          "codeLength": 158,
+          "networkReferences": []
+        },
+        {
+          "name": "O0O0O00",
+          "descriptor": "(I)I",
+          "access": 17,
+          "codeLength": 60,
+          "networkReferences": []
+        },
+        {
+          "name": "O0O0OO",
+          "descriptor": "(Ljavax/microedition/lcdui/Graphics;)V",
+          "access": 17,
+          "codeLength": 107,
+          "networkReferences": []
+        },
+        {
+          "name": "OOO0O0",
+          "descriptor": "(Ljava/util/Vector;)B",
+          "access": 17,
+          "codeLength": 2,
+          "networkReferences": []
+        },
+        {
+          "name": "O00OOO0",
+          "descriptor": "([I)[I",
+          "access": 17,
+          "codeLength": 37,
+          "networkReferences": []
+        }
+      ],
+      "references": [
+        "http://hzw.92le.com/td/cexitds2.jsp?ver="
+      ]
+    },
+    {
+      "class": "O00OO.class",
+      "methods": [
+        {
+          "name": "<init>",
+          "descriptor": "()V",
+          "access": 1,
+          "codeLength": 102,
+          "networkReferences": []
+        },
+        {
+          "name": "O0O0O00",
+          "descriptor": "(I)I",
+          "access": 17,
+          "codeLength": 292,
+          "networkReferences": []
+        },
+        {
+          "name": "O00OOO0",
+          "descriptor": "([I)[I",
+          "access": 17,
+          "codeLength": 70,
+          "networkReferences": []
+        },
+        {
+          "name": "O0O0OO",
+          "descriptor": "(Ljavax/microedition/lcdui/Graphics;)V",
+          "access": 17,
+          "codeLength": 758,
+          "networkReferences": []
+        },
+        {
+          "name": "OOO0O0",
+          "descriptor": "(Ljava/util/Vector;)B",
+          "access": 17,
+          "codeLength": 74,
+          "networkReferences": []
+        },
+        {
+          "name": "O0000OO",
+          "descriptor": "(Ljava/lang/String;)B",
+          "access": 17,
+          "codeLength": 2775,
+          "networkReferences": []
+        },
+        {
+          "name": "O0O0OOO",
+          "descriptor": "(Ljava/lang/String;)B",
+          "access": 10,
+          "codeLength": 16,
+          "networkReferences": []
+        },
+        {
+          "name": "OO00",
+          "descriptor": "(Ljava/lang/String;)V",
+          "access": 9,
+          "codeLength": 107,
+          "networkReferences": []
+        },
+        {
+          "name": "O00O",
+          "descriptor": "(Ljava/lang/String;)B",
+          "access": 17,
+          "codeLength": 273,
+          "networkReferences": []
+        },
+        {
+          "name": "O0OO00O",
+          "descriptor": "(LOO00OO;Ljava/lang/String;Z)V",
+          "access": 17,
+          "codeLength": 645,
+          "networkReferences": []
+        },
+        {
+          "name": "OOO000",
+          "descriptor": "(Ljava/lang/String;)B",
+          "access": 17,
+          "codeLength": 1246,
+          "networkReferences": []
+        },
+        {
+          "name": "O0OOOO",
+          "descriptor": "(Ljava/lang/String;)V",
+          "access": 2,
+          "codeLength": 291,
+          "networkReferences": []
+        },
+        {
+          "name": "OO00O0",
+          "descriptor": "(Ljava/lang/String;Z)LOO00OO;",
+          "access": 17,
+          "codeLength": 1487,
+          "networkReferences": []
+        },
+        {
+          "name": "OOOO0O",
+          "descriptor": "(Ljava/lang/String;C)V",
+          "access": 2,
+          "codeLength": 80,
+          "networkReferences": []
+        },
+        {
+          "name": "OOO00",
+          "descriptor": "(Ljava/lang/String;Ljava/lang/String;)[Ljava/lang/String;",
+          "access": 9,
+          "codeLength": 155,
+          "networkReferences": []
+        },
+        {
+          "name": "O0OOO0O",
+          "descriptor": "(Ljava/lang/String;)[Ljava/lang/String;",
+          "access": 9,
+          "codeLength": 36,
+          "networkReferences": []
+        },
+        {
+          "name": "OOOOO0",
+          "descriptor": "(Ljava/lang/String;)V",
+          "access": 10,
+          "codeLength": 362,
+          "networkReferences": [
+            "javax/microedition/io/Connector.open(Ljava/lang/String;)Ljavax/microedition/io/Connection;",
+            "javax/wireless/messaging/MessageConnection.close()V",
+            "javax/wireless/messaging/MessageConnection.newMessage(Ljava/lang/String;)Ljavax/wireless/messaging/Message;",
+            "javax/wireless/messaging/MessageConnection.send(Ljavax/wireless/messaging/Message;)V",
+            "javax/wireless/messaging/TextMessage.setPayloadText(Ljava/lang/String;)V"
+          ]
+        },
+        {
+          "name": "OO0O00",
+          "descriptor": "()V",
+          "access": 2,
+          "codeLength": 120,
+          "networkReferences": []
+        },
+        {
+          "name": "OOOO0",
+          "descriptor": "(Ljava/lang/String;)I",
+          "access": 9,
+          "codeLength": 45,
+          "networkReferences": []
+        },
+        {
+          "name": "OO00O0",
+          "descriptor": "(Ljava/lang/String;)V",
+          "access": 2,
+          "codeLength": 169,
+          "networkReferences": []
+        },
+        {
+          "name": "OOO0",
+          "descriptor": "()V",
+          "access": 2,
+          "codeLength": 14,
+          "networkReferences": []
+        },
+        {
+          "name": "O000O0O",
+          "descriptor": "(LO00OO;Ljava/lang/String;)V",
+          "access": 9,
+          "codeLength": 5,
+          "networkReferences": []
+        },
+        {
+          "name": "<clinit>",
+          "descriptor": "()V",
+          "access": 9,
+          "codeLength": 1,
+          "networkReferences": []
+        }
+      ],
+      "references": [
+        "(Ljava/lang/String;)Ljavax/microedition/io/Connection;",
+        "(Ljava/lang/String;)Ljavax/wireless/messaging/Message;",
+        "(Ljavax/wireless/messaging/Message;)V",
+        "http://list.92le.com/listdshx2/idxds2.jsp",
+        "javax/microedition/io/ConnectionNotFoundException",
+        "javax/microedition/io/Connector",
+        "javax/microedition/io/Connector.open(Ljava/lang/String;)Ljavax/microedition/io/Connection;",
+        "javax/wireless/messaging/MessageConnection",
+        "javax/wireless/messaging/MessageConnection.close()V",
+        "javax/wireless/messaging/MessageConnection.newMessage(Ljava/lang/String;)Ljavax/wireless/messaging/Message;",
+        "javax/wireless/messaging/MessageConnection.send(Ljavax/wireless/messaging/Message;)V",
+        "javax/wireless/messaging/TextMessage",
+        "javax/wireless/messaging/TextMessage.setPayloadText(Ljava/lang/String;)V"
+      ]
+    },
+    {
+      "class": "O0O0OO.class",
+      "methods": [
+        {
+          "name": "<init>",
+          "descriptor": "(Ljava/util/Vector;Ljava/lang/String;IJ)V",
+          "access": 1,
+          "codeLength": 59,
+          "networkReferences": []
+        },
+        {
+          "name": "run",
+          "descriptor": "()V",
+          "access": 17,
+          "codeLength": 1189,
+          "networkReferences": [
+            "javax/microedition/io/Connector.open(Ljava/lang/String;IZ)Ljavax/microedition/io/Connection;",
+            "javax/microedition/io/HttpConnection.close()V",
+            "javax/microedition/io/HttpConnection.getHeaderField(Ljava/lang/String;)Ljava/lang/String;",
+            "javax/microedition/io/HttpConnection.getResponseCode()I",
+            "javax/microedition/io/HttpConnection.openInputStream()Ljava/io/InputStream;",
+            "javax/microedition/io/HttpConnection.openOutputStream()Ljava/io/OutputStream;",
+            "javax/microedition/io/HttpConnection.setRequestMethod(Ljava/lang/String;)V",
+            "javax/microedition/io/HttpConnection.setRequestProperty(Ljava/lang/String;Ljava/lang/String;)V"
+          ]
+        },
+        {
+          "name": "OOOO0",
+          "descriptor": "(Ljava/lang/String;)Ljava/lang/String;",
+          "access": 10,
+          "codeLength": 120,
+          "networkReferences": []
+        },
+        {
+          "name": "OO0OO0",
+          "descriptor": "(Ljava/lang/String;)V",
+          "access": 2,
+          "codeLength": 212,
+          "networkReferences": []
+        },
+        {
+          "name": "OO00000",
+          "descriptor": "(Ljava/lang/String;)Ljava/lang/String;",
+          "access": 2,
+          "codeLength": 123,
+          "networkReferences": []
+        },
+        {
+          "name": "O00OOOO",
+          "descriptor": "(Ljava/lang/String;)Ljava/lang/String;",
+          "access": 10,
+          "codeLength": 73,
+          "networkReferences": []
+        },
+        {
+          "name": "OOOOO",
+          "descriptor": "(Ljava/lang/String;)Z",
+          "access": 10,
+          "codeLength": 73,
+          "networkReferences": []
+        },
+        {
+          "name": "O00000O",
+          "descriptor": "(Ljava/lang/String;I)I",
+          "access": 2,
+          "codeLength": 436,
+          "networkReferences": []
+        },
+        {
+          "name": "O0000O0",
+          "descriptor": "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+          "access": 2,
+          "codeLength": 194,
+          "networkReferences": []
+        },
+        {
+          "name": "OO000O0",
+          "descriptor": "([B)Ljava/lang/String;",
+          "access": 10,
+          "codeLength": 64,
+          "networkReferences": []
+        },
+        {
+          "name": "O00O0O",
+          "descriptor": "(Ljava/lang/String;)Ljava/lang/String;",
+          "access": 2,
+          "codeLength": 52,
+          "networkReferences": []
+        },
+        {
+          "name": "O0OOO0O",
+          "descriptor": "(Ljava/lang/String;)V",
+          "access": 2,
+          "codeLength": 84,
+          "networkReferences": []
+        },
+        {
+          "name": "OO0000",
+          "descriptor": "(LO0O0OO;)Ljava/lang/String;",
+          "access": 9,
+          "codeLength": 5,
+          "networkReferences": []
+        },
+        {
+          "name": "OO000O",
+          "descriptor": "(LO0O0OO;Ljava/lang/String;)V",
+          "access": 9,
+          "codeLength": 6,
+          "networkReferences": []
+        }
+      ],
+      "references": [
+        "(Ljava/lang/String;IZ)Ljavax/microedition/io/Connection;",
+        "http://10.0.0.172:80/",
+        "javax/microedition/io/Connector",
+        "javax/microedition/io/Connector.open(Ljava/lang/String;IZ)Ljavax/microedition/io/Connection;",
+        "javax/microedition/io/HttpConnection",
+        "javax/microedition/io/HttpConnection.close()V",
+        "javax/microedition/io/HttpConnection.getHeaderField(Ljava/lang/String;)Ljava/lang/String;",
+        "javax/microedition/io/HttpConnection.getResponseCode()I",
+        "javax/microedition/io/HttpConnection.openInputStream()Ljava/io/InputStream;",
+        "javax/microedition/io/HttpConnection.openOutputStream()Ljava/io/OutputStream;",
+        "javax/microedition/io/HttpConnection.setRequestMethod(Ljava/lang/String;)V",
+        "javax/microedition/io/HttpConnection.setRequestProperty(Ljava/lang/String;Ljava/lang/String;)V"
+      ]
+    },
+    {
+      "class": "O0O0OOO.class",
+      "methods": [
+        {
+          "name": "<init>",
+          "descriptor": "()V",
+          "access": 1,
+          "codeLength": 10,
+          "networkReferences": []
+        },
+        {
+          "name": "O0000O",
+          "descriptor": "()V",
+          "access": 17,
+          "codeLength": 179,
+          "networkReferences": []
+        },
+        {
+          "name": "commandAction",
+          "descriptor": "(Ljavax/microedition/lcdui/Command;Ljavax/microedition/lcdui/Displayable;)V",
+          "access": 17,
+          "codeLength": 278,
+          "networkReferences": []
+        },
+        {
+          "name": "O0O000O",
+          "descriptor": "(Ljava/lang/String;Ljava/lang/String;)V",
+          "access": 2,
+          "codeLength": 111,
+          "networkReferences": []
+        },
+        {
+          "name": "O0O00",
+          "descriptor": "(Ljava/lang/String;IZ)V",
+          "access": 2,
+          "codeLength": 174,
+          "networkReferences": []
+        },
+        {
+          "name": "run",
+          "descriptor": "()V",
+          "access": 17,
+          "codeLength": 358,
+          "networkReferences": [
+            "O0O0OOO.O0O000(Ljavax/microedition/io/HttpConnection;)V",
+            "javax/microedition/io/Connector.open(Ljava/lang/String;IZ)Ljavax/microedition/io/Connection;",
+            "javax/microedition/io/HttpConnection.close()V",
+            "javax/microedition/io/HttpConnection.getResponseCode()I",
+            "javax/microedition/io/HttpConnection.openOutputStream()Ljava/io/OutputStream;",
+            "javax/microedition/io/HttpConnection.setRequestProperty(Ljava/lang/String;Ljava/lang/String;)V"
+          ]
+        },
+        {
+          "name": "O0O000",
+          "descriptor": "(Ljavax/microedition/io/HttpConnection;)V",
+          "access": 10,
+          "codeLength": 49,
+          "networkReferences": [
+            "javax/microedition/io/HttpConnection.setRequestMethod(Ljava/lang/String;)V",
+            "javax/microedition/io/HttpConnection.setRequestProperty(Ljava/lang/String;Ljava/lang/String;)V"
+          ]
+        },
+        {
+          "name": "O0O0OO0",
+          "descriptor": "()V",
+          "access": 2,
+          "codeLength": 163,
+          "networkReferences": []
+        }
+      ],
+      "references": [
+        "(Ljava/lang/String;IZ)Ljavax/microedition/io/Connection;",
+        "(Ljavax/microedition/io/HttpConnection;)V",
+        "Connection",
+        "O0O0OOO.O0O000(Ljavax/microedition/io/HttpConnection;)V",
+        "http://10.0.0.172:80/",
+        "javax/microedition/io/Connector",
+        "javax/microedition/io/Connector.open(Ljava/lang/String;IZ)Ljavax/microedition/io/Connection;",
+        "javax/microedition/io/HttpConnection",
+        "javax/microedition/io/HttpConnection.close()V",
+        "javax/microedition/io/HttpConnection.getResponseCode()I",
+        "javax/microedition/io/HttpConnection.openOutputStream()Ljava/io/OutputStream;",
+        "javax/microedition/io/HttpConnection.setRequestMethod(Ljava/lang/String;)V",
+        "javax/microedition/io/HttpConnection.setRequestProperty(Ljava/lang/String;Ljava/lang/String;)V"
+      ]
+    },
+    {
+      "class": "O0OO0OO.class",
+      "methods": [
+        {
+          "name": "<init>",
+          "descriptor": "()V",
+          "access": 1,
+          "codeLength": 158,
+          "networkReferences": []
+        },
+        {
+          "name": "OOOO0O",
+          "descriptor": "(I)V",
+          "access": 9,
+          "codeLength": 52,
+          "networkReferences": []
+        },
+        {
+          "name": "OO000O",
+          "descriptor": "()V",
+          "access": 10,
+          "codeLength": 94,
+          "networkReferences": []
+        },
+        {
+          "name": "OOOO",
+          "descriptor": "(II)V",
+          "access": 10,
+          "codeLength": 92,
+          "networkReferences": []
+        },
+        {
+          "name": "O00OOO",
+          "descriptor": "(Ljava/lang/String;)I",
+          "access": 9,
+          "codeLength": 377,
+          "networkReferences": []
+        },
+        {
+          "name": "O0O0O0O",
+          "descriptor": "()V",
+          "access": 10,
+          "codeLength": 510,
+          "networkReferences": []
+        },
+        {
+          "name": "O0OO0OO",
+          "descriptor": "(I)V",
+          "access": 9,
+          "codeLength": 185,
+          "networkReferences": []
+        },
+        {
+          "name": "OO0OOO",
+          "descriptor": "(I)V",
+          "access": 10,
+          "codeLength": 39,
+          "networkReferences": []
+        },
+        {
+          "name": "<clinit>",
+          "descriptor": "()V",
+          "access": 9,
+          "codeLength": 29,
+          "networkReferences": []
+        }
+      ],
+      "references": [
+        "http://list.92le.com/listdshx2/idxds2.jsp"
+      ]
+    },
+    {
+      "class": "O0OOOO.class",
+      "methods": [
+        {
+          "name": "<init>",
+          "descriptor": "()V",
+          "access": 1,
+          "codeLength": 10,
+          "networkReferences": []
+        },
+        {
+          "name": "run",
+          "descriptor": "()V",
+          "access": 17,
+          "codeLength": 157,
+          "networkReferences": []
+        },
+        {
+          "name": "O00OOO",
+          "descriptor": "()V",
+          "access": 2,
+          "codeLength": 1329,
+          "networkReferences": [
+            "O0OOOO.O0000(Ljavax/microedition/io/HttpConnection;)V",
+            "javax/microedition/io/Connector.open(Ljava/lang/String;IZ)Ljavax/microedition/io/Connection;",
+            "javax/microedition/io/HttpConnection.close()V",
+            "javax/microedition/io/HttpConnection.getResponseCode()I",
+            "javax/microedition/io/HttpConnection.openDataInputStream()Ljava/io/DataInputStream;",
+            "javax/microedition/io/HttpConnection.openDataOutputStream()Ljava/io/DataOutputStream;",
+            "javax/microedition/io/HttpConnection.setRequestProperty(Ljava/lang/String;Ljava/lang/String;)V"
+          ]
+        },
+        {
+          "name": "O0000O0",
+          "descriptor": "()[B",
+          "access": 10,
+          "codeLength": 197,
+          "networkReferences": []
+        },
+        {
+          "name": "OOO0O",
+          "descriptor": "(Ljava/io/InputStream;)I",
+          "access": 2,
+          "codeLength": 121,
+          "networkReferences": []
+        },
+        {
+          "name": "O0000",
+          "descriptor": "(Ljavax/microedition/io/HttpConnection;)V",
+          "access": 10,
+          "codeLength": 49,
+          "networkReferences": [
+            "javax/microedition/io/HttpConnection.setRequestMethod(Ljava/lang/String;)V",
+            "javax/microedition/io/HttpConnection.setRequestProperty(Ljava/lang/String;Ljava/lang/String;)V"
+          ]
+        },
+        {
+          "name": "O00O00O",
+          "descriptor": "()Z",
+          "access": 2,
+          "codeLength": 166,
+          "networkReferences": [
+            "O0OOOO.O0O0000Ljavax/microedition/io/StreamConnection;",
+            "javax/microedition/io/Connector.open(Ljava/lang/String;)Ljavax/microedition/io/Connection;",
+            "javax/microedition/io/StreamConnection.openInputStream()Ljava/io/InputStream;",
+            "javax/microedition/io/StreamConnection.openOutputStream()Ljava/io/OutputStream;"
+          ]
+        },
+        {
+          "name": "O000OO0",
+          "descriptor": "()[B",
+          "access": 10,
+          "codeLength": 122,
+          "networkReferences": []
+        },
+        {
+          "name": "O0O0OO0",
+          "descriptor": "()V",
+          "access": 2,
+          "codeLength": 97,
+          "networkReferences": []
+        },
+        {
+          "name": "O00O000",
+          "descriptor": "()Z",
+          "access": 10,
+          "codeLength": 104,
+          "networkReferences": []
+        },
+        {
+          "name": "OO000",
+          "descriptor": "()V",
+          "access": 2,
+          "codeLength": 62,
+          "networkReferences": [
+            "O0OOOO.O0O0000Ljavax/microedition/io/StreamConnection;",
+            "javax/microedition/io/StreamConnection.close()V"
+          ]
+        },
+        {
+          "name": "O0O00",
+          "descriptor": "()[B",
+          "access": 10,
+          "codeLength": 305,
+          "networkReferences": []
+        },
+        {
+          "name": "OOOOO",
+          "descriptor": "([B)V",
+          "access": 2,
+          "codeLength": 383,
+          "networkReferences": []
+        },
+        {
+          "name": "O0OO00O",
+          "descriptor": "([BI)I",
+          "access": 10,
+          "codeLength": 119,
+          "networkReferences": []
+        },
+        {
+          "name": "O00O0OO",
+          "descriptor": "([BI)I",
+          "access": 10,
+          "codeLength": 103,
+          "networkReferences": []
+        },
+        {
+          "name": "OOOOOO",
+          "descriptor": "([BI)I",
+          "access": 10,
+          "codeLength": 289,
+          "networkReferences": []
+        },
+        {
+          "name": "O000O0O",
+          "descriptor": "()[B",
+          "access": 10,
+          "codeLength": 132,
+          "networkReferences": []
+        },
+        {
+          "name": "OOO0",
+          "descriptor": "(LO0OOOO;)Ljava/io/OutputStream;",
+          "access": 9,
+          "codeLength": 5,
+          "networkReferences": []
+        },
+        {
+          "name": "O0000O0",
+          "descriptor": "()I",
+          "access": 9,
+          "codeLength": 4,
+          "networkReferences": []
+        },
+        {
+          "name": "OO00OO",
+          "descriptor": "(LO0OOOO;)[B",
+          "access": 9,
+          "codeLength": 4,
+          "networkReferences": []
+        },
+        {
+          "name": "O0OO000",
+          "descriptor": "(I)I",
+          "access": 9,
+          "codeLength": 6,
+          "networkReferences": []
+        },
+        {
+          "name": "O00000O",
+          "descriptor": "(LO0OOOO;)[B",
+          "access": 9,
+          "codeLength": 4,
+          "networkReferences": []
+        },
+        {
+          "name": "OO0OO0",
+          "descriptor": "(I)I",
+          "access": 9,
+          "codeLength": 6,
+          "networkReferences": []
+        },
+        {
+          "name": "O0OOO",
+          "descriptor": "()I",
+          "access": 9,
+          "codeLength": 4,
+          "networkReferences": []
+        },
+        {
+          "name": "OO00",
+          "descriptor": "()I",
+          "access": 9,
+          "codeLength": 4,
+          "networkReferences": []
+        },
+        {
+          "name": "O0O0OO",
+          "descriptor": "()I",
+          "access": 9,
+          "codeLength": 10,
+          "networkReferences": []
+        },
+        {
+          "name": "OO0O",
+          "descriptor": "(LO0OOOO;Ljava/lang/Exception;)V",
+          "access": 9,
+          "codeLength": 5,
+          "networkReferences": []
+        },
+        {
+          "name": "OO00O",
+          "descriptor": "(LO0OOOO;Ljava/io/OutputStream;)Ljava/io/OutputStream;",
+          "access": 9,
+          "codeLength": 7,
+          "networkReferences": []
+        },
+        {
+          "name": "O0OOO00",
+          "descriptor": "(LO0OOOO;)Ljavax/microedition/io/StreamConnection;",
+          "access": 9,
+          "codeLength": 5,
+          "networkReferences": [
+            "O0OOOO.O0O0000Ljavax/microedition/io/StreamConnection;"
+          ]
+        },
+        {
+          "name": "O00O",
+          "descriptor": "(LO0OOOO;Ljavax/microedition/io/StreamConnection;)Ljavax/microedition/io/StreamConnection;",
+          "access": 9,
+          "codeLength": 7,
+          "networkReferences": [
+            "O0OOOO.O0O0000Ljavax/microedition/io/StreamConnection;"
+          ]
+        },
+        {
+          "name": "OO000",
+          "descriptor": "(LO0OOOO;I)I",
+          "access": 9,
+          "codeLength": 7,
+          "networkReferences": []
+        },
+        {
+          "name": "OO00O0",
+          "descriptor": "(LO0OOOO;)Ljava/io/InputStream;",
+          "access": 9,
+          "codeLength": 5,
+          "networkReferences": []
+        },
+        {
+          "name": "OO0OOO",
+          "descriptor": "(LO0OOOO;)[B",
+          "access": 9,
+          "codeLength": 5,
+          "networkReferences": []
+        },
+        {
+          "name": "O0OO00O",
+          "descriptor": "(LO0OOOO;[B)[B",
+          "access": 9,
+          "codeLength": 7,
+          "networkReferences": []
+        },
+        {
+          "name": "OOO000",
+          "descriptor": "(LO0OOOO;)I",
+          "access": 9,
+          "codeLength": 5,
+          "networkReferences": []
+        },
+        {
+          "name": "O0O",
+          "descriptor": "(LO0OOOO;I)I",
+          "access": 9,
+          "codeLength": 12,
+          "networkReferences": []
+        },
+        {
+          "name": "O00OO0O",
+          "descriptor": "(LO0OOOO;[B)V",
+          "access": 9,
+          "codeLength": 6,
+          "networkReferences": []
+        },
+        {
+          "name": "OOOOO0",
+          "descriptor": "(I)I",
+          "access": 9,
+          "codeLength": 6,
+          "networkReferences": []
+        },
+        {
+          "name": "OOO",
+          "descriptor": "(LO0OOOO;Ljava/io/InputStream;)Ljava/io/InputStream;",
+          "access": 9,
+          "codeLength": 7,
+          "networkReferences": []
+        },
+        {
+          "name": "<clinit>",
+          "descriptor": "()V",
+          "access": 9,
+          "codeLength": 9,
+          "networkReferences": []
+        }
+      ],
+      "references": [
+        "(LO0OOOO;)Ljavax/microedition/io/StreamConnection;",
+        "(LO0OOOO;Ljavax/microedition/io/StreamConnection;)Ljavax/microedition/io/StreamConnection;",
+        "(Ljava/lang/String;)Ljavax/microedition/io/Connection;",
+        "(Ljava/lang/String;IZ)Ljavax/microedition/io/Connection;",
+        "(Ljavax/microedition/io/HttpConnection;)V",
+        "Connection",
+        "Ljavax/microedition/io/StreamConnection;",
+        "O0OOOO.O0000(Ljavax/microedition/io/HttpConnection;)V",
+        "O0OOOO.O0O0000Ljavax/microedition/io/StreamConnection;",
+        "http://",
+        "http://10.0.0.172:80/",
+        "javax/microedition/io/Connector",
+        "javax/microedition/io/Connector.open(Ljava/lang/String;)Ljavax/microedition/io/Connection;",
+        "javax/microedition/io/Connector.open(Ljava/lang/String;IZ)Ljavax/microedition/io/Connection;",
+        "javax/microedition/io/HttpConnection",
+        "javax/microedition/io/HttpConnection.close()V",
+        "javax/microedition/io/HttpConnection.getResponseCode()I",
+        "javax/microedition/io/HttpConnection.openDataInputStream()Ljava/io/DataInputStream;",
+        "javax/microedition/io/HttpConnection.openDataOutputStream()Ljava/io/DataOutputStream;",
+        "javax/microedition/io/HttpConnection.setRequestMethod(Ljava/lang/String;)V",
+        "javax/microedition/io/HttpConnection.setRequestProperty(Ljava/lang/String;Ljava/lang/String;)V",
+        "javax/microedition/io/StreamConnection",
+        "javax/microedition/io/StreamConnection.close()V",
+        "javax/microedition/io/StreamConnection.openInputStream()Ljava/io/InputStream;",
+        "javax/microedition/io/StreamConnection.openOutputStream()Ljava/io/OutputStream;"
+      ]
+    },
+    {
+      "class": "OO000.class",
+      "methods": [
+        {
+          "name": "<init>",
+          "descriptor": "(LO0OOOO;)V",
+          "access": 2,
+          "codeLength": 10,
+          "networkReferences": []
+        },
+        {
+          "name": "run",
+          "descriptor": "()V",
+          "access": 49,
+          "codeLength": 442,
+          "networkReferences": [
+            "O0OOOO.O00O(LO0OOOO;Ljavax/microedition/io/StreamConnection;)Ljavax/microedition/io/StreamConnection;",
+            "O0OOOO.O0OOO00(LO0OOOO;)Ljavax/microedition/io/StreamConnection;",
+            "javax/microedition/io/StreamConnection.close()V"
+          ]
+        },
+        {
+          "name": "<init>",
+          "descriptor": "(LO0OOOO;LOOO000;)V",
+          "access": 1,
+          "codeLength": 6,
+          "networkReferences": []
+        }
+      ],
+      "references": [
+        "(LO0OOOO;)Ljavax/microedition/io/StreamConnection;",
+        "(LO0OOOO;Ljavax/microedition/io/StreamConnection;)Ljavax/microedition/io/StreamConnection;",
+        "O0OOOO.O00O(LO0OOOO;Ljavax/microedition/io/StreamConnection;)Ljavax/microedition/io/StreamConnection;",
+        "O0OOOO.O0OOO00(LO0OOOO;)Ljavax/microedition/io/StreamConnection;",
+        "javax/microedition/io/StreamConnection",
+        "javax/microedition/io/StreamConnection.close()V"
+      ]
+    },
+    {
+      "class": "OO0O.class",
+      "methods": [
+        {
+          "name": "<init>",
+          "descriptor": "(LO0OOOO;)V",
+          "access": 2,
+          "codeLength": 10,
+          "networkReferences": []
+        },
+        {
+          "name": "run",
+          "descriptor": "()V",
+          "access": 49,
+          "codeLength": 372,
+          "networkReferences": [
+            "O0OOOO.O00O(LO0OOOO;Ljavax/microedition/io/StreamConnection;)Ljavax/microedition/io/StreamConnection;",
+            "O0OOOO.O0OOO00(LO0OOOO;)Ljavax/microedition/io/StreamConnection;",
+            "javax/microedition/io/StreamConnection.close()V"
+          ]
+        },
+        {
+          "name": "<init>",
+          "descriptor": "(LO0OOOO;LOOO000;)V",
+          "access": 1,
+          "codeLength": 6,
+          "networkReferences": []
+        }
+      ],
+      "references": [
+        "(LO0OOOO;)Ljavax/microedition/io/StreamConnection;",
+        "(LO0OOOO;Ljavax/microedition/io/StreamConnection;)Ljavax/microedition/io/StreamConnection;",
+        "O0OOOO.O00O(LO0OOOO;Ljavax/microedition/io/StreamConnection;)Ljavax/microedition/io/StreamConnection;",
+        "O0OOOO.O0OOO00(LO0OOOO;)Ljavax/microedition/io/StreamConnection;",
+        "javax/microedition/io/StreamConnection",
+        "javax/microedition/io/StreamConnection.close()V"
+      ]
+    }
+  ],
+  "parseErrors": [],
+  "evidencePolicy": "constant-pool and method-table evidence only; no inferred protocol fields"
+}

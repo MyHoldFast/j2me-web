@@ -1,0 +1,41 @@
+# 逆向复活交付说明
+
+## 目录边界
+
+`trygame` 只保留 JAR 逆向与本地服务端研究内容。J2ME 模拟器、网页 UI、MRP 和部署工程已由 `xiaochao-bawang` 承接，不属于本项目交付物。
+
+## 交付物
+
+- `大宋豪侠2之武魂醒觉.jar`：原始样本
+- `analysis/dasong/manifest.json`：Manifest 与 SHA-256
+- `analysis/dasong/inventory.json`：资源/类清单
+- `analysis/dasong/class-index.json`：56 个 class 的常量池、字段、方法和网络引用
+- `analysis/dasong/resource-catalog.json`：443 个资源的大小、摘要、格式和编码候选
+- `analysis/dasong/protocol-evidence.md`：网络调用与协议证据等级
+- `tools/dasong/class-index.py`：无 JVM 依赖的 classfile 索引器
+- `tools/dasong/class-disasm.py`：选定方法的带偏移 bytecode 列表
+- `tools/dasong/resource-catalog.py`：资源目录工具
+- `tools/dasong/frame-replay.mjs`、`hex-dump.mjs`：脱敏帧研究工具
+- `dasong-server/`：仅监听 loopback 的本地研究服务器
+
+## 验收命令
+
+```bash
+cd /Users/huangqinchao/work/project/trygame
+npm install --prefix dasong-server
+npm rebuild better-sqlite3 --prefix dasong-server
+npm test --prefix dasong-server
+npm run typecheck --prefix dasong-server
+python3 -m unittest tools/dasong/test_class_index.py tools/dasong/test_resource_catalog.py
+node --test tools/dasong/analyze-jar.test.mjs
+```
+
+## 当前能力
+
+本地服务器已覆盖测试世界的注册、登录、角色、移动、NPC、基础战斗和 SQLite 存档流程。它使用 JSON/HTTP 研究协议，不冒充原始二进制协议。
+
+静态分析已经确认 HTTP 调用、旧 WAP 代理头、`.jsp` 路径、UTF-8 文本 POST、`application/octet-stream` 二进制 POST、响应标签和 StreamConnection 分支；原始二进制协议的字段、校验、压缩/加密和真实服务器状态仍未确认。
+
+## 诚实的完成标准
+
+只有在获得可重复的授权网络样本并完成 codec 回放后，才能把“本地研究服务器”升级为“原客户端协议兼容服务器”。在此之前，任何声称原 JAR 已完整联网复活的说法都不成立。
