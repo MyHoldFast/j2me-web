@@ -68,6 +68,24 @@ for i = 2 .. body.length-1:
 
 `dasong-server/src/protocol/legacy-codec.ts` 已实现该变换的可逆编码/解码。
 
+### Socket 长连接握手与帧
+
+等级：**CONFIRMED**。
+
+`O0OOOO.O00O00O()`：
+
+```text
+CONNECT <route-before-#>\n
+0x80 0x5e ("xx" if user-agent length < 2, otherwise "rr") 0x80 "kawa" 0x0a
+[user-agent 0x0a] [4-byte OO0OO prefix]
+```
+
+`O0OOOO.O0O00()` 数据帧：4 字节 `OO0OO` 前缀 + 两个长度字节 + UTF-8 行。之后使用
+`O0OOOO = O0OOOO * 214013 + 2531011` 更新 LCG；从状态和 prefix[0] 得到 0–15 位旋转量，
+对 payload length 做旋转写入长度字节，再从索引 6 开始做链式 XOR。
+
+`legacy-socket-codec.ts` 已实现握手和出站帧编码；运行时 prefix/LCG 仍必须来自授权连接状态。
+
 这说明主链路不是当前本地 JSON 协议可以直接兼容的文本 API；下一步应优先恢复 `Vector` 入队调用者和 `O0OOOO.OOOOO([B)` 响应解析器。
 
 ### `O0OOOO.OOOOO([B)V` 响应解析器

@@ -23,6 +23,7 @@
 - `dasong-server/`：仅监听 loopback 的本地研究服务器
 - `dasong-server/src/protocol/legacy-codec.ts`：已确认的旧请求帧编码子集
 - `dasong-server/src/protocol/legacy-response.ts`：已确认标记/片段扫描子集
+- `dasong-server/src/protocol/legacy-socket-codec.ts`：已确认 socket 握手和出站帧编码子集
 
 ## 验收命令
 

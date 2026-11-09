@@ -24,6 +24,16 @@
     "ordinarySegmentTerminatorCandidateHex": "00 00",
     "segmentKinds": ["text-candidate", "image-candidate", "business-control-unknown"]
   },
+  "socket": {
+    "connectPrefix": "CONNECT <route-before-hash>\\n",
+    "handshakeHexPrefix": "805e",
+    "handshakeMode": "xx|rr based on user-agent length",
+    "product": "kawa",
+    "framePrefixBytes": 4,
+    "frameLengthBytes": 2,
+    "lcg": "state = state * 214013 + 2531011",
+    "payloadTransform": "rotated length followed by chained XOR from offset 6"
+  },
   "loginState": {
     "requestPrefix": "<logon",
     "credentialSeparatorHex": "1e",
