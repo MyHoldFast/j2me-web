@@ -16,7 +16,7 @@
 | S1 类文件索引 | JAR | `class-index.json` | 56 类全部可解析 | DONE |
 | S2 网络定位 | class index | `class-index.json`、`protocol-evidence.md` | URL、Connector、调用类成对出现 | DONE (static) |
 | S3 资源建模 | 资源目录 | `resource-catalog.json` | `.dat/.tij/.img/.spt` 分类可复现 | DONE (catalog) |
-| S4 协议建模 | 静态线索/脱敏帧 | `protocol-evidence.md` | 帧边界、编码、命令有证据 | PARTIAL |
+| S4 协议建模 | 静态线索/脱敏帧 | `protocol-evidence.md`、legacy codecs | 请求帧和响应标记子集有证据 | PARTIAL (wire subset) |
 | S5 服务端兼容 | 协议模型 | server modules/tests | 本地最小闭环通过 | PARTIAL |
 | S6 回放验收 | 固定样本 | replay report | 重放结果稳定 | TODO |
 | S7 交付 | 全部产物 | release bundle/report | 可复现启动、无模拟器文件 | TODO |
@@ -36,3 +36,9 @@
 3. 解析 `t/`、`csys/`、`d/` 资源中的编码和字段。
 4. 建立请求状态机；未知协议字段保持 UNKNOWN。
 5. 将已确认状态映射到本地服务端并增加回放测试。
+
+## 已确认 wire subset
+
+- 请求：`0x00 0x00` + UTF-8 行 + `0x0A`，批次判断使用 `0x200`。
+- 响应：扫描 `0xFFFF/0xFFFE/0xFFFD` 控制值；普通片段按双零终止候选分段。
+- 文本/图片/业务控制的具体语义仍分别标为 `UNKNOWN`，由 `legacy-response.ts` 保留原始 bytes。
