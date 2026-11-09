@@ -38,3 +38,7 @@ An exact hit returns `200` and `x-legacy-replay: hit`; an unknown request
 returns `204` and `x-legacy-replay: miss`. Both responses include
 `x-legacy-request-sha256`. This is intentionally fail-closed: no business
 response is invented for an unobserved request.
+
+Every legacy request is also parsed with the recovered initial seed. The
+response headers expose only `x-legacy-parse`, line count, and safe request
+kinds; credentials are never echoed.

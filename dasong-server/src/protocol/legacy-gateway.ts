@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import {decodeLegacyHttpBatch} from './legacy-codec.js';
+import {classifyLegacyRequest} from './legacy-state.js';
 
 export type LegacyReplay = {response: Buffer; contentType?: string};
 
@@ -21,5 +23,18 @@ export class LegacyGateway {
     return replay
       ? {status: 200, replay: 'hit' as const, requestSha256, body: replay.response, contentType: replay.contentType || 'application/octet-stream'}
       : {status: 204, replay: 'miss' as const, requestSha256, body: Buffer.alloc(0), contentType: 'application/octet-stream'};
+  }
+
+  inspect(body: Buffer) {
+    try {
+      const lines = decodeLegacyHttpBatch(body);
+      return {
+        parse: 'ok',
+        lineCount: lines.length,
+        kinds: lines.map(line => classifyLegacyRequest(line).kind),
+      };
+    } catch {
+      return {parse: 'unknown', lineCount: 0, kinds: [] as string[]};
+    }
   }
 }

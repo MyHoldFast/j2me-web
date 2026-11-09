@@ -8,6 +8,7 @@ import {openDb} from '../src/storage/db.js';
 import {Repo} from '../src/storage/repository.js';
 import {createServer} from '../src/protocol/http.js';
 import {LegacyGateway} from '../src/protocol/legacy-gateway.js';
+import {encodeLegacyHttpBatch} from '../src/protocol/legacy-codec.js';
 
 const resources: Array<{server: http.Server; db: any; dir: string}> = [];
 
@@ -62,5 +63,11 @@ describe('legacy HTTP replay gateway', () => {
     expect(result.status).toBe(200);
     expect(result.headers['x-legacy-replay']).toBe('hit');
     expect(result.body).toEqual(response);
+  });
+
+  it('inspects an encoded bootstrap without exposing credentials', () => {
+    const gateway = new LegacyGateway();
+    const encoded = encodeLegacyHttpBatch(['alice\x1fsecret\x1eds', '1.11.0.N73\x1dUA\x1d1', '#maps 60', '#chs']);
+    expect(gateway.inspect(encoded.payload)).toEqual({parse: 'ok', lineCount: 4, kinds: ['unknown', 'unknown', 'unknown', 'unknown']});
   });
 });
