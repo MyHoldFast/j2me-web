@@ -10,3 +10,8 @@ npm run dasong:test
 ```
 
 The JSON command envelope is `{ "command": "login", "payload": {...} }`; authenticated commands use `Authorization: Bearer <token>`. See `docs/rules-v1.md` for the intentionally original test-world rules.
+
+`src/protocol/legacy-codec.ts` contains only the statically confirmed legacy
+request framing (`0x00 0x00` + UTF-8 lines + `0x0A`, 0x200 batch check). It is
+not wired in as an original-protocol claim; response binary markers and
+server-side command semantics remain evidence-gated.

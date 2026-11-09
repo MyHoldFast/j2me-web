@@ -18,6 +18,7 @@
 - `tools/dasong/resource-catalog.py`：资源目录工具
 - `tools/dasong/frame-replay.mjs`、`hex-dump.mjs`：脱敏帧研究工具
 - `dasong-server/`：仅监听 loopback 的本地研究服务器
+- `dasong-server/src/protocol/legacy-codec.ts`：已确认的旧请求帧编码子集
 
 ## 验收命令
 
@@ -36,6 +37,8 @@ node --test tools/dasong/analyze-jar.test.mjs
 本地服务器已覆盖测试世界的注册、登录、角色、移动、NPC、基础战斗和 SQLite 存档流程。它使用 JSON/HTTP 研究协议，不冒充原始二进制协议。
 
 静态分析已经确认 HTTP 调用、旧 WAP 代理头、`.jsp` 路径、UTF-8 文本 POST、`application/octet-stream` 二进制 POST、响应标签和 StreamConnection 分支；原始二进制协议的字段、校验、压缩/加密和真实服务器状态仍未确认。
+
+目前已将确认的请求帧子集编码为可测试 codec：`0x00 0x00` 前缀、UTF-8 行、`0x0A` 分隔和 `0x200` 批次检查。它尚未接管原客户端连接，因为响应帧和业务命令仍不完整。
 
 ## REA 加速结果
 
