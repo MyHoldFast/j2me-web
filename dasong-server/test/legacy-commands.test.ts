@@ -11,5 +11,7 @@ describe('confirmed legacy command vocabulary', () => {
     expect(classifyLegacyCommand('map move 2,4')).toEqual({kind: 'map-move', payload: ' 2,4'});
     expect(classifyLegacyCommand('~map move 2,4 17 42')).toEqual({kind: 'map-move', payload: '2,4 17 42', zone: 17, destination: 42});
     expect(classifyLegacyCommand('<r>select8,attack')).toEqual({kind: 'select-target', targetType: 8, payload: 'attack'});
+    expect(classifyLegacyCommand('t c npc 1 2 3 4 5')).toEqual({kind: 'map-event', event: 'c', payload: 'npc 1 2 3 4 5'});
+    expect(classifyLegacyCommand('~t l 42')).toEqual({kind: 'map-event', event: 'l', payload: '42'});
   });
 });

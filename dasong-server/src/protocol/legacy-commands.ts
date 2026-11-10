@@ -3,6 +3,7 @@ export type LegacyCommand =
   | {kind: 'select-line'; line: number}
   | {kind: 'map-move'; payload: string; zone?: number; destination?: number}
   | {kind: 'select-target'; targetType: number; payload: string}
+  | {kind: 'map-event'; event: string; payload: string}
   | {kind: 'unknown'; raw: string};
 
 /** Commands assembled by the client UI/network queue, with no server inference. */
@@ -23,6 +24,11 @@ export function classifyLegacyCommand(raw: string): LegacyCommand {
   if (raw.startsWith('<r>select')) {
     const comma = raw.indexOf(',');
     if (comma > 9) return {kind: 'select-target', targetType: Number(raw.slice(9, comma)), payload: raw.slice(comma + 1)};
+  }
+  if (raw.startsWith('t ') || raw.startsWith('~t ')) {
+    const body = raw.startsWith('~') ? raw.slice(1) : raw;
+    const event = body.slice(2, 3);
+    if (event && body.length >= 4) return {kind: 'map-event', event, payload: body.slice(4)};
   }
   return {kind: 'unknown', raw};
 }

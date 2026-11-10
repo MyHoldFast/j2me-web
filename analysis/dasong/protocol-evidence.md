@@ -165,6 +165,28 @@ CLIENTUA mobile= prompt= uptraffic downtraffic
 
 其中 `zone` 和 `destination` 来自当前地图单元的高低字节字段；route 文本保持原样。`legacy-commands.ts` 只提取这两个数值，不推断服务器地图 ID 或坐标语义。
 
+## 地图事件命令
+
+等级：**CONFIRMED**。
+
+客户端地图事件解析器识别 `t <event> <payload>`，并在自动寻路/事件触发时生成 `~t <event> <payload>`。已观察事件字母：
+
+```text
+c 角色/NPC 事件参数
+n 名称/说明文本
+d 删除或结束事件
+m 消息追加
+a 自动移动/触发后续移动
+w 等待计时
+p 玩家/角色文本追加
+l 停止事件
+t 头像/显示切换
+r 原样转发后续文本
+h 隐藏状态
+```
+
+业务字段和服务器权威含义仍保持 UNKNOWN；当前分类器只保留 event/payload。
+
 ## 登录状态机
 
 详见 `login-state-machine.md`。静态证据已经确认 `<logon` 使用 `0x1e` 分隔账号和密码，并在成功解析后入队 `<getua>0`；这只是客户端出站状态转换，不等于服务端认证成功。
