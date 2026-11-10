@@ -14,6 +14,7 @@
 - `analysis/dasong/login-state-machine.md`：登录请求/响应状态机静态证据
 - `analysis/dasong/cfr-method-evidence.md`：CFR 交叉验证的 wire 算法证据
 - `analysis/dasong/resource-findings.md`：解密线路表、默认首包和资源发现
+- `analysis/dasong/map-catalog.json`：解密 `.tij` 地图块的头部、4-byte cell 网格和阻挡位统计
 - `analysis/dasong/resource-catalog.json`：443 个资源的大小、摘要、格式和编码候选
 - `analysis/dasong/resources/`：已解密的 `t/list.dat`、`csys/ver.dat` 和提取 manifest
 - `analysis/dasong/protocol-evidence.md`：网络调用与协议证据等级
