@@ -1,7 +1,7 @@
 export type LegacyCommand =
   | {kind: 'create'; slot: number; name: string}
   | {kind: 'select-line'; line: number}
-  | {kind: 'map-move'; payload: string}
+  | {kind: 'map-move'; payload: string; zone?: number; destination?: number}
   | {kind: 'select-target'; targetType: number; payload: string}
   | {kind: 'unknown'; raw: string};
 
@@ -14,6 +14,10 @@ export function classifyLegacyCommand(raw: string): LegacyCommand {
   if (raw.startsWith('\u001bselectLine')) {
     const line = Number(raw.slice('\u001bselectLine'.length));
     if (Number.isInteger(line)) return {kind: 'select-line', line};
+  }
+  if (raw.startsWith('~map move')) {
+    const parts = raw.slice(9).trim().split(/\s+/);
+    if (parts.length >= 3 && parts.every((part, index) => index < 1 || /^\d+$/.test(part))) return {kind: 'map-move', payload: raw.slice(9).trim(), zone: Number(parts[1]), destination: Number(parts[2])};
   }
   if (raw.startsWith('map move')) return {kind: 'map-move', payload: raw.slice(8)};
   if (raw.startsWith('<r>select')) {

@@ -9,6 +9,7 @@ describe('confirmed legacy command vocabulary', () => {
 
   it('keeps map and target payloads opaque', () => {
     expect(classifyLegacyCommand('map move 2,4')).toEqual({kind: 'map-move', payload: ' 2,4'});
+    expect(classifyLegacyCommand('~map move 2,4 17 42')).toEqual({kind: 'map-move', payload: '2,4 17 42', zone: 17, destination: 42});
     expect(classifyLegacyCommand('<r>select8,attack')).toEqual({kind: 'select-target', targetType: 8, payload: 'attack'});
   });
 });
