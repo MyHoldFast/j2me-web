@@ -4479,5 +4479,11 @@
       "confidence": "candidate"
     }
   ],
+  "confirmedCommandPatterns": [
+    "<create><slot>:<name>",
+    "ESC+selectLine<line>",
+    "map move<opaque-payload>",
+    "<r>select<type>,<opaque-payload>"
+  ],
   "policy": "candidate state-machine edges only; no field semantics inferred"
 }
