@@ -12,6 +12,7 @@
 - `analysis/dasong/class-index.json`：56 个 class 的常量池、字段、方法和网络引用
 - `analysis/dasong/protocol-candidates.json`：17 个请求候选、42 个出站队列写入候选、4 个响应消费者
 - `dasong-server/src/protocol/legacy-commands.ts`：已确认命令词汇的安全分类器
+- `dasong-server/src/protocol/legacy-battle.ts`：已确认战斗响应字段分类器
 - `analysis/dasong/login-state-machine.md`：登录请求/响应状态机静态证据
 - `analysis/dasong/cfr-method-evidence.md`：CFR 交叉验证的 wire 算法证据
 - `analysis/dasong/resource-findings.md`：解密线路表、默认首包和资源发现

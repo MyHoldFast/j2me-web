@@ -187,6 +187,24 @@ h 隐藏状态
 
 业务字段和服务器权威含义仍保持 UNKNOWN；当前分类器只保留 event/payload。
 
+## 战斗响应字段
+
+等级：**CONFIRMED**。
+
+客户端战斗解析器确认以下响应形状：
+
+```text
+<r>fight
+<r>combat<id>
+<r>select<targetType>,<opaqueTarget>
+<r>step<id>
+<r>lm<id>,<x>,<y>
+<r>auto0|1
+<r>endfight
+```
+
+`legacy-battle.ts` 已实现安全分类；伤害、技能、物品和角色属性仍不从字符串表面推断。
+
 ## 登录状态机
 
 详见 `login-state-machine.md`。静态证据已经确认 `<logon` 使用 `0x1e` 分隔账号和密码，并在成功解析后入队 `<getua>0`；这只是客户端出站状态转换，不等于服务端认证成功。
