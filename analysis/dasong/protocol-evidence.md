@@ -153,6 +153,18 @@ CLIENTUA mobile= prompt= uptraffic downtraffic
 
 这些词汇只能证明客户端存在对应解析分支，不能证明字段顺序、参数类型或服务端响应样例。
 
+## 地图过渡命令
+
+等级：**CONFIRMED**。
+
+地图控制器把 `map move ...` 包装为：
+
+```text
+~map move <opaque-route> <zone> <destination>
+```
+
+其中 `zone` 和 `destination` 来自当前地图单元的高低字节字段；route 文本保持原样。`legacy-commands.ts` 只提取这两个数值，不推断服务器地图 ID 或坐标语义。
+
 ## 登录状态机
 
 详见 `login-state-machine.md`。静态证据已经确认 `<logon` 使用 `0x1e` 分隔账号和密码，并在成功解析后入队 `<getua>0`；这只是客户端出站状态转换，不等于服务端认证成功。
