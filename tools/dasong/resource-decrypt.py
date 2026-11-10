@@ -24,10 +24,10 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("jar", type=Path)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--paths", help="comma-separated archive paths; default is all .dat/.tij/.img/.spt resources")
+    parser.add_argument("--paths", help="comma-separated encrypted archive paths; default is d/, t/, and csys/ resources")
     args = parser.parse_args()
     with zipfile.ZipFile(args.jar) as archive:
-        paths = [item for item in archive.namelist() if not item.endswith("/") and (item.endswith((".dat", ".tij", ".img", ".spt")))] if not args.paths else [item for item in args.paths.split(",") if item]
+        paths = [item for item in archive.namelist() if not item.endswith("/") and (item.startswith(("d/", "t/", "csys/")) and item.endswith((".dat", ".tij")))] if not args.paths else [item for item in args.paths.split(",") if item]
         records = []
         for name in paths:
             raw = archive.read(name)
