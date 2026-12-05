@@ -1,2 +1,0 @@
-import {AppError} from './errors.js'; import type {Command} from './types.js';
-export function decode(body:string):Command { if(Buffer.byteLength(body)>65536) throw new AppError('BAD_REQUEST','payload too large'); let v:unknown; try{v=JSON.parse(body)}catch{throw new AppError('BAD_REQUEST','invalid JSON')}; if(!v||typeof v!=='object'||typeof (v as any).command!=='string'||!(v as any).payload||typeof (v as any).payload!=='object') throw new AppError('BAD_REQUEST','expected {command,payload}'); return v as Command; }

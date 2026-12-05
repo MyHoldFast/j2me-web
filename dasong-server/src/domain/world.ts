@@ -1,3 +1,0 @@
-import {AppError} from '../protocol/errors.js';
-export const NPCS=[{id:'guide',name:'柳先生',x:3,y:2,text:'前路漫漫，侠士保重。'},{id:'dummy',name:'木桩',x:4,y:4,text:'木桩不会说话。'}];
-export function move(db:any,c:any,dx:number,dy:number){if(!Number.isInteger(dx)||!Number.isInteger(dy)||Math.abs(dx)+Math.abs(dy)!==1)throw new AppError('BAD_REQUEST','move must be one grid step');const x=c.x+dx,y=c.y+dy;if(x<0||x>8||y<0||y>8||x===4&&y===3)throw new AppError('CONFLICT','blocked or outside map',409);db.prepare('UPDATE characters SET x=?,y=?,version=version+1 WHERE id=?').run(x,y,c.id);return {x,y,npcs:NPCS.filter(n=>Math.abs(n.x-x)+Math.abs(n.y-y)<=3)};}
