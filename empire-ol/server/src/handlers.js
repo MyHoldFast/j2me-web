@@ -1,6 +1,6 @@
 // 协议 handler 实现。每个 handler 的证据写在注释里，指向 decompiled/*.java 行号。
 // 原则：只返回源码证据支持的字节结构，不猜字段值。
-import { loginResponse, stringTableResponse, ok, i16, utf, u8, i32, playerEntity, pListResponse, loginFullResponse, npcEntity, heartbeatResponse, coScene, resourceSegment, propSegment, bxListResponse, inventorySegment, taskListResponse, beListResponse, battleReportResponse, list23Response, list24Response, mailListResponse, mailDetailResponse, bvListResponse, simplePlayerListResponse, searchListResponse, playerDetailListResponse, nationMemberResponse, confirmResponse, equipmentListResponse, profileResponse, warehouseResponse, skillListResponse, combatCommandResponse, itemOpResponse, shopListResponse, shopFarmResponse, nationTextResponse, nationInfoResponse, attributeListResponse, textMessageResponse, moveAckResponse, merchantListResponse, petDetailResponse, skillDetailResponse, itemDetailResponse, commandResultResponse, auctionListResponse, gemListResponse, shopEnterResponse, shopLeaveResponse, mapUpdateResponse, itemUseResponse, skillOpResponse, rankPairListResponse, arenaInfoResponse, arenaDetailResponse, rankListResponse, battleActionResponse, zoneLoginResponse, removePlayerResponse, captchaResponse, skillInfoResponse, sessionCheckResponse, battleStartResponse, versionCheckResponse, accountOpResponse, mapSwitchResponse, marriageBriefResponse, marriageInfoResponse, marriageListResponse, cfListResponse, battleEndResponse } from './protocol.js';
+import { loginResponse, stringTableResponse, ok, i16, utf, u8, i32, playerEntity, pListResponse, loginFullResponse, npcEntity, heartbeatResponse, coScene, resourceSegment, propSegment, bxListResponse, bxNameListResponse, inventorySegment, taskListResponse, beListResponse, battleReportResponse, list23Response, list24Response, mailListResponse, mailDetailResponse, bvListResponse, simplePlayerListResponse, searchListResponse, playerDetailListResponse, nationMemberResponse, confirmResponse, equipmentListResponse, profileResponse, warehouseResponse, skillListResponse, combatCommandResponse, itemOpResponse, shopListResponse, shopFarmResponse, nationTextResponse, nationInfoResponse, attributeListResponse, textMessageResponse, moveAckResponse, merchantListResponse, petDetailResponse, skillDetailResponse, itemDetailResponse, commandResultResponse, auctionListResponse, gemListResponse, shopEnterResponse, shopLeaveResponse, mapUpdateResponse, itemUseResponse, skillOpResponse, rankPairListResponse, arenaInfoResponse, arenaDetailResponse, rankListResponse, battleActionResponse, zoneLoginResponse, removePlayerResponse, captchaResponse, skillInfoResponse, sessionCheckResponse, battleStartResponse, versionCheckResponse, accountOpResponse, mapSwitchResponse, marriageBriefResponse, marriageInfoResponse, marriageListResponse, cfListResponse, battleEndResponse, baSegment } from './protocol.js';
 import gameStrings from './game-strings.json' with { type: 'json' };
 import { AccountStore } from './accounts.js';
 import { world } from './world.js';
@@ -100,6 +100,39 @@ export function handleGeneric(params) {
 // ★ 实机发现：客户端把移动队列放在心跳的 `d` 参数里（ai.Q() @5966），
 //   而不是 r=15。这里同样解码并应用，服务端坐标才能跟手。
 export function handleHeartbeat(params = {}) {
+  // ── 战斗推送（调试/真机验证用）──
+  // 原服在 r=35 请求后回 head=35 战斗开始；这里允许通过 .data/battle-trigger.json
+  // 在心跳响应里直接推一次，验证「进入战斗 → r30/36 回合 → r33 结算」全链路。
+  // ai.z(byte[],Vector) @ ai.java:4876 解析；aA=5 时 bi.b case 35 返回状态 28 → 21（战斗场景）。
+  const push = world.consumeBattleStart?.();
+  if (push) {
+    const pid = Number.parseInt(params.pid ?? '0', 10) || 0;
+    const acc = accounts.findPlayer(pid) || {};
+    const player = {
+      id: Number(acc.id ?? pid ?? 1) || 1,
+      bj: 2, name: acc.name ?? 'Player',
+      bz: acc.bz ?? 0, bA: acc.bA ?? 0, by: acc.by ?? 0,
+      gender: acc.gender ?? 0, race: acc.race ?? 0, klass: acc.klass ?? 0,
+      a: 0, level: acc.level ?? 1,
+      hp: acc.hp ?? 200, maxHp: acc.maxHp ?? acc.hp ?? 200,
+      mp: acc.mp ?? 100, maxMp: acc.maxMp ?? acc.mp ?? 100, ap: 0, j: 0,
+    };
+    const rows = push.rows?.length ? push.rows : [
+      player,
+      { id: 9001, bj: 1, name: '荒野狼', bz: 1, bA: 0, by: 0,
+        gender: 0, race: 0, klass: 0, a: 1, level: 5,
+        hp: 200, maxHp: 200, mp: 0, maxMp: 0, ap: 0, j: 0 },
+    ];
+    return battleStartResponse({
+      status: 1,
+      battleId: push.battleId ?? 1,
+      mode: 5,                  // aA=5 → 进入战斗场景状态（否则只是结算态 25）
+      l: push.l ?? 0,
+      seconds: push.seconds ?? 60,
+      rows,
+    });
+  }
+
   const mapId = Number.parseInt(params.map ?? '1', 10) || 1;
   const map = world.getMap(mapId);
   if (map && params.d) {
@@ -163,14 +196,19 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
   switch (type) {
     case 'player': {
       const m = world.getMap(mapId);
-      // 属性值可由 world.json 的 maps[].player 覆盖，否则用默认
+      // 属性值优先级：world.json maps[].player > 账号角色 > 默认
       const pc = m?.player || {};
+      const acc = accounts.findPlayer(pid) || {};
       return playerEntity({
-        id: 1, ...(m?.spawn || { x: 100, y: 100 }), name: 'Player',
-        hp: pc.hp ?? 100, mp: pc.mp ?? 50,
-        level: pc.level ?? 1, exp: pc.exp ?? 0, expMax: pc.expMax ?? 100,
-        str: pc.str ?? 10, vit: pc.vit ?? 10, intel: pc.intel ?? 10,
-        wis: pc.wis ?? 10, agi: pc.agi ?? 10,
+        id: Number(acc.id ?? 1) || 1,
+        ...(m?.spawn || { x: 100, y: 100 }),
+        name: acc.name ?? 'Player',
+        hp: pc.hp ?? acc.hp ?? 100, mp: pc.mp ?? acc.mp ?? 50,
+        level: pc.level ?? acc.level ?? 1,
+        exp: pc.exp ?? acc.exp ?? 0, expMax: pc.expMax ?? acc.expMax ?? 100,
+        str: pc.str ?? acc.str ?? 10, vit: pc.vit ?? acc.vit ?? 10,
+        intel: pc.intel ?? acc.intel ?? 10,
+        wis: pc.wis ?? acc.wis ?? 10, agi: pc.agi ?? acc.agi ?? 10,
       });
     }
     case 'npc': {
@@ -178,11 +216,19 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
       const npcs = m?.npcs || [];
       return Buffer.concat([u8(npcs.length), ...npcs.map(n => npcEntity(n))]);
     }
-    case 'bx1': case 'bx2': {
-      // bit256：bx[] 实体列表。外观字段在 bx.a(dis,1) @ bx.java:836。
+    case 'bx1': {
+      // flag 256（bit8）：ai.a(dis,1) → bx.a(dis,1) 坐标/外观格式
       const p = accounts.findPlayer(pid);
       return bxListResponse(p ? [{
-        id: 1, gender: p.gender, race: p.race, klass: p.klass, face: p.face,
+        id: Number(p.id) || 1, gender: p.gender, race: p.race, klass: p.klass, face: p.face,
+      }] : []);
+    }
+    case 'bx2': {
+      // flag 512（bit9）：ai.a(dis,2) → bx.a(dis,2) 名字/等级格式
+      const p = accounts.findPlayer(pid);
+      return bxNameListResponse(p ? [{
+        id: Number(p.id) || 1, name: p.name ?? '', title: p.title ?? '',
+        level: p.level ?? 1, bG: p.bG ?? 0, bH: p.bH ?? '', bI: p.bI ?? 0, bo: p.bo ?? 0,
       }] : []);
     }
     case 'chat': return u8(0);
@@ -194,7 +240,13 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
                            props: m.props || [] })
                : coScene({});
     }
-    case 'ba1': case 'ba2': return i16(0);             // 空 ba[] → co.m = new ba[0]
+    case 'ba1': {
+      // flag 8192（bit13）：ba.a(dis,1) → 地图物件（NPC/怪物触发器）
+      const m = world.getMap(mapId);
+      const bas = m?.bas || [];
+      return bas.length ? baSegment(bas) : i16(0);
+    }
+    case 'ba2': return i16(0);                         // bit14 对话表（暂空）
     case 'tex': return u8(0);                          // ai.f → null → bi.a null 保护
     case 'inventory': {
       // ★ 修正（12-05）：背包是 flag **16（bit4）**，不是 65536。

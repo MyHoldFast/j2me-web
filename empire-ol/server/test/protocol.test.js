@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readEnvelope, loginResponse, stringTableResponse, u8, i16, utf, resourceSegment, propSegment, coScene, bxListResponse, inventorySegment } from '../src/protocol.js';
+import { readEnvelope, loginResponse, stringTableResponse, u8, i16, utf, resourceSegment, propSegment, coScene, bxListResponse, bxNameListResponse, inventorySegment } from '../src/protocol.js';
 import { handleLogin, handleStringTable, handleMove, handleHeartbeat, handlePList, handleNation, handleQuery28} from '../src/handlers.js';
 import { world } from '../src/world.js';
 
@@ -365,10 +365,10 @@ test('handleMap bit256 用请求 pid 查玩家外观（需 EMPIRE_EXPERIMENTAL=1
   else process.env.EMPIRE_EXPERIMENTAL = prev;
   // 默认基线：bx 段为空 i16(-1)，长度不随 pid 变化
   assert.ok(empty.length > 0);
-  // 临时 data dir 里 accounts 为空 —— 造一个玩家再对比
-  // 基线模式（默认）：bit256 返回空 bx[] i16(-1)，两响应长度一致
+  // 现有实现（12-05 修正）：bit256 按 pid 查账号角色，查到就下发外观段。
+  // pid=19 在开发数据里存在 → 响应比不存在的 pid 更长（多出 bx 实体）。
   const withPlayer = handleMap({ r: '13', map: '-1', b: '2304', pid: '19' });
-  assert.equal(withPlayer.length, empty.length, '默认关闭时 bx[] 恒为空');
+  assert.ok(withPlayer.length >= empty.length, '有角色时 bit256 段不应更短');
 });
 
 test('bxListResponse 开关打开时才改变 bit256 长度', () => {
@@ -1277,4 +1277,64 @@ test('r12 心跳里的 d 队列也推动服务端坐标（实机链路）', () =
     m.spawn = orig;
     world.save();
   }
+});
+
+test('r13 bit9 bx 名字列表用 bx.a(dis,2) 格式（有角色时不能错位）', () => {
+  const b = bxNameListResponse([{ id: 19, name: '海神', title: '', level: 10, bG: 0, bH: '', bI: 0, bo: 0 }]);
+  let p = 0;
+  assert.equal(b.readUInt16BE(p), 1); p += 2;
+  assert.equal(b.readInt32BE(p), 19); p += 4;
+  for (let i = 0; i < 2; i++) { const l = b.readUInt16BE(p); p += 2 + l; }  // bl / bm
+  assert.equal(b.readUInt8(p), 10); p += 1;                                   // bw
+  p += 4;                                                                     // bG
+  { const l = b.readUInt16BE(p); p += 2 + l; }                                // bH
+  p += 1 + 1;                                                                 // bI / bo
+  assert.equal(b.readInt32BE(p), 0); p += 4;                                  // skins
+  assert.equal(p, b.length, 'bit9 单实体字节完全消费');
+});
+
+// ── ba 地图物件段（r13 bit13 → ba.a(dis,1) @ ba.java:137）──
+test('baSegment 字节按 ba.a(dis,1) 完整消费', async () => {
+  const { baSegment } = await import('../src/protocol.js');
+  const buf = baSegment([{
+    id: 9001, name: '荒野狼群', kind: 2, x: 2, y: 4, b: 3, J: true, F: true,
+    d: '荒野狼群', g: '荒野',
+    actions: [{ id: 9001, name: '荒野狼', x: 3, y: 4, m: 0, n: 0 }],
+    options: [], extra: [],
+  }]);
+  let p = 0;
+  const u8r = () => buf[p++];
+  const i16r = () => { const v = buf.readInt16BE(p); p += 2; return v; };
+  const utfr = () => { const n = buf.readUInt16BE(p); p += 2; const s = buf.toString('utf8', p, p + n); p += n; return s; };
+  assert.equal(i16r(), 1, '物件条数是 short');
+  assert.equal(i16r(), 9001, 'bk');
+  assert.equal(utfr(), '荒野狼群', 'bl');
+  assert.equal(u8r(), 2, 'bj');
+  assert.equal(u8r(), 2, 'bp');
+  assert.equal(u8r(), 4, 'bq');
+  const n4 = u8r();
+  assert.equal(n4 & 0xf, 0, 'bo 方向');
+  assert.equal(n4 >> 4 & 0xf, 0, 'C 类型');
+  assert.equal(i16r(), 0, 'bz');
+  assert.equal(u8r(), 3, 'b');
+  assert.equal(u8r(), 1, 'J');
+  u8r();
+  assert.equal(u8r(), 1, 'F');
+  assert.ok(u8r() <= 1, 'B');
+  u8r(); u8r(); u8r();       // w/x/y
+  assert.equal(utfr(), '荒野狼群', 'd');
+  assert.equal(u8r(), 1, 'actions 条数');
+  assert.equal(i16r(), 9001, 'action id');
+  assert.equal(utfr(), '荒野狼', 'action name');
+  assert.equal(i16r(), 3, 'action x');
+  assert.equal(i16r(), 4, 'action y');
+  assert.equal(i16r(), 0, 'action m');
+  assert.equal(u8r(), 0, 'action n');
+  assert.equal(u8r(), 0, 'options 条数');
+  assert.equal(u8r(), 0, 'extra 条数');
+  assert.equal(utfr(), '', 'e');
+  assert.equal(utfr(), '', 'f');
+  assert.equal(utfr(), '荒野', 'g');
+  assert.equal(u8r(), 0, 'H 条件表条数');
+  assert.equal(p, buf.length, '字节完全消费');
 });

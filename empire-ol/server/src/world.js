@@ -89,6 +89,22 @@ function defaultMap() {
     npcs: [
       { id: 8001, name: '商人', modelId: 1, x: 120, y: 100 },
     ],
+    // 地图物件（r13 bit13 → ba.a(dis,1)；bp.a(ba) @ bp.java:806）
+    // b=3：玩家走到相邻格自动触发（ba.f() @ ba.java:280）；
+    // actions 里的条目由 bp case 9 生成 ce 战斗实体（ce.b(x,y,owner,monsterId)）。
+    bas: [
+      // 荒村长者：出生格(2,2)东侧一格
+      { id: 8002, name: '荒村长者', kind: 2, x: 3, y: 2, b: 3, J: true, F: true,
+        d: '荒村长者', g: '荒村',
+        options: [{ id: 0, name: '离开', q: 0, r: 0 }] },
+      // 荒野狼刷新点：出生格南侧两格，靠近后生成 2 只狼
+      { id: 9001, name: '荒野狼群', kind: 2, x: 2, y: 4, b: 3, J: true, F: true,
+        d: '荒野狼群', g: '荒野',
+        actions: [
+          { id: 9001, name: '荒野狼', x: 3, y: 4, m: 0, n: 0 },
+          { id: 9001, name: '荒野狼', x: 1, y: 4, m: 0, n: 0 },
+        ] },
+    ],
     // ap 段装饰对象（co.a(dis) @ co.java:563）：id 对应 PROP_CATALOG / co.w，
     // frame 对应 co.w[id] 的帧号(1..10)，gx/gy 是格坐标（须 < width/height）
     props: [
@@ -276,6 +292,22 @@ function secondMap() {
     { id: 9007, frame: 1, gx: 3, gy: 3 },
     { id: 9001, frame: 1, gx: 12, gy: 9 },
   ];
+  // 地图物件（r13 bit13 → ba.a(dis,1)；bp.a(ba) @ bp.java:806）
+  // b=3 且玩家走到相邻格 → ba.f() 自动触发；actions 里的怪会被 ce.b 生成为
+  // 本地战斗实体（bp case 9），随后可用 FIRE 键进入战斗。
+  m.bas = [
+    // 荒村长者（对话 NPC）：出生点 (2,2) 东侧一格，靠近即触发
+    { id: 8002, name: '荒村长者', kind: 2, x: 3, y: 2, b: 3, J: true, F: true,
+      d: '荒村长者', g: '荒村',
+      options: [{ id: 0, name: '离开', q: 0, r: 0 }] },
+    // 荒野狼刷新点：出生点南侧，靠近后生成 2 只狼
+    { id: 9001, name: '荒野狼群', kind: 2, x: 2, y: 4, b: 3, J: true, F: true,
+      d: '荒野狼群', g: '荒野',
+      actions: [
+        { id: 9001, name: '荒野狼', x: 3, y: 4, m: 0, n: 0 },
+        { id: 9001, name: '荒野狼', x: 1, y: 4, m: 0, n: 0 },
+      ] },
+  ];
   return m;
 }
 
@@ -317,6 +349,23 @@ export class WorldStore {
 
   getMap(id = 1) {
     return this.state.maps.find(m => m.id === Number(id)) || this.state.maps[0];
+  }
+
+  // 战斗推送触发器：.data/battle-trigger.json 存在即消费一次。
+  // 用途：原服在客户端请求 r=35 后才回战斗开始；为了在真机上把战斗链路跑通，
+  // 允许运维/调试往这个文件里写一份战斗参数，下一次 r=12 心跳直接携带
+  // head=35 的战斗开始响应（客户端 bi.b case 32/35 → 进入战斗状态 28/21）。
+  consumeBattleStart() {
+    const file = path.join(this.dir, 'battle-trigger.json');
+    if (!fs.existsSync(file)) return null;
+    try {
+      const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+      fs.unlinkSync(file);
+      return data;
+    } catch {
+      try { fs.unlinkSync(file); } catch { /* ignore */ }
+      return null;
+    }
   }
 
   // 从 tile id 查目录条目（含 cols/rows），供 protocol.coScene 编码用

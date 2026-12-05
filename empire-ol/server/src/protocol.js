@@ -504,6 +504,29 @@ export function bxListResponse(players = []) {
   return Buffer.concat(parts);
 }
 
+// ── r=13 bit9(512)：bx 名字列表（ai.a(dis,2) → bx.a(dis,2) @ bx.java:836）──
+// ★ 与 bit8 的 by=1 格式不同：by=2 跳过坐标/外观块，只读
+//   bk(i32) bl(UTF) bm(UTF) bw(u8) bG(i32) bH(UTF) bI(u8) bo(u8)，
+//   之后 ai.a(dis,false,false) 的 skins i32。
+// 之前复用 bxListResponse(by=1) 导致有角色时整段错位（等级>5 首次暴露）。
+export function bxNameListResponse(players = []) {
+  const parts = [u16(players.length)];
+  for (const p of players) {
+    parts.push(
+      i32(p.id ?? 1),          // bk，必须 >0
+      utf(p.name ?? ''),
+      utf(p.title ?? ''),      // bm
+      u8(p.level ?? 1),        // bw
+      i32(p.bG ?? 0),
+      utf(p.bH ?? ''),
+      u8(p.bI ?? 0),
+      u8(p.bo ?? 0),
+      i32(0),                  // skins
+    );
+  }
+  return Buffer.concat(parts);
+}
+
 // ── r=13 bit19(524288)：ai.k(dis) @ ai.java:3266 —— 下发 ap 装饰多帧 PNG（co.w）──
 // co.a() @ co.java:224 用 w.get(Short(ap.b)).get(Byte(ap.c)) 取当前帧。
 // 格式：[u8 short字段数 = 记录数×2]（ai.k 开头 if (n2<2) return 0，空段回 u8 0）
@@ -1418,4 +1441,59 @@ export function battleEndResponse(opts = {}) {
     u8(0),                        // n5 标记
     i32(0),                       // n5 值
   ]);
+}
+
+// ── 地图物件 ba（bit13 段，ai.n case 8192 → ba.a(dis, 1, false)）──
+// 证据：ba.a(DataInputStream, byte, boolean) @ ba.java:137，by&1 分支字段顺序；
+//       bp.a(ba) @ bp.java:806 把 ba 转成可交互物件；
+//       ba.f() @ ba.java:280：玩家与之曼哈顿距离 ≤1 且 ba.b==3 时自动触发。
+//
+// ⚠ 尾部的 H 数组只在「首个物件」读取（源码里 n2 被复用为循环变量）。
+//   这里每个物件都写 u8(0)：n5=0 时 n2 保持 0，后续物件同样读到 0，流保持对齐。
+//
+// actions（j/i/k/l/m/n）：战斗怪列表 → bp(9) → ce.b(byte x, byte y, owner, monsterId)
+//   { id: monsterId, name, x: tileX, y: tileY, m: 0(条件), n: 0 }
+// options（p/o/q/r）：bp.a(bp, short) 条目
+// extra  （t/s/u/v）：bp(40) 条目
+export function baSegment(objects = []) {
+  // 数量是 readShort（不是 byte）：ba.a @ ba.java:137 `n = dataInputStream.readShort()`
+  const parts = [i16(Math.min(objects.length, 32767))];
+  for (const o of objects) {
+    const dir = (o.dir ?? 0) & 0xf;
+    const type = (o.type ?? 0) & 0xf;
+    parts.push(
+      i16(o.id ?? 1),                 // bk
+      utf(o.name ?? ''),              // bl
+      u8(o.kind ?? 2),                // bj
+      u8(o.x ?? 0),                   // bp
+      u8(o.y ?? 0),                   // bq
+      u8((type << 4) | dir),          // C(高4位) / bo(低4位)
+      i16(o.sprite ?? 0),             // bz
+      u8(o.b ?? 3),                   // b  (3 = 靠近自动触发)
+      u8(o.J === false ? 0 : 1),      // J
+      u8(0),                          // 未使用
+      u8(o.F === false ? 0 : 1),      // F
+      u8(o.B ? 1 : 0),                // B
+      u8(o.w ?? 0), u8(o.x2 ?? 0), u8(o.y2 ?? 0),
+      utf(o.d ?? ''),                 // d
+    );
+    const acts = o.actions || [];
+    parts.push(u8(acts.length));
+    for (const a of acts) {
+      parts.push(i16(a.id ?? 0), utf(a.name ?? ''), i16(a.x ?? 0), i16(a.y ?? 0), i16(a.m ?? 0), u8(a.n ?? 0));
+    }
+    const opts = o.options || [];
+    parts.push(u8(opts.length));
+    for (const a of opts) {
+      parts.push(i16(a.id ?? 0), utf(a.name ?? ''), i16(a.q ?? 0), u8(a.r ?? 0));
+    }
+    const extra = o.extra || [];
+    parts.push(u8(extra.length));
+    for (const a of extra) {
+      parts.push(i16(a.id ?? 0), utf(a.name ?? ''), i16(a.u ?? 0), u8(a.v ?? 0));
+    }
+    parts.push(utf(o.e ?? ''), utf(o.f ?? ''), utf(o.g ?? ''));
+    parts.push(u8(0));                // H 条件表长度 0
+  }
+  return Buffer.concat(parts);
 }
