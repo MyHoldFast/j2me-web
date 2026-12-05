@@ -1,0 +1,1421 @@
+// J2ME 客户端协议编解码（证据：decompiled/ai.java）
+//
+// 请求：POST <base>?r=NN&...&s=<checksum>
+//   base 在 bi.class:46（已被 patch 到 localhost）
+// 响应：统一信封（证据：bi.b(byte[]) @ bi.java:6811 switch(var1_1[0])）
+//   [u8 响应类型码] [i16 状态码 n] [payload]
+//   类型码：12=心跳 13=地图 25=列表 28=登录 100=重连 126=公告 18=忽略
+//   n < 0  → payload = UTF(error message)
+//   n >= 0 → payload 由类型码决定
+//
+// 所有多字节按 Java DataInputStream/DataOutputStream 的大端序。
+// UTF = modified UTF-8: [u16 byteLen][bytes]
+
+export function u8(v) {
+  const b = Buffer.alloc(1); b.writeUInt8(v & 0xff, 0); return b;
+}
+export function i16(v) {
+  const b = Buffer.alloc(2); b.writeInt16BE(v, 0); return b;
+}
+export function u16(v) {
+  const b = Buffer.alloc(2); b.writeUInt16BE(v & 0xff, 0); return b;
+}
+export function i32(v) {
+  const b = Buffer.alloc(4); b.writeInt32BE(v, 0); return b;
+}
+export function utf(s) {
+  const data = Buffer.from(s, 'utf8');
+  return Buffer.concat([u16(data.length), data]);
+}
+
+// 成功响应：statusCode >= 0
+export function ok(payload = Buffer.alloc(0), status = 0, head = 0) {
+  return Buffer.concat([u8(head), i16(status), payload]);
+}
+
+// 错误响应：statusCode < 0，payload 是 UTF 消息
+export function err(code, message) {
+  return Buffer.concat([u8(0), i16(code), utf(message)]);
+}
+
+// 初始化字符串表响应（ai.e(byte[]): ai.java:4129-4148）
+// 客户端读法：readByte(type) → readShort(count) → count × (readByte(idx), readUTF(val))
+// 所以 count 就在 status 位置，payload 直接是 entries，不能再带一层 count
+export function stringTableResponse(entries, head = 56) {
+  const parts = [];
+  for (const [index, value] of entries) {
+    parts.push(u8(index & 0xff), utf(value));
+  }
+  return ok(Buffer.concat(parts), entries.length, head);
+}
+
+// 通用列表响应（ai.a(byte[], Vector): ai.java:1704）
+// case 0: payload = [u8 n][ (i16 id, UTF name, UTF desc, i16, u8, u8, u8) × n ]
+export function itemListResponse(items, head = 0) {
+  const parts = [u8(items.length)];
+  for (const it of items) {
+    parts.push(
+      i16(it.id ?? 0),
+      utf(it.name ?? ''),
+      utf(it.desc ?? ''),
+      i16(it.value ?? 0),
+      u8(it.f ?? 0), u8(it.g ?? 0), u8(it.h ?? 0),
+    );
+  }
+  return ok(Buffer.concat(parts), 0, head);
+}
+
+// 登录响应（类型 28，证据 ai.b(byte[]) @ ai.java:3901-3918）
+// [u8 28][i16 status][UTF message][u8 flag(成功时)]
+// status<0 时只读 message 就返回
+export function loginResponse(status, message, flag = 0) {
+  const parts = [u8(28), i16(status), utf(message)];
+  if (status >= 0) parts.push(u8(flag));
+  return Buffer.concat(parts);
+}
+
+// 心跳响应（r=12，证据 ai.k(byte[]) @ ai.java:4432-4470）
+// 结构特殊：type 后直接 i32，没有 i16 status
+// [u8 12][i32 tick][i16 实体count][i16 命令数据长度][byte × len][u8 扩展count]
+// ai.u(dis) 开头有 available()<=0 就 return，所以扩展段可省
+export function heartbeatResponse(tick = 0) {
+  return Buffer.concat([
+    u8(12),
+    i32(tick),
+    i16(0),   // 实体列表 count（ai.a(dis, 3)）
+    i16(0),   // 命令数据长度 s2（ce.a(byte[]) 空数组安全）
+  ]);
+}
+
+// 玩家实体（证据 ai.n(DataInputStream) @ ai.java:3366-3410）
+// 字段顺序严格按 readXXX 调用序列；这里给最小合法值
+export function playerEntity(opts = {}) {
+  const parts = [];
+  parts.push(i32(opts.id ?? 1));            // bk = player id
+  // N/O/R/S/Q = 基础属性（力量/体质/意志…）。bv.c(4)=N 即力量，c(5)=O 即体质，
+  // 最终值 = 基础 + 装备 + bN(am 背包/属性对象)，见 bv.java:210 c(byte)。
+  parts.push(i16(opts.str ?? 10), i16(opts.vit ?? 10), i16(opts.intel ?? 10),
+             i16(opts.wis ?? 10), i16(opts.agi ?? 10));
+  parts.push(i16(opts.x ?? 100));           // P = x
+  // ★ U = 当前HP，V = 当前MP：HUD 血条直接读 bv.c(0)/c(1)，见 v.java:1462
+  parts.push(i32(opts.hp ?? 100));          // U
+  parts.push(i16(opts.mp ?? 50), i16(0), i16(0)); // V=MP, as, at
+  // ★ bw = 等级：HUD 显示 "Lv" + bv.bw，见 v.java:1453
+  parts.push(u8(opts.level ?? 1));          // bw
+  // ★ W/X = 经验当前/最大：HUD 经验条读 bv.c(11)/c(80)，见 v.java:1476
+  // ★ J/K/L = 玩家 x/y/朝向（ai.n case 2 → bv.b(bx) 会拷贝这三个字段）。
+  //   虽然 bit256 头的 n4/n5/n6 最后会覆盖它们，但增量响应不含 bit256 时必须靠这里。
+  parts.push(i32(opts.exp ?? 0), i32(opts.expMax ?? 100),
+             i32(opts.x ?? 0), i32(opts.y ?? 0), i32(opts.dir ?? 0)); // W,X,J,K,L
+  parts.push(i32(0));                       // M
+  for (let i = 0; i < 4; i++) parts.push(i16(0)); // aq[4]
+  parts.push(i32(0));                       // aF (global)
+  parts.push(u8(0));                        // bI
+  for (let i = 0; i < 4; i++) parts.push(i32(0)); // ar,aA,aE,aF
+  parts.push(u8(0));                        // Y
+  parts.push(i32(0), i32(0));               // Z, aa
+  parts.push(u8(0));                        // ac
+  parts.push(i32(0), i32(0));               // ad, ae
+  parts.push(u8(0), u8(0), u8(0));          // an, ao, I
+  parts.push(u8(0), u8(0), u8(0));          // 3 个未使用 readByte
+  parts.push(i32(0), i32(0));               // aB, aG
+  parts.push(utf(opts.name ?? 'Player'));   // aH = name
+  // bL = ai.a(dis, true, true) @ ai.java:3632：readInt()<=0 时返回 null
+  // 给 0 表示该玩家无 skins 数据，客户端 bL=null，不会崩
+  parts.push(i32(0));
+  return Buffer.concat(parts);
+}
+
+// p 对象列表响应（r=25/26，证据 ai.q(byte[],Vector) @ ai.java:3869-3895）
+export function pListResponse(items = [], type = 25) {
+  const parts = [u8(type), i16(items.length)];
+  for (const it of items) {
+    parts.push(
+      i32(it.id ?? 0), i32(it.m ?? 0), utf(it.i ?? ''), i32(it.n ?? 0),
+      utf(it.e ?? ''), utf(it.d ?? ''),
+      i32(it.j ?? 0), i32(it.k ?? 0), i32(it.l ?? 0),
+      utf(it.h ?? ''), i32(it.o ?? 0),
+      u8(it.r ? 1 : 0), // readBoolean
+    );
+  }
+  return Buffer.concat(parts);
+}
+
+// 完整登录响应（r=60，证据 ai.f(byte[]) @ ai.java:4210-4260 + 嵌套 ai.d/e/t）
+// 客户端从这里拿 uid/key/服务器列表，是进入游戏的关键
+export function loginFullResponse(opts = {}) {
+  // ── 段1：ai.d(dis) → 服务器列表（bx），存入 bi.E ──
+  //   [i32 id, UTF name, i32, i32, i32, u8, u8, u8] × n
+  const bxList = opts.bxList !== undefined
+    ? opts.bxList
+    : [{ id: 1, name: opts.zoneName ?? 'Local' }];
+  const bxBuf = [u8(bxList.length)];
+  for (const s of bxList) {
+    // ★ by2 是位域（bx.i(byte) @ bx.java:73）：bt=bit7 性别(j1)、bv=bit4-6 种族(j0)、bu=bit0-3 职业(j3)
+    const gender = s.gender ?? 0, race = s.race ?? 0, klass = s.klass ?? 0;
+    bxBuf.push(
+      i32(s.id ?? 1), utf(s.name ?? 'Local'),
+      i32(s.bz ?? 0), i32(s.bA ?? 0), i32(s.by ?? 0),   // bz / bA / by
+      u8(((gender & 1) << 7) | ((race & 7) << 4) | (klass & 0xF)),  // by2 位域 → bx.i()
+      // ★ by3 → bx.bw = 等级：选人页 "Lv"+bw（v.java:1453）/ "等级: "+l.k（br.java:121）
+      u8((s.level ?? 1) & 0xff),
+      u8(s.bf ?? 0),                                   // by4 → bx.bf
+    );
+  }
+
+  // ── 段2：ai.e(dis) → 线路/服务器对象（i），存入 av.k ──
+  //   证据 i.java：a=id, b=名称, c=负载状态(<30 Good, <100 Hot, else Full Member),
+  //                d=服务器地址, e=备用
+  //   关键：bi.b() case 60 里 `bi.a = av.a(av.aY).d` —— i.d 就是连接地址，
+  //        必须带 http:// 且以 /m/h? 结尾（后续直接拼 r=NN&...）
+  //   av.aY 从 RMS 读，初始 0 → id 必须是 0 才能被 av.a(0) 命中
+  const zones = opts.zones ?? [{
+    id: 0,
+    name: opts.zoneName ?? 'Local',
+    addr: opts.zoneAddr
+      ?? `http://${process.env.EMPIRE_SERVER_HOST_ADDR
+        || `${process.env.EMPIRE_SERVER_HOST || '127.0.0.1'}:${process.env.EMPIRE_SERVER_PORT || 18790}`}/m/h?`,
+    alt: '',
+    load: 0,          // <30 → Good
+  }];
+  const zoneBuf = [u8(zones.length)];
+  for (const z of zones) {
+    zoneBuf.push(
+      u8(z.id ?? 0), utf(z.name ?? 'Local'),
+      utf(z.addr ?? ''), utf(z.alt ?? ''),
+      u8(z.load ?? 0),
+    );
+  }
+
+  const parts = [
+    u8(opts.head ?? 60), i16(1),          // type（r=60/66/67 共用 ai.f），status=1（成功）
+    utf(opts.uid ?? '1'),                 // av.bm
+    utf(opts.key ?? 'localkey'),          // av.bn
+    utf(opts.aT ?? ''), utf(opts.aU ?? ''), utf(opts.aV ?? ''),
+    u8(0), u8(0), u8(0),                  // bp, bo, bq（bq=0 不读额外 UTF）
+    ...bxBuf,                             // ai.d(dis) 服务器列表
+    ...zoneBuf,                           // ai.e(dis) 线路列表 ← 关键
+    u8(0),                                // ba
+    i32(0),                               // bZ
+    u8(0),                                // n3 != 1，不读 ac/ad
+    utf(''), utf(''),                     // au, av
+    u8(0),                                // aw Hashtable count=0
+    u8(0),                                // ai.t(dis): 列表 count=0
+  ];
+  return Buffer.concat(parts);
+}
+
+// NPC 实体（az.a(dis, true) @ az.java:188-280，31 个字段）
+export function npcEntity(opts = {}) {
+  const parts = [
+    i16(opts.id ?? 1),      // a
+    utf(opts.name ?? 'NPC'), // b = name
+    utf(opts.desc ?? ''),    // c
+    i32(opts.modelId ?? 0),  // p
+    utf(opts.title ?? ''),   // q
+    u8(opts.r ?? 0), u8(opts.s ?? 0),
+    i32(opts.x ?? 0),        // t = x
+    utf(''),                 // u
+    u8(0), u8(0),
+    i32(opts.y ?? 0),        // x = y
+    utf(''),                 // y
+    u8(0), u8(0),            // z, A
+    i16(0),                  // V
+    utf(''), utf(''),        // W, X
+    u8(0), u8(0),            // Y, Z
+    i16(0),                  // aa
+    utf(''),                 // ab
+    u8(0), u8(0),            // ac, ad
+    u8(0),                   // ae boolean
+    i32(0), i32(0),          // af, ag
+    i32(0), i32(0), i32(0), i32(0), // ar, as, at, au
+  ];
+  return Buffer.concat(parts);
+}
+
+// 解析请求串 key=value&...
+export function parseQuery(raw) {
+  const out = {};
+  const text = Buffer.isBuffer(raw) ? raw.toString('utf8') : String(raw ?? '');
+  for (const pair of text.split('&')) {
+    if (!pair) continue;
+    const i = pair.indexOf('=');
+    const k = i < 0 ? pair : pair.slice(0, i);
+    const v = i < 0 ? '' : pair.slice(i + 1);
+    try { out[decodeURIComponent(k)] = decodeURIComponent(v); }
+    catch { out[k] = v; }
+  }
+  return out;
+}
+
+// 读客户端响应（测试用）
+export function readEnvelope(buf) {
+  if (buf.length < 3) return null;
+  const head = buf.readUInt8(0);
+  const status = buf.readInt16BE(1);
+  let payload = buf.subarray(3);
+  let error = null;
+  if (status < 0) {
+    const n = payload.readUInt16BE(0);
+    error = payload.subarray(2, 2 + n).toString('utf8');
+    payload = payload.subarray(2 + n);
+  }
+  return { head, status, error, payload };
+}
+
+// co 场景对象（r=13 bit11/2048 段）—— 支持多格图集瓦片
+// tile 描述：{ id, cols, rows } —— H=(cols<<4)|rows, I=24
+// L 展开表：每个 tile 展开 cols*rows 项（co.a @ co.java:589）。
+// M 网格值 = L 索引：tile t 的第 (r,c) 格 = 累计偏移 + r*cols + c。
+// 内置贴图集 /m/6k 可用地面（实测分类）：
+//   399(7x2 草地含碎石) 401(2x2 沙) 407(9x3 沙石) 447(6x12 水波)
+//   491/492/516/517(4x2 石板路) 362(1x1 纯草)
+export function coScene(opts = {}) {
+  const id = opts.id ?? 1;
+  const name = opts.name ?? ' Empire';
+  const layers = opts.layers ?? 1;
+  const width = opts.width ?? 16;
+  const height = opts.height ?? 12;
+  // 默认瓦片集：草地(399 7x2) + 沙(407 9x3 取首格) + 水(447 6x12 取格) + 石板(491 4x2)
+  const tiles = opts.tiles ?? [
+    { id: 399, cols: 7, rows: 2 },   // L 0-13  草地变化
+    { id: 447, cols: 6, rows: 12 },  // L 14-85 水波
+    { id: 491, cols: 4, rows: 2 },   // L 86-93 石板
+    { id: 362, cols: 1, rows: 1 },   // L 94   纯草
+  ];
+  const GR = (y, x) => {
+    const dx = x - 8, dy = y - 6, d2 = dx*dx + dy*dy;
+    if (d2 < 9) return 14 + ((x*3 + y*5) % 12);       // 水（取不同波纹格）
+    if (d2 < 20) return 90 + ((x + y) % 4);           // 石板环
+    if ((x*11 + y*7) % 17 === 0) return 93;           // 点状石板
+    return (x*7 + y*3) % 14;                           // 草地变化
+  };
+  const grid = opts.grid ?? GR;
+  // ap 段装饰对象（co.a(dis) @ co.java:563-581），由 world 数据层提供
+  const props = opts.props ?? [];
+  // L 总数
+  const normTiles = tiles.map(t => typeof t === 'number' ? { id: t, cols: 1, rows: 1 } : t);
+  let G = 0; for (const t of normTiles) G += t.cols * t.rows;
+  const parts = [
+    i32(id), u8(0), utf(name), i32(0),
+    utf(name), utf(''),
+    u8(layers), u8(width), u8(height),
+    u8(0),
+  ];
+  for (let l = 0; l < layers; l++)
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++)
+        parts.push(u8(l === 0 ? (grid(y, x) % G) : 0xff));
+  // tiles 支持数字（旧接口，默认1x1）或 {id,cols,rows}（world 数据层）
+  const norm = normTiles;
+  parts.push(u8(norm.length), u8(G));
+  for (const t of norm) {
+    parts.push(u8(((t.cols & 0xf) << 4) | (t.rows & 0xf)), u8(24), u8(0), i16(t.id));
+  }
+  parts.push(u8(0));   // N[][3] 数量 = 0（co.java:551）
+  // ap 段：每条 [i16 b=资源id][u8 n][u8 e=格x][u8 f=格y]
+  //   n 低6位 = ap.c-1（客户端 c=(n&0x3F)+1，渲染时取 min(c,10) 帧）
+  //   n 高2位 == 1 → ap.d=true（0x40）
+  //   co.a(ap) @ co.java:418 要求 gx < width(f)、gy < height(e)，越界会丢弃
+  parts.push(u8(props.length));
+  for (const p of props) {
+    const frame = Math.max(1, Math.min(63, Number(p.frame ?? 1)));
+    parts.push(
+      i16(p.id ?? 0),
+      u8((frame - 1) | (p.anim ? 0x40 : 0)),
+      u8(p.gx ?? 0), u8(p.gy ?? 0),
+    );
+  }
+  return Buffer.concat(parts);
+}
+
+
+// ── r=13 bit20(0x100000)：ai.j(dis) @ ai.java:3224 —— 下发地面瓦片 PNG（co.y/co.x）──
+// ★ 首字节是「short 字段计数」而不是资源数：循环里每条读 3 个 short 且
+//   n3 += 3（ai.java:3228-3233），故 count = 资源数 × 3。写成资源数会让客户端错读。
+// 格式：[u8 count]
+//   每资源: [i16 id][i16 mask1(j=0..11)][i16 mask2(j=12..23)]
+//   按 j 升序，仅对置位项写载荷：
+//     j == 0 → [i16 长度][PNG] → co.y.put(Integer(id), bytes)        主图
+//     j >= 1 → [u8  长度][PNG] → co.x.put(Integer(co.g(id,j)), bytes) 叠加层
+// co.java:652 用 y.get(Integer(tileId)) 取主图，id 必须与 coScene 的 tiles 对应。
+export function resourceSegment(resources = []) {
+  if (!resources.length) return Buffer.from([0]);
+  const parts = [u8(resources.length * 3)];
+  for (const r of resources) {
+    const main = Buffer.isBuffer(r.png) ? r.png : Buffer.alloc(0);
+    const overlays = (r.overlays || [])
+      .filter(o => o.j >= 1 && o.j <= 23 && Buffer.isBuffer(o.png) && o.png.length)
+      .sort((a, b) => a.j - b.j);
+    let mask1 = main.length ? 1 : 0;   // j=0 → co.y
+    let mask2 = 0;
+    for (const o of overlays) {
+      if (o.j < 12) mask1 |= 1 << o.j;
+      else mask2 |= 1 << (o.j % 12);
+    }
+    parts.push(i16(r.id), i16(mask1), i16(mask2));
+    if (main.length) parts.push(i16(main.length), main);
+    for (const o of overlays) parts.push(u8(o.png.length), o.png);
+  }
+  return Buffer.concat(parts);
+}
+
+// ── r=13 bit16：背包物品列表（ai.c(dis) @ ai.java:2806 → ai.b(dis) @ ai.java:2667）──
+// 格式：[u8 count][bu × count]
+// bu 公共头：l(i16) i(i16) m(UTF) q(UTF) s(u8) r(u8) p(u8) B(i32) j(u8) A(u8) k(i16)
+// 之后按 w() 分支（bu.java:942）：r==27→3, r==28→5, 12-25/36→1, 29-31/35→4, 其他→2
+// 这里用 type2（r=0，普通物品）的完整字段，字段顺序逐条对齐 ai.b(dis) case 2。
+// ── r=13 bit16：背包物品（ai.c(dis) @ ai.java:2806 → ai.b(dis) @ ai.java:2667）──
+// 格式：[u8 count][bu × count]
+//
+// bu 按 `w()`（bu.java:942，由 type/r 决定）分 5 个分支，字段完全不同：
+//   type=28          → case5：仅 a
+//   type=27          → case3：D,E,F,G,U,n,o,t,u-z,H,I,J,K,b,R,c,d,e,L,M,N,O
+//   12..25 || 36     → case1：D..G,n,o,t,u-z,H..K,b..f,[g,h],ag,ah,ai,L,M,N,O
+//   29..31 || 35     → case4：D,E,F,G,a,T,U
+//   其他             → case2：D..G,n,o,t,u-z,H..K,b..f,[g,h],ag,ah,ai,P
+//
+// JSON 字段：语义名优先，原名兜底（两种写法都能用）。
+//   id←l  slot←i  name←m  desc←q  type←r  expire←k
+//   attr1Id←D attr1Val←E attr2Id←F attr2Val←G  count←n  reqLevel←t
+//   attr3Id←H attr3Val←I attr4Id←J attr4Val←K  durability←b durabilityMax←R
+//   enchantId←ag enchantValue←ah enchantExtra←ai
+// 其余原样透传：s p B j A o u v w x y z c d e f g h L M N O P a T U
+function pick(it, alias, orig, def = 0) {
+  const v = it[alias] ?? it[orig];
+  return v ?? def;
+}
+
+// 单个 bu 物品记录（严格按 ai.b(DataInputStream) @ ai.java:2667 的读取顺序）。
+// 被 bit16 背包、r=42 仓库、r=80 商店等复用——**不要**在别处另写一份。
+export function buItem(it = {}) {
+  const parts = [];
+  const type = pick(it, 'type', 'r', 0);
+  // 公共头（所有分支共用）
+  parts.push(
+    i16(pick(it, 'id', 'l')),
+    i16(pick(it, 'slot', 'i')),
+    utf(pick(it, 'name', 'm', '')),
+    utf(pick(it, 'desc', 'q', '')),
+    u8(pick(it, 's', 's', 0) & 0xff),
+    u8(type & 0xff),
+    u8(pick(it, 'p', 'p', 0) & 0xff),
+    i32(pick(it, 'B', 'B', 0)),
+    u8(pick(it, 'j', 'j', 0) & 0xff),
+    u8(pick(it, 'A', 'A', 0) & 0xff),
+    i16(pick(it, 'expire', 'k', 0)),
+  );
+
+  // 分支体（严格按 ai.b 的读取顺序）
+  if (type === 28) {
+    parts.push(u8(pick(it, 'a', 'a', 1) & 0xff));                    // case5
+    return Buffer.concat(parts);
+  }
+  if (type === 29 || type === 30 || type === 31 || type === 35) {
+    parts.push(                                                      // case4
+      u8(pick(it, 'attr1Id', 'D') & 0xff), i16(pick(it, 'attr1Val', 'E')),
+      u8(pick(it, 'attr2Id', 'F') & 0xff), i16(pick(it, 'attr2Val', 'G')),
+      u8(pick(it, 'a', 'a', 1) & 0xff),
+      u8(pick(it, 'T', 'T', 0) & 0xff),
+      u8(pick(it, 'U', 'U', 0) & 0xff),
+    );
+    return Buffer.concat(parts);
+  }
+
+  const isCase3 = type === 27;
+  const isCase1 = (!isCase3 && type >= 12 && type <= 25) || type === 36;
+  // 以下 case2 / case1 / case3 共享 D..K、b..f、[g,h]、ag/ah/ai
+  parts.push(
+    u8(pick(it, 'attr1Id', 'D') & 0xff), i16(pick(it, 'attr1Val', 'E')),
+    u8(pick(it, 'attr2Id', 'F') & 0xff), i16(pick(it, 'attr2Val', 'G')),
+  );
+  if (isCase3) parts.push(u8(pick(it, 'U', 'U', 0) & 0xff));          // case3 独有 U
+  parts.push(
+    i32(pick(it, 'count', 'n', 1)),
+    u8(pick(it, 'o', 'o', 0) & 0xff),
+    u8(pick(it, 'reqLevel', 't', 0) & 0xff),
+    i16(pick(it, 'u', 'u')), i16(pick(it, 'v', 'v')), i16(pick(it, 'w', 'w')),
+    i16(pick(it, 'x', 'x')), i16(pick(it, 'y', 'y')), i16(pick(it, 'z', 'z')),
+    u8(pick(it, 'attr3Id', 'H') & 0xff), i16(pick(it, 'attr3Val', 'I')),
+    u8(pick(it, 'attr4Id', 'J') & 0xff), i16(pick(it, 'attr4Val', 'K')),
+    u8(pick(it, 'durability', 'b') & 0xff),
+    u8(pick(it, 'durabilityMax', 'R') & 0xff),
+    u8(pick(it, 'c', 'c', 0) & 0xff),
+    u8(pick(it, 'd', 'd', 0) & 0xff),
+    i16(pick(it, 'e', 'e')),
+  );
+  // ★ 必须先用数值判断再写字节：i16() 返回 Buffer，直接比较会恒为假，
+  //   导致服务端不写 g/h 而客户端按 f>0 去读 → 越界（12-05 测试抓到）
+  const fVal = pick(it, 'f', 'f');
+  parts.push(i16(fVal));
+  if (fVal > 0) parts.push(u8(pick(it, 'g', 'g', 0) & 0xff), utf(pick(it, 'h', 'h', '')));
+  parts.push(
+    i16(pick(it, 'enchantId', 'ag')),
+    u8(pick(it, 'enchantValue', 'ah') & 0xff),
+    i16(pick(it, 'enchantExtra', 'ai')),
+  );
+  if (isCase3 || isCase1) {
+    parts.push(                                                      // case1/3 独有 L M N O
+      u8(pick(it, 'L', 'L', 0) & 0xff),
+      i16(pick(it, 'M', 'M')),
+      i16(pick(it, 'N', 'N')),
+      u8(pick(it, 'O', 'O', 0) & 0xff),
+    );
+  } else {
+    parts.push(i16(pick(it, 'P', 'P')));                             // case2 独有 P
+  }
+  return Buffer.concat(parts);
+}
+
+// bit16 背包段：[u8 count] + count × bu（ai.c(dis) @ ai.java:2806）
+export function inventorySegment(items = []) {
+  const parts = [u8(Math.min(items.length, 127))];
+  for (const it of items) parts.push(buItem(it));
+  return Buffer.concat(parts);
+}
+
+// ── r=13 bit256：bx[] 实体列表（ai.a(dis,1) @ ai.java:3615 + bx.a(dis,by) @ bx.java:836）──
+// 由=1 时 bx.a 只走 (by&1)!=0 分支，然后每个 bx 后跟一个 skins 对象
+// （ai.a(dis,false,false) @ ai.java:3630：readInt()<=0 → null，给 i32(0) 即可）。
+// ★ 外观就在这里：bx2.i(by2) @ bx.java:860 把位域解成 bt/bv/bu，
+//   bx.h() @ bx.java:67 设置造型变体 a&3。bit1 的 playerEntity 不读这些字段。
+export function bxListResponse(players = []) {
+  const parts = [u16(players.length)];
+  for (const p of players) {
+    const gender = p.gender ?? 0, race = p.race ?? 0, klass = p.klass ?? 0;
+    const face = p.face ?? 0;
+    // ★ by2 是位域：bx.i(by2) @ bx.java:577 解出 bt/bv/bu
+    //   bt=by2>>7&1(性别) bv=by2>>4&7(种族) bu=by2&0xF(职业)
+    // 和 loginFullResponse 的 bx 位域同一套（bx.java:73 那条是另一重载，只解 a&3）
+    const look = ((gender & 1) << 7) | ((race & 7) << 4) | (klass & 0xf);
+    parts.push(
+      i32(p.id ?? 1),             // bk：实体 id（须与 bit1 playerEntity 一致）
+      i32(1),                     // bF
+      u8(8), u8(6),               // bp/bq 格子坐标（bx.b(byte,byte) @ bx.java:582）
+      i32(0), i32(0), i32(0),     // bz / bA / n4(by)
+      u8(look),                   // by2 → bx.i() 位域：性别/种族/职业
+      u8(0),                      // by3 → bn
+      i32(0),                     // n5 → bB（0 会被改成 4524361）
+      i32(0),                     // bC
+      u8(0), u8(0), u8(face & 3), // bD / 未用 / by4 → bx 造型
+      i32(0),                     // skins：readInt()<=0 → null
+    );
+  }
+  return Buffer.concat(parts);
+}
+
+// ── r=13 bit19(524288)：ai.k(dis) @ ai.java:3266 —— 下发 ap 装饰多帧 PNG（co.w）──
+// co.a() @ co.java:224 用 w.get(Short(ap.b)).get(Byte(ap.c)) 取当前帧。
+// 格式：[u8 short字段数 = 记录数×2]（ai.k 开头 if (n2<2) return 0，空段回 u8 0）
+//   每条: [i16 id][i16 帧掩码 bit1..10]
+//         按 j=1..10 升序，对置位帧写 [i16 长度][PNG] → co.w[id][j]
+//   [u8 M] 第二段 co.v/co.u 记录数（给 0 = 空）
+// coScene 的 ap 段 id 必须与这里一致，否则装饰不显示。
+export function propSegment(props = []) {
+  if (!props.length) return Buffer.from([0]);
+  const parts = [u8(props.length * 2)];
+  for (const p of props) {
+    const frames = (p.frames || [])
+      .filter(f => f.j >= 1 && f.j <= 10 && Buffer.isBuffer(f.png) && f.png.length)
+      .sort((a, b) => a.j - b.j);
+    let mask = 0;
+    for (const f of frames) mask |= 1 << f.j;
+    parts.push(i16(p.id), i16(mask));
+    for (const f of frames) parts.push(i16(f.png.length), f.png);
+  }
+  parts.push(u8(0));   // 第二段：co.v / co.u 空
+  return Buffer.concat(parts);
+}
+
+// ── r=107 任务/成就列表（ai.o @ ai.java:3750 → bm）──
+// 结构：[u8 107][i16 status][u8 模式][ n2 条 ]
+//   每条公共: a(i16) b(u8)
+//   模式==1 时追加: c d e (UTF×3) f(u8) g(i32) h(UTF) i(u8) m j k l (i32×4) n(UTF)
+//   模式!=1 时只追加: n(UTF)
+export function taskListResponse(tasks = [], mode = 1) {
+  // ★ 修正（12-05 续）：ai.o @3750 的 `n2 = readShort()` 就是**条目数**，
+  //   不是独立的 status。正确布局：[107][i16 count][u8 mode] + count 条。
+  const parts = [u8(107), i16(tasks.length), u8(mode === 1 ? 1 : 0)];
+  for (const t of tasks) {
+    parts.push(i16(t.a ?? 0), u8(t.b ?? 0));
+    if (mode === 1) {
+      // a(i16) b(u8) c/d/e(UTF×3) f(u8) g(i32) h(UTF) i(u8)
+      // m/j/k/l(i32×4) n(UTF)
+      parts.push(
+        utf(t.c ?? ''), utf(t.d ?? ''), utf(t.e ?? ''),
+        u8(t.f ?? 0), i32(t.g ?? 0), utf(t.h ?? ''), u8(t.i ?? 0),
+        i32(t.m ?? 0), i32(t.j ?? 0), i32(t.k ?? 0), i32(t.l ?? 0),
+        utf(t.n ?? ''),
+      );
+    } else {
+      parts.push(utf(t.n ?? ''));
+    }
+  }
+  return Buffer.concat(parts);
+}
+
+// ── r=20 通用列表项（ai.x @ ai.java:4613 → be）──
+// 结构：[u8 20][i16 status][u8 count][ 每条: a(u8) c(UTF) b(i32) ]
+// 注意：这是 be 结构，**不是** bu 物品结构（12-05 曾误用 inventorySegment）
+export function beListResponse(items = []) {
+  const parts = [u8(20), i16(0), u8(Math.min(items.length, 127))];
+  for (const it of items) {
+    parts.push(u8(it.a ?? 0), utf(it.c ?? ''), i32(it.b ?? 0));
+  }
+  return Buffer.concat(parts);
+}
+
+// ── r=27 战斗报告（ai.r @ ai.java:3961 → bf / String[]）──
+// 结构：[u8 27][i16 status][u8 模式][i16 n]
+//   模式1: 每条 a(i32) b(UTF) c(i16) i(i16)
+//   模式2/3: 每条 3×UTF
+export function battleReportResponse(rows = [], mode = 1) {
+  const parts = [u8(27), i16(0), u8(mode), i16(rows.length)];
+  for (const r of rows) {
+    if (mode === 1) {
+      parts.push(i32(r.a ?? 0), utf(r.b ?? ''), i16(r.c ?? 0), i16(r.i ?? 0));
+    } else {
+      parts.push(utf(r[0] ?? ''), utf(r[1] ?? ''), utf(r[2] ?? ''));
+    }
+  }
+  return Buffer.concat(parts);
+}
+
+// ── r=23 列表（ai.s @ ai.java:4080 → l.a(dis,by,false) @ l.java:31）──
+// 结构：[u8 23][i16 status][u8 by3][u8 nArray][i16 s2][i16 s3][u8 n]
+//   每条（bl=false）：b(i16) d(UTF) k(u8)
+export function list23Response(rows = [], by3 = 0, head = [0, 0, 0]) {
+  const parts = [u8(23), i16(0), u8(by3), u8(head[0] ?? 0), i16(head[1] ?? 0), i16(head[2] ?? 0),
+    u8(Math.min(rows.length, 127))];
+  for (const r of rows) parts.push(i16(r.b ?? 0), utf(r.d ?? ''), u8(r.k ?? 0));
+  return Buffer.concat(parts);
+}
+
+// ── r=24 图鉴详情（ai.t @ ai.java:4109）──
+// ★ 修正（12-05 续）：ai.t 在读完 [u8 24][i16 status][u8 by3] 后**一定会**调用
+//   l.a(dis, by3, true) @ l.java:31 再读一条记录；旧实现只发 3 字节会 EOF。
+// by3==0：b(i16) d(UTF) k(u8) c(u8) e(UTF) f(UTF) g(UTF) l(u8) imgLen(i16)+img
+// by3==1：b(i16) d(UTF) k(u8) c(u8) e(UTF) h(UTF) i(UTF) j(UTF)
+export function list24Response(by3 = 0, row = {}) {
+  const parts = [u8(24), i16(0), u8(by3 & 0xff)];
+  parts.push(i16(row.b ?? 0), utf(row.d ?? ''), u8(row.k ?? 0), u8(row.c ?? 0), utf(row.e ?? ''));
+  if ((by3 & 0xff) === 0) {
+    parts.push(utf(row.f ?? ''), utf(row.g ?? ''), u8(row.l ?? 0), i16(0));  // 无图
+  } else {
+    parts.push(utf(row.h ?? ''), utf(row.i ?? ''), utf(row.j ?? ''));
+  }
+  return Buffer.concat(parts);
+}
+
+// ── r=47 竞技场对手列表（ai.j(byte[],Vector) @ ai.java:2468 → aq）──
+// ★ 修正：分发器 case 47 → ai.j(byte[],Vector)（class b 竞技场窗口）。
+// 之前按 r=43 处理是把 case 号看串了；r=43 实际是宠物/角色详情实体。
+// 注意：结构里有 3 个「读后丢弃」的 i32（源码中 ((DataInputStream)object).readInt(); 无赋值）
+export function mailListResponse(mails = [], head = 47) {
+  const parts = [u8(head), i16(0), u8(Math.min(mails.length, 127))];
+  for (const m of mails) {
+    parts.push(
+      i32(m.a ?? 0), u8(m.b ?? 0), utf(m.c ?? ''),      // id / 状态 / 标题
+      i16(m.e ?? 0), i16(m.f ?? 0),                     // e f
+      i32(m.g ?? 0), i32(m.h ?? 0), i32(m.i ?? 0),
+      i32(0),                                            // ★ 丢弃字段
+      utf(m.j ?? ''), i16(m.k ?? 0),
+      i32(0),                                            // ★ 丢弃字段
+      utf(m.l ?? ''), i16(m.m ?? 0),
+      i32(0),                                            // ★ 丢弃字段
+      utf(m.n ?? ''), i16(m.o ?? 0), u8(m.p ?? 0),
+      utf(m.d ?? ''),                                    // 发件人
+      i32(m.q ?? 0),
+    );
+  }
+  return Buffer.concat(parts);
+}
+
+// ── r=44 宠物属性详情（ai.k(byte[],Vector) @ ai.java:2515 → int[12]，bd 窗口）──
+// [u8 44][i16 status] 然后 u8, i16×6, i32×3, u8×2
+export function mailDetailResponse(v = [], head = 44) {
+  const parts = [u8(head), i16(0), u8(v[0] ?? 0)];
+  for (let i = 1; i <= 6; i++) parts.push(i16(v[i] ?? 0));
+  for (let i = 7; i <= 9; i++) parts.push(i32(v[i] ?? 0));
+  parts.push(u8(v[10] ?? 0), u8(v[11] ?? 0));
+  return Buffer.concat(parts);
+}
+
+// ── bv 实体（ai.a(DataInputStream, Vector) @ ai.java:2281）──
+// 用于 r=45 雇佣兵列表等「带完整属性的玩家/NPC 实体」。
+// 44 个标量字段 + 嵌套 bz[]（技能，ai.q @3541）+ aq[](int[])
+// 嵌套数组默认发 0 条，结构对齐后可填。
+export function bvEntity(e = {}) {
+  // ★ 注意：这里客户端是 bv/bu/bt 各 readByte() 一次，**不解位域**
+  //   （和 r=60 的 bx.i(by2) 位域打包不同，不要混用）
+  const parts = [
+    i32(e.id ?? 0),        // bk
+    i32(e.ba ?? 0),        // ba
+    u8(e.bj ?? 1),         // bj
+    utf(e.name ?? ''),     // bl
+    u8((e.race ?? 0) & 0xff),   // bv 种族
+    u8((e.klass ?? 0) & 0xff),  // bu 职业
+    u8((e.gender ?? 0) & 0xff), // bt 性别
+    u8(e.level ?? 1),      // bw
+    i32(e.bz ?? 0), i32(e.by ?? 0),
+    i32(e.hp ?? 100),      // U
+    i16(e.mp ?? 50),       // V
+    i32(e.maxHp ?? 100),   // aC
+    i16(e.maxMp ?? 50),    // aD
+    i32(e.i ?? 0), u8(e.j ?? 0),
+    i32(e.k ?? 0), i32(e.l ?? 0), i32(e.s ?? 0), i32(e.t ?? 0), i32(e.u ?? 0),
+    i32(e.m ?? 0), i32(e.n ?? 0), i32(e.o ?? 0), i32(e.p ?? 0), i32(e.q ?? 0),
+    i32(e.r ?? 0),
+    i16(e.v ?? 0), i16(e.w ?? 0),
+    i32(e.x ?? 0), i32(e.y ?? 0), i32(e.z ?? 0), i32(e.A ?? 0), i32(e.B ?? 0),
+    i32(0),                // aa
+    i32(e.aj ?? 0), i32(e.ag ?? 0), i32(e.ah ?? 0), i32(e.ai ?? 0),
+    u8(e.al ?? 0),
+    utf(e.ak ?? ''),       // ak
+    i32(0),                // ★ 读后丢弃
+    u8(0),                 // bz[] 条数（技能，暂空）
+    u8(0),                 // aq[] 条数
+  ];
+  return Buffer.concat(parts);
+}
+
+// ── r=45/46/47 实体列表（ai.e(byte[],Vector) @ ai.java:2262）──
+// [u8 r][i16 status][u8 ?][u8 count][bv × count]
+export function bvListResponse(r, rows = []) {
+  const parts = [u8(r), i16(0), u8(0), u8(Math.min(rows.length, 127))];
+  for (const e of rows) parts.push(bvEntity(e));
+  return Buffer.concat(parts);
+}
+
+// ── r=46 雇佣/解雇操作（ai.d(byte[],Vector) @ ai.java:2235）──
+// [u8 46][i16 status][u8 ?][u8 count] + 每条 bk(i32) bl(UTF) bu(u8) bw(u8)
+export function simplePlayerListResponse(r, rows = []) {
+  const parts = [u8(r), i16(0), u8(0), u8(Math.min(rows.length, 127))];
+  for (const e of rows) {
+    parts.push(i32(e.id ?? 0), utf(e.name ?? ''),
+      u8((e.klass ?? 0) & 0xff), u8(e.level ?? 1));
+  }
+  return Buffer.concat(parts);
+}
+
+// ── r=25 玩家搜索（ai.q(byte[],Vector) @ ai.java:3869 → p）──
+// [u8 25][i16 n] + 每条: a(i32) m(i32) i(UTF) n(i32) e(UTF) d(UTF)
+//                       j k l (i32×3) h(UTF) o(i32) bl(bool→r=1)
+// 注意：这里 count 前**没有** <0 判错误分支（与 r=26 不同）
+export function searchListResponse(rows = []) {
+  const parts = [u8(25), i16(rows.length)];
+  for (const r of rows) {
+    parts.push(
+      i32(r.a ?? 0), i32(r.m ?? 0), utf(r.i ?? ''), i32(r.n ?? 0),
+      utf(r.e ?? ''), utf(r.d ?? ''),
+      i32(r.j ?? 0), i32(r.k ?? 0), i32(r.l ?? 0),
+      utf(r.h ?? ''), i32(r.o ?? 0),
+      u8(r.bl ? 1 : 0),
+    );
+  }
+  return Buffer.concat(parts);
+}
+
+// ── r=26 玩家详情列表（ai.c(byte[]) @ ai.java:3919 → p）──
+// [u8 26][i16 n] + 每条: a(i32) b(UTF) c(**i64/readLong**) d(UTF) e(UTF)
+//                       f(u8) g(u8) h(UTF) i(UTF) j k l m n o(i32×6) p q(i16×2)
+// 循环后还有 bc = readInt()  ← 容易漏
+function i64(v) {
+  const b = Buffer.alloc(8);
+  b.writeBigInt64BE(BigInt((v ?? 0) | 0));
+  return b;
+}
+export function playerDetailListResponse(rows = [], bc = 0) {
+  const parts = [u8(26), i16(rows.length)];
+  for (const r of rows) {
+    parts.push(
+      i32(r.a ?? 0), utf(r.b ?? ''), i64(r.c ?? 0),
+      utf(r.d ?? ''), utf(r.e ?? ''),
+      u8(r.f ?? 0), u8(r.g ?? 0),
+      utf(r.h ?? ''), utf(r.i ?? ''),
+      i32(r.j ?? 0), i32(r.k ?? 0), i32(r.l ?? 0),
+      i32(r.m ?? 0), i32(r.n ?? 0), i32(r.o ?? 0),
+      i16(r.p ?? 0), i16(r.q ?? 0),
+    );
+  }
+  parts.push(i32(bc));
+  return Buffer.concat(parts);
+}
+
+// ── r=85 国家成员列表（ai.A(byte[],Vector) @ ai.java:5040 → bx）──
+// [u8 85][i16 n][i32 J] + 每条 bk(i32) bl(UTF) bw(u8) bu(u8) bI(u8) bM(u8)
+// ★ 条件字段：`if (av.aQ == 3 || av.aQ == 4) bx2.bz = readInt()`。
+//   av.aQ 默认 0（av.java:1686），只有用户在特定菜单选择后才变成 3/4
+//   （bi.java:11979-11991）。默认路径下不发 bz；若在 3/4 状态下打开该列表会错位，
+//   这是已知边界，需要客户端侧确认后再补。
+// ★ 注意 J(i32) 在循环**之前**，即使 n=0 也必须发。
+export function nationMemberResponse(members = [], nationId = 0) {
+  const parts = [u8(85), i16(members.length), i32(nationId)];
+  for (const m of members) {
+    parts.push(
+      i32(m.id ?? 0), utf(m.name ?? ''),
+      u8(m.level ?? 1), u8((m.klass ?? 0) & 0xff),
+      u8(m.bI ?? 0), u8(m.bM ?? 0),
+    );
+  }
+  return Buffer.concat(parts);
+}
+
+// ── r=28 操作确认（ai.b(byte[]) @ ai.java:3901）──
+// ★ av.bi = readUTF() 是**无条件**的（在 s2<0 判断之前），所以 msg 必须一直发，即使空串
+// 结构：[u8 28][i16 status][UTF msg][u8 code]
+// code: 1/2/3 → 客户端弹确认框或改状态；0 → default 不动作
+export function confirmResponse(msg = '', code = 0, status = 0) {
+  return Buffer.concat([u8(28), i16(status), utf(msg), u8(code)]);
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// 第五批：角色详情 / 仓库 / 技能 / 装备（12-05 续）
+// ═══════════════════════════════════════════════════════════════════════
+
+// bx.a(DataInputStream, byte=3) @ bx.java:836 —— 完整实体（两个分支都走）
+// 读取顺序（★ 每个 read 都要写，包括丢弃字段）：
+//   bk(i32, >0) bF(i32) bp/bq(u8×2 格坐标) bz/bA/by(i32×3)
+//   by2(u8 外观位域) bn(u8) bB(i32) bC(i32) bD(u8) _丢弃(u8) by4(u8)
+//   bl(UTF 名) bm(UTF 称号) bw(u8 等级) bG(i32) bH(UTF) bI(u8) bo(u8)
+// 由 bx.i(by2) @ bx.java:577 解位域：bt=>>7&1 性别、bv=>>4&7 种族、bu=&0xF 职业。
+export function bxDetailEntity(e = {}) {
+  const gender = e.gender ?? 0, race = e.race ?? 0, klass = e.klass ?? 0;
+  const look = ((gender & 1) << 7) | ((race & 7) << 4) | (klass & 0xf);
+  return Buffer.concat([
+    i32(e.id ?? 1),
+    i32(e.bF ?? 1),
+    u8(e.gx ?? 8), u8(e.gy ?? 6),          // bp / bq
+    i32(e.bz ?? 0), i32(e.bA ?? 0), i32(e.by ?? 0),
+    u8(look),                              // by2 → bx.i 位域
+    u8(e.bn ?? 0),
+    i32(e.bB ?? 0),
+    i32(e.bC ?? 0),
+    u8(e.bD ?? 0),
+    u8(0),                                 // 读取后丢弃
+    u8((e.face ?? 0) & 3),                 // by4 → bx
+    utf(e.name ?? ''),
+    utf(e.title ?? ''),                    // bm
+    u8(e.level ?? 1),                      // bw
+    i32(e.bG ?? 0),
+    utf(e.bH ?? ''),
+    u8(e.bI ?? 0),
+    u8(e.bo ?? 0),
+  ]);
+}
+
+// ── r=40 装备列表（ai.B(byte[],Vector) @ ai.java:5536）──
+// [u8 40][i16 status][i16 n] + 每条 bx.a(dis,3) + bM(u8)
+// 与 ai.B 一致：bx.a 返回 null（id<=0）时客户端跳过 bM，所以 id 必须 >0。
+export function equipmentListResponse(rows = []) {
+  const parts = [u8(40), i16(0), i16(rows.length)];
+  for (const e of rows) parts.push(bxDetailEntity(e), u8(e.bM ?? 0));
+  return Buffer.concat(parts);
+}
+
+// ── r=41 角色详情（ai.p(byte[]) @ ai.java:5651）──
+// [u8 41][i16 status] + bx.a(dis,3) + aA(i32) bI(u8) ar(i32) aH(UTF)
+//                     + aE(i32) aF(i32) + 背包 ai.c(dis)（u8 count + bu[]）
+// ai.p 把 bx 拷进 bv 后挂上 am，客户端用它刷新角色面板/好友详情。
+export function profileResponse(p = {}, items = []) {
+  return Buffer.concat([
+    u8(41), i16(0),
+    bxDetailEntity(p),
+    i32(p.aA ?? 0),
+    u8(p.bI ?? 0),
+    i32(p.ar ?? 0),
+    utf(p.aH ?? ''),
+    i32(p.aE ?? 0),
+    i32(p.aF ?? 0),
+    inventorySegment(items),
+  ]);
+}
+
+// ── r=42 仓库（ai.y(byte[],Vector) @ ai.java:4788）──
+// [u8 42][i16 status][u8 仓库类型][u8 count] + count × bu
+// 返回值（仓库类型）3 时客户端会打开 cg(154) 仓库窗口；物品槽位 i>=50。
+export function warehouseResponse(mode = 0, items = []) {
+  const parts = [u8(42), i16(0), u8(mode & 0xff), u8(Math.min(items.length, 127))];
+  for (const it of items) parts.push(buItem(it));
+  return Buffer.concat(parts);
+}
+
+// ── r=55 技能列表（ai.C(byte[],Vector) @ ai.java:5561）──
+// [u8 55][i16 status][i16 n] + 每条 bk(i32) bl(UTF) bz(i32)
+export function skillListResponse(rows = []) {
+  const parts = [u8(55), i16(0), i16(rows.length)];
+  for (const s of rows) {
+    parts.push(i32(s.id ?? s.bk ?? 0), utf(s.name ?? s.bl ?? ''), i32(s.value ?? s.bz ?? 0));
+  }
+  return Buffer.concat(parts);
+}
+
+// ── r=21 攻击/指令结果（ai.e(byte[],StringBuffer) @ ai.java:4638）──
+// [u8 21][i16 status][i16 n] + n × 12 字节 ce 命令（ce.b(byte[12]) @ ce.java:2184）
+// ★ 空 payload 是 bug：客户端会 readShort() 取 n，EOF → 异常 → 返回 -1。
+export function combatCommandResponse(commands = [], r = 21) {
+  const parts = [u8(r), i16(0), i16(commands.length)];
+  for (const c of commands) parts.push(c);
+  return Buffer.concat(parts);
+}
+
+// ── r=22 物品操作结果（ai.f(byte[],StringBuffer) @ ai.java:4670）──
+// [u8 22][i16 status][i32 q][u8 动作][i16 n] + n×12 字节 + [u8 有物品? + bu]
+// 动作 2/3/4 分别显示 av.d(501)/502/499。
+export function itemOpResponse(opts = {}) {
+  const { q = 0, action = 0, commands = [], item = null } = opts;
+  const parts = [u8(22), i16(0), i32(q), u8(action & 0xff), i16(commands.length)];
+  for (const c of commands) parts.push(c);
+  parts.push(u8(item ? 1 : 0));
+  if (item) parts.push(buItem(item));
+  return Buffer.concat(parts);
+}
+
+// ── r=80 商店/购买列表（ai.g(byte[],StringBuffer) @ ai.java:4729）──
+// ★ status 是 i32（不是 i16）！[u8 80][i32 status][u8 u][u8 count]
+//   + 每条 bu + 3×i32（客户端分别赋给 bu.V/W/X 或 bu.Y）
+// `ai.j(n2)` 决定三个 i32 是拆成 V/W/X 还是只给 Y；这里按默认路径拆三份。
+export function shopListResponse(items = [], u = 0) {
+  const parts = [u8(80), i32(0), u8(u & 0xff), u8(Math.min(items.length, 127))];
+  for (const it of items) {
+    parts.push(buItem(it), i32(it.v1 ?? 0), i32(it.v2 ?? 0), i32(it.v3 ?? 0));
+  }
+  return Buffer.concat(parts);
+}
+
+// ── r=105 商店/农场/建筑（ai.p(byte[],Vector) @ ai.java:3798）──
+// status 是模式：
+//   1 = 建造/生产计时列表（t 对象）
+//   2 = cs 列表（每项 cs.a(dis) @ cs.java:131）
+//   3 = 单个 cs 详情 + 全局 bi.e/bi.h 时间
+// cs.a(dis) 读取顺序：
+//   a,c,b(u8×3) p(i32) s(u8; s<0 直接 return) t,u(i32) _丢弃(i32) v(i32)
+//   w(UTF) _丢弃(i32) x(i32) y(UTF) B(i32) z(i32) A(i32)
+function csRecord(it = {}) {
+  const parts = [
+    u8(it.a ?? 0), u8(it.c ?? 0), u8(it.b ?? 0),
+    i32(it.p ?? 0),
+    u8(it.s ?? 0),
+  ];
+  if ((it.s ?? 0) >= 0) {
+    parts.push(
+      i32(it.t ?? 0), i32(it.u ?? 0), i32(0), i32(it.v ?? 0),
+      utf(it.w ?? ''), i32(0), i32(it.x ?? 0), utf(it.y ?? ''),
+      i32(it.B ?? 0), i32(it.z ?? 0), i32(it.A ?? 0),
+    );
+  }
+  return Buffer.concat(parts);
+}
+export function shopFarmResponse(status = 2, rows = []) {
+  if (status === 2) {
+    const parts = [u8(105), i16(2), u8(Math.min(rows.length, 127))];
+    for (const r of rows) parts.push(csRecord(r));
+    return Buffer.concat(parts);
+  }
+  if (status === 1) {
+    // t 对象：[u8 n][每条 a,c,g(u8)+n4(i32)] + a(UTF) b(u8) c(i32)
+    const parts = [u8(105), i16(1), u8(Math.min(rows.length, 127))];
+    for (const r of rows) parts.push(u8(r.a ?? 0), u8(r.c ?? 0), u8(r.g ?? 0), i32(r.seconds ?? 0));
+    parts.push(utf(rows[0]?.label ?? ''), u8(rows[0]?.b ?? 0), i32(rows[0]?.totalSeconds ?? 0));
+    return Buffer.concat(parts);
+  }
+  // status===3：单条 cs + bi.e(u8) + bi.h 秒数(i32)
+  const it = rows[0] || {};
+  return Buffer.concat([
+    u8(105), i16(3),
+    u8(it.c ?? 0), u8(it.b ?? 0), u8(it.a ?? 0), u8(it.g ?? 0), u8(it.h ?? 0),
+    i32(it.i ?? 0), utf(it.k ?? ''), i32(it.j ?? 0), utf(it.l ?? ''),
+    i32(0), i32(it.o ?? 0), i32(it.seconds ?? 0), i32(it.f ?? 0), i32(it.d ?? 0),
+    u8(it.biE ?? 0), i32(it.biHSeconds ?? 0),
+  ]);
+}
+
+// ── r=83 国家/聊天频道详情（ai.a(byte[],bf) @ ai.java:4918）──
+// [u8 83][u8 模式][i16 status] … 模式 3 最简单：5 个 UTF 文本
+// 模式 1 是 bf 大结构，模式 2 走 ai.a(dis,bf) @ ai.java:3715（L/M 两个数组）。
+// 这里实现模式 3（公告/频道文本），模式 1/2 需要真实国家数据再补。
+export function nationTextResponse(lines = [], mode = 3) {
+  const parts = [u8(83), u8(mode), i16(0)];
+  if (mode === 3) {
+    for (let i = 0; i < 5; i++) parts.push(utf(lines[i] ?? ''));
+  }
+  return Buffer.concat(parts);
+}
+
+// ── r=84 国家成员/申请列表（ai.a(byte[],Vector,int[]) @ ai.java:5002）──
+// [u8 84][i16 status][i16 n] + 每条 a(i32) b(UTF) i(i32) e(i32) f(i32) g(i32)
+//   + n2(u8) by2(u8) B(i32) C(i32) z(i32) A(i32)
+export function nationInfoResponse(rows = [], tail = {}) {
+  const parts = [u8(84), i16(0), i16(rows.length)];
+  for (const r of rows) {
+    parts.push(i32(r.a ?? 0), utf(r.b ?? ''), i32(r.i ?? 0), i32(r.e ?? 0), i32(r.f ?? 0), i32(r.g ?? 0));
+  }
+  parts.push(
+    u8(tail.n2 ?? 0), u8(tail.by2 ?? 0),
+    i32(tail.B ?? 0), i32(tail.C ?? 0), i32(tail.z ?? 0), i32(tail.A ?? 0),
+  );
+  return Buffer.concat(parts);
+}
+
+// ── r=87 属性/键值列表（ai.D(byte[],Vector) @ ai.java:5587）──
+// ★ 这里的 count 就在 status 位置：int n2 = readShort(); if (n2<0) …
+// [u8 87][i16 n] + n × [i32 value][UTF name]
+export function attributeListResponse(rows = []) {
+  const parts = [u8(87), i16(rows.length)];
+  for (const r of rows) parts.push(i32(r.value ?? r.a ?? 0), utf(r.name ?? r.b ?? ''));
+  return Buffer.concat(parts);
+}
+
+// ── r=88/89 文本消息（ai.b/ai.c(byte[],StringBuffer) @ ai.java:4155/4170）──
+// 两个方法逐字节相同：[u8 r][i16 status][UTF msg]
+export function textMessageResponse(r = 88, msg = '') {
+  return Buffer.concat([u8(r), i16(0), utf(msg)]);
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// 修正批 + 第六批：应答结构补齐（12-05 续）
+// 依据 bi.b(byte[]) 分发器的真实 case → ai.X 解析器映射（见 MANIFEST §31）
+// ═══════════════════════════════════════════════════════════════════════
+
+// ── r=15/106 移动/场景动作应答（ai.a(byte[],Vector,StringBuffer) @ ai.java:4476）──
+// ★ 之前回空 payload 是错的：解析器要读一串结构，EOF → 异常 → 返回 -1。
+// [15][i16 status][i16 命令数] + n×12B + 背包(u8 count+bu) + 技能(u8 count+…)
+//   + bx 实体(ai.a(dis,true,true)，i32<=0 → null) + [u8 额外条数 + 每条]
+export function moveAckResponse(r = 15) {
+  return Buffer.concat([
+    u8(r), i16(0), i16(0),   // 状态 + 0 条命令
+    u8(0),                   // ai.c(dis) 空背包
+    u8(0),                   // ai.a(dis,true) 空技能
+    i32(0),                  // bx 实体 bk<=0 → null（解析器不会继续读）
+    u8(0),                   // 额外文本条数
+  ]);
+}
+
+// ── r=76/108 商店/商人列表（ai.d(byte[]) @ ai.java:4027 → cb）──
+// ★ status 是 i32！结构：[r][i32 status][u8 u][u8 n]
+//   每条：bu + aj(i16) ak(UTF) al(u8) am(i16) an(UTF) ao(u8) ap(i16)
+//         aq(UTF) ar(u8) as/at/au(i32×3)
+export function merchantListResponse(r = 76, items = []) {
+  // ★ 分发器 case 76/108：`if (var1_5 == 0) 显示无商品`，所以有商品时
+  //   ai.d 的返回值 M 必须 > 0，否则解析完也不打开 cc 商店窗口。
+  const parts = [u8(r), i32(items.length ? 1 : 0), u8(0), u8(Math.min(items.length, 127))];
+  for (const it of items) {
+    parts.push(
+      buItem(it),
+      i16(it.aj ?? 0), utf(it.ak ?? ''), u8(it.al ?? 0),
+      i16(it.am ?? 0), utf(it.an ?? ''), u8(it.ao ?? 0),
+      i16(it.ap ?? 0), utf(it.aq ?? ''), u8(it.ar ?? 0),
+      i32(it.as ?? 0), i32(it.at ?? 0), i32(it.au ?? 0),
+    );
+  }
+  return Buffer.concat(parts);
+}
+
+// ── r=43 宠物/角色详情实体（ai.a(dis,true,false) @ ai.java:3632，由 ai.j @5757 调用）──
+// ★ 不是 bu 列表。读取顺序固定；末尾接 ai.a(dis,false) 技能向量（u8 count + 每条
+//   u8 w + bz），这里发 0 条。
+export function bvDetailEntity(e = {}) {
+  const bzLow = e.bzLow ?? 0, bzHigh = e.bzHigh ?? 0;
+  return Buffer.concat([
+    i32(e.id ?? 1),                    // bk，必须 >0
+    utf(e.name ?? ''),                 // bl
+    u8(bzLow & 0xff), u8(bzHigh & 0xff),
+    u8(e.aI ?? 0), u8(e.level ?? 1),   // bw
+    utf(e.aJ ?? ''),
+    i32(e.W ?? 0), i32(e.X ?? 0),
+    i16(e.as ?? 0), i16(e.aK ?? 0),
+    u8(e.j ?? 0),
+    i32(e.b ?? 0), i32(e.k ?? 0), i32(e.l ?? 0),
+    i16(e.N ?? 0), i16(e.O ?? 0), i16(e.S ?? 0),
+    i16(e.R ?? 0), i16(e.Q ?? 0), i16(e.P ?? 0),
+    u8(e.aL ?? 0), u8(e.aM ?? 0), u8(e.aN ?? 0),
+    u8(e.aO ?? 0), u8(e.aP ?? 0), u8(e.aQ ?? 0),
+    i16(e.aT ?? 0), i16(e.aU ?? 0), i16(e.aV ?? 0), i16(e.aZ ?? 0),
+    i16(e.aY ?? 0), i16(e.aX ?? 0), i16(e.aW ?? 0),
+    i32(e.c ?? 0), i32(e.e ?? 0), i32(e.g ?? 0),
+    i32(e.d ?? 0), i32(e.f ?? 0), i32(e.h ?? 0),
+    utf(e.al ?? ''), utf(e.am ?? ''), utf(e.an ?? ''),
+    u8(e.aR ?? 0), u8(e.aS ?? 0),
+    i32(e.U ?? 0), i16(e.V ?? 0),
+    i16(e.aq0 ?? 0), i16(e.aq1 ?? 0), i16(e.aq2 ?? 0), i16(e.aq3 ?? 0),
+    u8(0),                              // 技能条数
+  ]);
+}
+export function petDetailResponse(e = {}) {
+  return Buffer.concat([u8(43), i16(0), bvDetailEntity(e)]);
+}
+
+// ── bz 技能记录（ai.q(DataInputStream) @ ai.java:3541）──
+export function bzRecord(s = {}) {
+  return Buffer.concat([
+    i16(s.a ?? 0), u8(s.b ?? 0), u8(s.c ?? 0), utf(s.d ?? ''), utf(s.e ?? ''),
+    i16(s.o ?? 0), u8(s.f ?? 0), u8(s.g ?? 0), u8(s.h ?? 0), u8(s.i ?? 0),
+    u8(s.j ?? 0), u8(s.k ?? 0), u8(s.l ?? 0), u8(s.n ?? 0),
+    i16(s.p ?? 0), u8(s.m ?? 0), u8(s.q ?? 0), i16(s.r ?? 0),
+    u8(s.s ?? 0), u8(s.t ?? 0), i16(s.u ?? 0), u8(s.v ?? 0),
+  ]);
+}
+
+// ── r=79 技能详情列表（ai.i @5747 → ai.c(byte[],Vector,StringBuffer) @2824）──
+// ★ status 是 i32：[79][i32 status][u8 u][u8 n] + 每条 bz + u8 + 3×i32
+export function skillDetailResponse(rows = [], u = 0) {
+  const parts = [u8(79), i32(0), u8(u & 0xff), u8(Math.min(rows.length, 127))];
+  for (const s of rows) {
+    parts.push(bzRecord(s), u8(s.w ?? 0), i32(s.x ?? 0), i32(s.y ?? 0), i32(s.z ?? 0));
+  }
+  return Buffer.concat(parts);
+}
+
+// ── r=93 物品详情列表（ai.a(Vector,byte[]) @ ai.java:6345）──
+// [93][i16 status][u8 分类][u8 n] + 每条 bu + i32 ae + UTF(丢弃) + u8 aa + 3×i32
+// ★ status 会被分发器 case 93 用来选 ao(87/88/89) 列表界面（1/2/3），
+//   不能用 0；默认回请求 type。
+export function itemDetailResponse(rows = [], category = 1, status = 1) {
+  const parts = [u8(93), i16(status), u8(category & 0xff), u8(Math.min(rows.length, 127))];
+  for (const it of rows) {
+    parts.push(
+      buItem(it), i32(it.ae ?? 0), utf(''),
+      u8(it.aa ?? 0), i32(it.ab ?? 0), i32(it.ac ?? 0), i32(it.ad ?? 0),
+    );
+  }
+  return Buffer.concat(parts);
+}
+
+// ── r=94 操作结果（ai.q(byte[]) @ ai.java:6408）──
+// [94][i16 status][i32 n3][u8 by2][i16 n] + n×12B + [u8 有物品? bu]
+export function commandResultResponse(opts = {}) {
+  const { n3 = 0, action = 1, commands = [], item = null } = opts;
+  const parts = [u8(94), i16(0), i32(n3), u8(action & 0xff), i16(commands.length)];
+  for (const c of commands) parts.push(c);
+  parts.push(u8(item ? 1 : 0));
+  if (item) parts.push(buItem(item));
+  return Buffer.concat(parts);
+}
+
+// ── r=95 拍卖/寄售列表（ai.G(byte[],Vector) @ ai.java:6458）──
+// [95][i16 status][u8 by2][u8 n] + 每条 i32 a, i16 h, i16 d, i32 e,f,g
+//   by2==1 → UTF c；by2==2 → UTF b；其它 → UTF c + UTF b
+export function auctionListResponse(rows = [], by2 = 0) {
+  const parts = [u8(95), i16(0), u8(by2 & 0xff), u8(Math.min(rows.length, 127))];
+  for (const r of rows) {
+    parts.push(i32(r.a ?? 0), i16(r.h ?? 0), i16(r.d ?? 0),
+      i32(r.e ?? 0), i32(r.f ?? 0), i32(r.g ?? 0));
+    if (by2 === 1) parts.push(utf(r.c ?? ''));
+    else if (by2 === 2) parts.push(utf(r.b ?? ''));
+    else parts.push(utf(r.c ?? ''), utf(r.b ?? ''));
+  }
+  return Buffer.concat(parts);
+}
+
+// ── r=96 宝石/合成列表（ai.H(byte[],Vector) @ ai.java:6495）──
+// [96][i16 status][u8 by2] + by2==0: u8 n + n×(i32 a, UTF b, u8 d)
+//                            by2==1: i32 a, UTF b, UTF c
+export function gemListResponse(opts = {}) {
+  const { rows = [], single = null } = opts;
+  if (single) {
+    return Buffer.concat([
+      u8(96), i16(0), u8(1),
+      i32(single.a ?? 0), utf(single.b ?? ''), utf(single.c ?? ''),
+    ]);
+  }
+  const parts = [u8(96), i16(0), u8(0), u8(Math.min(rows.length, 127))];
+  for (const r of rows) parts.push(i32(r.a ?? 0), utf(r.b ?? ''), u8(r.d ?? 0));
+  return Buffer.concat(parts);
+}
+
+// ── r=97 进入商店（ai.a(byte[]) @ ai.java:2592）──
+// [97][i16 status][i32 n][i32 n2]（n=商店/结果码，n2 用于 ai.F 移除列表项）
+export function shopEnterResponse(n = 0, n2 = -1) {
+  return Buffer.concat([u8(97), i16(0), i32(n), i32(n2)]);
+}
+
+// ── r=98 离开商店（ai.a(byte[],StringBuffer) @ ai.java:2612）──
+// [98][i16 status][i32 n]
+export function shopLeaveResponse(n = 0) {
+  return Buffer.concat([u8(98), i16(0), i32(n)]);
+}
+
+// ── r=77 地图/属性更新（ai.l(byte[]) @ ai.java:4586 → ai.m(dis) @3352）──
+// [77][i16 status][u8 n] + n×(u8,u8,i32,i32,i32)
+export function mapUpdateResponse(rows = []) {
+  const parts = [u8(77), i16(0), u8(Math.min(rows.length, 127))];
+  for (const r of rows) {
+    parts.push(u8(r.a ?? 0), u8(r.b ?? 0), i32(r.c ?? 0), i32(r.d ?? 0), i32(r.e ?? 0));
+  }
+  return Buffer.concat(parts);
+}
+
+// ── r=81 物品使用结果（ai.u(byte[],Vector) @ ai.java:4185）──
+// ★ count 就在 status 位置：[81][i16 count] + count×bu
+export function itemUseResponse(items = []) {
+  const parts = [u8(81), i16(items.length)];
+  for (const it of items) parts.push(buItem(it));
+  return Buffer.concat(parts);
+}
+
+// ── r=92 技能操作结果（ai.k(byte[],StringBuffer) @ ai.java:6333）──
+// ★ msg 无条件读：[92][i16 status][UTF msg][u8 by2][i16 n] + n×12B
+export function skillOpResponse(msg = '', action = 0, commands = []) {
+  const parts = [u8(92), i16(0), utf(msg), u8(action & 0xff), i16(commands.length)];
+  for (const c of commands) parts.push(c);
+  return Buffer.concat(parts);
+}
+
+// ── r=48 排行列表（ai.i(byte[],Vector) @ ai.java:2433）──
+// [48][i16 status][u8 first][u8 n] + n×(i32, UTF, i32, UTF)
+export function rankPairListResponse(rows = [], first = 0) {
+  const parts = [u8(48), i16(0), u8(first & 0xff), u8(Math.min(rows.length, 127))];
+  for (const r of rows) {
+    parts.push(i32(r.a ?? 0), utf(r.b ?? ''), i32(r.c ?? 0), utf(r.d ?? ''));
+  }
+  return Buffer.concat(parts);
+}
+
+// ── r=49 竞技场信息（ai.n(byte[],Vector) @ ai.java:3006）──
+// [49][i16 count][i32 n3][i32 aT] + 每条 i32 + bu
+export function arenaInfoResponse(items = [], n3 = 0, aT = 0) {
+  const parts = [u8(49), i16(items.length), i32(n3), i32(aT)];
+  for (const it of items) parts.push(i32(it.n4 ?? 0), buItem(it.item ?? it));
+  return Buffer.concat(parts);
+}
+
+// ── r=51 竞技场详情（ai.m(byte[],Vector) @ ai.java:2976）──
+export function arenaDetailResponse(d = {}) {
+  return Buffer.concat([
+    u8(51), i16(0),
+    i16(d.k ?? 0), u8(d.a ?? 0), u8(d.b ?? 0),
+    i32(d.c ?? 0), i32(d.d ?? 0), utf(d.j ?? ''),
+    i32(d.e ?? 0), i32(d.f ?? 0), i32(d.g ?? 0), i32(d.h ?? 0), i32(d.i ?? 0),
+  ]);
+}
+
+// ── r=52 排行对（ai.l(byte[],Vector) @ ai.java:2951）──
+// [52][i16 status][i32 n] + n×(i32, UTF)
+export function rankListResponse(rows = []) {
+  const parts = [u8(52), i16(0), i32(rows.length)];
+  for (const r of rows) parts.push(i32(r.a ?? 0), utf(r.b ?? ''));
+  return Buffer.concat(parts);
+}
+
+// ── r=30/36 战斗动作结果（ai.m(byte[]) @ ai.java:4835）──
+// [r][u8 by3][i32 n3][i16 s2][u8 by2] + ai.o(dis): i16 n + n×12B + n×UTF
+//   + 1 字节 + ai.u(dis): u8 n + …
+// 默认 by2=12 → 客户端直接 return 0（不初始化战斗对象），结构完整且可解析。
+export function battleActionResponse(r = 30) {
+  return Buffer.concat([
+    u8(r), u8(0), i32(0), i16(0), u8(12),
+    i16(0),        // ai.o：0 条命令
+    u8(0),         // 额外字节
+    u8(0),         // ai.u：0 条消息
+  ]);
+}
+
+// ── r=54 区服登录（ai.g(byte[]) @ ai.java:4280）──
+// [54][i16 status][UTF au] + ai.d(dis) 角色列表
+// 角色列表：[u8 n] + n×(i32 id, UTF name, i32 bz, i32 bA, i32 by,
+//                   u8 外观位域, u8 等级 bw, u8 bf)
+export function zoneLoginResponse(opts = {}) {
+  const players = opts.players || [];
+  const parts = [u8(opts.head ?? 54), i16(opts.status ?? 0), utf(opts.message ?? '')];
+  if ((opts.status ?? 0) >= 0) {
+    parts.push(u8(Math.min(players.length, 127)));
+    for (const p of players) {
+      const gender = p.gender ?? 0, race = p.race ?? 0, klass = p.klass ?? 0;
+      const look = ((gender & 1) << 7) | ((race & 7) << 4) | (klass & 0xf);
+      parts.push(
+        i32(p.id ?? 1), utf(p.name ?? ''), i32(p.bz ?? 0), i32(p.bA ?? 0), i32(p.by ?? 0),
+        u8(look), u8(p.level ?? 1), u8(p.bf ?? 0),
+      );
+    }
+  }
+  return Buffer.concat(parts);
+}
+
+// ── r=64 删除角色（ai.F(byte[],Vector) @ ai.java:5723）──
+// [64][i16 status][i32 角色id]
+export function removePlayerResponse(id = 0) {
+  return Buffer.concat([u8(64), i16(0), i32(id)]);
+}
+
+// ── r=69 注册验证码/辅助数据（ai.b(byte[],Vector,StringBuffer) @ ai.java:6314）──
+// [69][i16 status][i32 n] + n 字节（客户端原样存进 vector[0]）
+export function captchaResponse(bytes = Buffer.alloc(0)) {
+  return Buffer.concat([u8(69), i16(0), i32(bytes.length), bytes]);
+}
+
+// ── r=91 技能信息（ai.a(byte[],Vector) @ ai.java:1702）──
+// 模式 0：[91][i16 0][u8 n] + n×(i16 a, UTF c, UTF b, i16 e, u8 f,g,h)
+// 模式 1：[91][i16 1][i16 a][UTF d]
+// 模式 2：[91][i16 2][i16 a][UTF d][u8 n] + n×(i16, UTF)
+// 模式 3：[91][i16 3][i16 a][UTF d][UTF k]
+export function skillInfoResponse(mode = 1, entries = [], extra = {}) {
+  const parts = [u8(91), i16(mode)];
+  if (mode === 0) {
+    parts.push(u8(Math.min(entries.length, 127)));
+    for (const e of entries) {
+      parts.push(i16(e.a ?? 0), utf(e.c ?? ''), utf(e.b ?? ''),
+        i16(e.e ?? 0), u8(e.f ?? 0), u8(e.g ?? 0), u8(e.h ?? 0));
+    }
+  } else if (mode === 1) {
+    parts.push(i16(extra.a ?? 0), utf(extra.d ?? ''));
+  } else if (mode === 2) {
+    parts.push(i16(extra.a ?? 0), utf(extra.d ?? ''), u8(entries.length));
+    for (const e of entries) parts.push(i16(e.i ?? 0), utf(e.j ?? ''));
+  } else {
+    parts.push(i16(extra.a ?? 0), utf(extra.d ?? ''), utf(extra.k ?? ''));
+  }
+  return Buffer.concat(parts);
+}
+
+// ── r=58 会话校验（ai.v(byte[],Vector) @ ai.java:4370）──
+// [58][i16 status][bool][bool][UTF][UTF]；status<0 时只读 UTF
+export function sessionCheckResponse(status = 0, message = '', flags = [false, false], texts = ['', '']) {
+  const parts = [u8(58), i16(status)];
+  if (status < 0) parts.push(utf(message));
+  else parts.push(u8(flags[0] ? 1 : 0), u8(flags[1] ? 1 : 0), utf(texts[0] ?? ''), utf(texts[1] ?? ''));
+  return Buffer.concat(parts);
+}
+
+// ── r=35 NPC 交互/战斗开始（ai.z(byte[],Vector) @ ai.java:4876）──
+// [35][i16 status][i32 n2][u8 by2][i16 s3][i16 s4][u8 by3]
+//   + ai.p(dis) @3442：u8 count + count×bv（内联精简实体，字段见下）
+export function battleBvEntity(e = {}) {
+  const look = ((e.gender ?? 0) & 1) << 7 | ((e.race ?? 0) & 7) << 4 | ((e.klass ?? 0) & 0xf);
+  return Buffer.concat([
+    i32(e.id ?? 1),           // bk
+    u8(e.bj ?? 2),            // bj（2=普通实体）
+    utf(e.name ?? ''),
+    i32(e.bz ?? 0), i32(e.bA ?? 0),
+    i32(e.by ?? 0),
+    u8(look),                 // by3 → bx.i 位域
+    u8(e.a ?? 0),             // by4 → bv.a
+    u8(e.level ?? 1),         // by5 → bw
+    i32(e.hp ?? 100),         // n7 → U
+    i32(e.maxHp ?? 100),      // n8 → aC
+    i16(e.mp ?? 50),          // s2 → V
+    i16(e.maxMp ?? 50),       // s3 → aD
+    i16(e.ap ?? 0),           // s4 → ap
+    u8(e.j ?? 0),             // by6 → j
+  ]);
+}
+export function battleStartResponse(opts = {}) {
+  const rows = opts.rows || [];
+  const parts = [
+    u8(35), i16(opts.status ?? 1),
+    i32(opts.battleId ?? 1), u8(opts.mode ?? 1), i16(opts.l ?? 0), i16(opts.seconds ?? 60), u8(0),
+    u8(Math.min(rows.length, 127)),
+  ];
+  for (const e of rows) parts.push(battleBvEntity(e));
+  return Buffer.concat(parts);
+}
+
+// ── r=57 版本校验（ai.i(byte[]) @ ai.java:4337）──
+// [57][i16 status][UTF bb][UTF 丢弃][UTF bc]
+export function versionCheckResponse(bb = '', bc = '') {
+  return Buffer.concat([u8(57), i16(0), utf(bb), utf(''), utf(bc)]);
+}
+
+// ── r=68 账号操作（ai.h(byte[],StringBuffer) @ ai.java:5411）──
+// 最小成功结构（by2=1、s3=0 → 解析器最后 return 11）：
+//   [68][i16 1][i32 丢弃][u8 by2][i16 s3][i32 n3][i32 n4][i16 s4=0]
+//   [背包 u8 0][u8 n5=0][i32 n5=0]
+export function accountOpResponse() {
+  return Buffer.concat([
+    u8(68), i16(1),
+    i32(0), u8(1), i16(0), i32(0), i32(0), i16(0),
+    u8(0), u8(0), i32(0),
+  ]);
+}
+
+// ── r=90 地图切换（ai.b(byte[],Vector) @ ai.java:1770）──
+// 0<status<=10：[90][i16 mapId][u8 aj条数] + aj×(...)
+//              + i16 短数组条数 + n×4×i16 + u8 是否有附加块
+// 这里发空 aj、空短数组、无附加块；客户端 cj.c() 返回 null → 不渲染，不会崩。
+export function mapSwitchResponse(mapId = 1, entries = [], extra = null) {
+  const parts = [u8(90), i16(mapId), u8(Math.min(entries.length, 127))];
+  for (const e of entries) {
+    parts.push(
+      i16(e.c ?? 0), utf(e.g ?? ''), i16(e.e ?? 0), i16(e.f ?? 0),
+      u8(0), u8(0), u8(e.h ?? 0), u8(e.i ?? 0),
+    );
+  }
+  parts.push(i16(0), u8(extra ? 1 : 0));
+  if (extra) {
+    parts.push(i16(extra.a?.length ?? 0), extra.a ?? Buffer.alloc(0),
+      i16(extra.b?.length ?? 0), extra.b ?? Buffer.alloc(0));
+  }
+  return Buffer.concat(parts);
+}
+
+// ── r=50 婚姻/结婚信息（分发器 case 50 按 bi.C 选解析器）──
+// bi.C==1 → ai.f(byte[],Vector) @2354：[50][i16 status][u8 ?][i16 s2][i16 s3]
+// bi.C==0 → ai.h(byte[],Vector) @2407：[50][i16 n][u8 ?] + n×(i32 a, UTF b, UTF c, i16 d)
+// bi.C==2/3 → ai.g(byte[],Vector) @2376：
+//   [50][i16 n][u8 ?][i32 ?] + n×(i32 b, i32 丢弃, UTF e, i32 丢弃, UTF f, u8 d, u8 c, UTF a)
+export function marriageBriefResponse(s2 = 0, s3 = 0) {
+  return Buffer.concat([u8(50), i16(0), u8(0), i16(s2), i16(s3)]);
+}
+export function marriageInfoResponse(rows = []) {
+  const parts = [u8(50), i16(rows.length), u8(0)];
+  for (const r of rows) {
+    parts.push(i32(r.a ?? 0), utf(r.b ?? ''), utf(r.c ?? ''), i16(r.d ?? 0));
+  }
+  return Buffer.concat(parts);
+}
+export function marriageListResponse(rows = []) {
+  const parts = [u8(50), i16(rows.length), u8(0), i32(0)];
+  for (const r of rows) {
+    parts.push(
+      i32(r.b ?? 0), i32(0), utf(r.e ?? ''), i32(0), utf(r.f ?? ''),
+      u8(r.d ?? 0), u8(r.c ?? 0), utf(r.a ?? ''),
+    );
+  }
+  return Buffer.concat(parts);
+}
+
+// ── r=20 通用列表的双分支（ai.bg = 请求 type，见 ai.a(int,byte,int) @1934）──
+// type==100 → 分发器 case 20 走 ai.x（be 列表，邮件/系统消息）
+// 其它      → ai.w @4568 → ai.b(dis,Vector) @2631（cf 列表）
+// cf 每条：a,b(i32) c,e,f(UTF) l,m,n,o,p,q,h(i32) k(i16) s(u8)
+//          丢弃 i64、r(i64)、hasT(u8) + 可选 bu
+export function cfListResponse(rows = []) {
+  const parts = [u8(20), i16(0), u8(Math.min(rows.length, 127))];
+  for (const r of rows) {
+    parts.push(
+      i32(r.a ?? 0), i32(r.b ?? 0),
+      utf(r.c ?? ''), utf(r.e ?? ''), utf(r.f ?? ''),
+      i32(r.l ?? 0), i32(r.m ?? 0), i32(r.n ?? 0), i32(r.o ?? 0),
+      i32(r.p ?? 0), i32(r.q ?? 0), i32(r.h ?? 0),
+      i16(r.k ?? 0), u8(r.s ?? 0),
+      Buffer.alloc(8),   // 读取后丢弃的 long
+      Buffer.alloc(8, 0),// r（long）
+    );
+    parts.push(u8(r.item ? 1 : 0));
+    if (r.item) parts.push(buItem(r.item));
+  }
+  return Buffer.concat(parts);
+}
+
+// ── r=33 战斗结算/结束（ai.h(byte[],StringBuffer) @ ai.java:5411）──
+// 结构（按源码读取顺序）：
+//   [33][i16 status][i32 丢弃][u8 by2][i16 s3][i32 经验][i32 金币]
+//   [i16 命令字节数 + bytes]（ce.a 解出 ce[]，按 12 字节一条）
+//   [背包 u8 count + bu...][u8 n5 标记][i32 n5]
+// by2=1、s3=0 → 解析器走 `return 11`（结束战斗回地图）。
+// 这里发最小成功包：0 条命令、空背包、无坐标/计时附加段。
+export function battleEndResponse(opts = {}) {
+  const {
+    status = 1, by2 = 1, s3 = 0, exp = 0, gold = 0,
+    commandBytes = Buffer.alloc(0), inventory = [],
+  } = opts;
+  return Buffer.concat([
+    u8(33), i16(status),
+    i32(0),                       // 读取后丢弃
+    u8(by2 & 0xff), i16(s3),      // by2 / s3
+    i32(exp), i32(gold),          // n3 / n4
+    i16(commandBytes.length), commandBytes,
+    inventorySegment(inventory),  // ai.c(dis)
+    u8(0),                        // n5 标记
+    i32(0),                       // n5 值
+  ]);
+}

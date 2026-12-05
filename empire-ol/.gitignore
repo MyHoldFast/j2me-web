@@ -1,0 +1,28 @@
+# 逆向产物中体积大、可再生的部分
+apk/
+decompiled/*.java
+jar/*.class
+jar/ani/
+jar/common/
+jar/logo/
+jar/m/
+jar/game/
+jar/title/
+jar/mi/
+
+# 运行时
+server/captures/
+*.log
+*.pid
+
+# patch 输出
+*.patched.jar
+
+# 账号数据（含密码哈希，不入库）
+server/.data/
+server/.cache/
+build/
+
+# 本地配置（含环境特定地址）
+.env
+.env.local
