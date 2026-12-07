@@ -189,7 +189,7 @@ export async function registerRoutes(app: FastifyInstance, store: WorldStore): P
 
   app.post<{ Body: { path?: string; name?: string } }>('/studio/api/resources/import', async (req, reply) => {
     try {
-      const apkPath = String(req.body?.path ?? '').trim();
+      const apkPath = String(req.body?.path ?? '');
       if (!apkPath) return reply.code(400).send({ error: '缺少 APK 路径' });
       const pack = await importApkPath(apkPath, req.body?.name);
       return { pack, packs: listPacks() };

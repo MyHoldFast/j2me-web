@@ -7,6 +7,7 @@ import {
   FileImageOutlined, SaveOutlined, ThunderboltOutlined,
 } from '@ant-design/icons';
 import type { ValidationResult, WorldV2 } from '@empire/studio-shared';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { MapPage } from '@/pages/MapPage';
 import { EntityPage } from '@/pages/EntityPage';
 import { BattlePage } from '@/pages/BattlePage';
@@ -162,7 +163,7 @@ export default function App() {
           </Space>
         </Layout.Header>
         <Layout.Content className="studio-content">
-          {content()}
+          <ErrorBoundary key={page}>{content()}</ErrorBoundary>
         </Layout.Content>
       </Layout>
     </Layout>

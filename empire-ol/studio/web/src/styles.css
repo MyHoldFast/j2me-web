@@ -43,3 +43,5 @@ body {
 .asset-cell img { max-width: 100%; max-height: 84px; image-rendering: pixelated; }
 .asset-cell span { display: block; color: #8892a6; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-actions { display: flex; gap: 6px; }
+
+.map-overview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 12px; }

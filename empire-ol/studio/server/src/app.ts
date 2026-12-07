@@ -8,7 +8,7 @@ import { registerRoutes } from './routes.js';
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
     logger: { level: process.env.STUDIO_LOG_LEVEL || 'info' },
-    bodyLimit: 32 * 1024 * 1024,
+    bodyLimit: 256 * 1024 * 1024,
   });
 
   // APK 上传：原始二进制

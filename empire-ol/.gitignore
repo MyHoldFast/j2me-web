@@ -35,3 +35,5 @@ studio/web/dist/
 *.apk
 base.apk.1
 .vscode/
+
+base.apk*

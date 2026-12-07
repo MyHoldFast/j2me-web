@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import {
-  Alert, App, Button, Col, Empty, Form, Input, InputNumber, List, Row, Select,
-  Space, Switch, Table, Tabs, Tag, Tooltip,
+  Alert, App, Button, Col, Empty, Form, Input, InputNumber, List, Row, Segmented,
+  Select, Space, Switch, Table, Tabs, Tag, Tooltip,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
-  CopyOutlined, DeleteOutlined, PlusOutlined, StopOutlined,
+  CopyOutlined, DeleteOutlined, PlusOutlined,
 } from '@ant-design/icons';
 import type {
   GameMapV2, MobPlacement, ObjectPlacement, PlaceKind, PortalPlacement,
@@ -13,7 +13,8 @@ import type {
 } from '@empire/studio-shared';
 import { Panel } from '@/components/Panel';
 import { InlineHint, NumCell, SelectCell } from '@/components/cells';
-import { MapCanvas } from '@/components/MapCanvas';
+import { MapCanvas, type MapTool } from '@/components/MapCanvas';
+import { MapOverview } from '@/components/MapOverview';
 import { useCurrentMap, useMapList, useWorldStore } from '@/store/worldStore';
 import { TILE_KIND_COLORS } from '@/theme/tokens';
 
@@ -42,8 +43,11 @@ export function MapPage() {
   const erase = useWorldStore(s => s.erase);
   const place = useWorldStore(s => s.place);
   const placeRef = useWorldStore(s => s.placeRef);
-  const { selectMap, updateMap, addMap, duplicateMap, deleteMap, setBrush, setErase, setPlace } = useWorldStore();
+  const selection = useWorldStore(s => s.selection);
+  const { selectMap, updateMap, addMap, duplicateMap, deleteMap, setBrush, setErase, setPlace, setSelection } = useWorldStore();
   const [zoom, setZoom] = useState(1);
+  const [view, setView] = useState<'overview' | 'edit'>('edit');
+  const [tool, setTool] = useState<MapTool>('select');
   const [placementTab, setPlacementTab] = useState('objects');
 
   const brushOptions = useMemo(() => {
@@ -77,6 +81,26 @@ export function MapPage() {
   };
 
   if (!map || !catalog) return <Empty description="还没有地图，请新建一张" />;
+
+  if (view === 'overview') {
+    return (
+      <>
+        <Space style={{ marginBottom: 12 }}>
+          <Button onClick={() => setView('edit')}>← 返回地图编辑</Button>
+          <Tag color="blue">全部地图预览</Tag>
+          <span className="inline-hint">点击任意地图卡片或世界总览里的地图进入编辑；虚线表示传送门连通关系。</span>
+        </Space>
+        <MapOverview
+          maps={maps}
+          catalog={catalog}
+          currentIndex={mapIndex}
+          onEdit={i => { selectMap(i); setView('edit'); }}
+          onDuplicate={i => { selectMap(i); duplicateMap(i); }}
+          onDelete={i => confirmDelete(i)}
+        />
+      </>
+    );
+  }
 
   const maxIndex = Math.max(0, (map.tiles ?? []).reduce((n, t) => n + (t.cols || 1) * (t.rows || 1), 0) - 1);
 
@@ -279,6 +303,154 @@ export function MapPage() {
     },
   ];
 
+  const removeSelection = () => {
+    if (!selection) return;
+    updateMap(m => {
+      if (selection.kind === 'object') m.placements.objects.splice(selection.index, 1);
+      else if (selection.kind === 'mob') m.placements.mobs.splice(selection.index, 1);
+      else if (selection.kind === 'prop') m.placements.props.splice(selection.index, 1);
+      else if (selection.kind === 'portal') m.placements.portals.splice(selection.index, 1);
+    });
+    setSelection(null);
+  };
+
+  const renderInspector = () => {
+    if (!selection) return null;
+    const { kind, index } = selection;
+    if (kind === 'object') {
+      const o = map.placements.objects[index];
+      if (!o) return null;
+      const pool = o.kind === 'npc' ? catalog.npcs : catalog.objects;
+      return (
+        <Panel
+          title={<Space>选中的{ o.kind === 'npc' ? 'NPC' : '物件' } <Tag>{o.refId}</Tag></Space>}
+          extra={<Button size="small" danger onClick={removeSelection}>删除</Button>}
+          bodyStyle={{ padding: 8 }}
+        >
+          <Form layout="vertical" size="small">
+            <Form.Item label="类型" style={{ marginBottom: 6 }}>
+              <Select
+                value={o.kind}
+                options={[{ value: 'npc', label: 'NPC' }, { value: 'object', label: '物件' }]}
+                onChange={v => updateMap(m => { m.placements.objects[index].kind = v; })}
+              />
+            </Form.Item>
+            <Form.Item label="引用定义" style={{ marginBottom: 6 }}>
+              <Select
+                value={o.refId}
+                options={pool.map((n: { id: number; name?: string }) => ({ value: n.id, label: `${n.id} · ${n.name ?? ''}` }))}
+                onChange={v => updateMap(m => { m.placements.objects[index].refId = Number(v); })}
+              />
+            </Form.Item>
+            <Space.Compact block>
+              <InputNumber addonBefore="x" value={o.x} onChange={v => updateMap(m => { m.placements.objects[index].x = Number(v ?? 0); })} />
+              <InputNumber addonBefore="y" value={o.y} onChange={v => updateMap(m => { m.placements.objects[index].y = Number(v ?? 0); })} />
+            </Space.Compact>
+          </Form>
+        </Panel>
+      );
+    }
+    if (kind === 'mob') {
+      const o = map.placements.mobs[index];
+      if (!o) return null;
+      return (
+        <Panel
+          title={<Space>选中的怪物 <Tag>组 {o.groupId}</Tag></Space>}
+          extra={<Button size="small" danger onClick={removeSelection}>删除</Button>}
+          bodyStyle={{ padding: 8 }}
+        >
+          <Form layout="vertical" size="small">
+            <Form.Item label="怪物组" style={{ marginBottom: 6 }}>
+              <Select
+                value={o.groupId}
+                options={catalog.monsterGroups.map(g => ({ value: g.id, label: `组 ${g.id}` }))}
+                onChange={v => updateMap(m => { m.placements.mobs[index].groupId = Number(v); })}
+              />
+            </Form.Item>
+            <Space.Compact block>
+              <InputNumber addonBefore="x" value={o.x} onChange={v => updateMap(m => { m.placements.mobs[index].x = Number(v ?? 0); })} />
+              <InputNumber addonBefore="y" value={o.y} onChange={v => updateMap(m => { m.placements.mobs[index].y = Number(v ?? 0); })} />
+            </Space.Compact>
+            <Space.Compact block style={{ marginTop: 6 }}>
+              <InputNumber addonBefore="模型" value={o.model ?? 0} onChange={v => updateMap(m => { m.placements.mobs[index].model = Number(v ?? 0); })} />
+              <InputNumber addonBefore="游走" min={0} max={9} value={o.range} onChange={v => updateMap(m => { m.placements.mobs[index].range = Number(v ?? 0); })} />
+            </Space.Compact>
+          </Form>
+        </Panel>
+      );
+    }
+    if (kind === 'prop') {
+      const o = map.placements.props[index];
+      if (!o) return null;
+      return (
+        <Panel
+          title="选中的装饰"
+          extra={<Button size="small" danger onClick={removeSelection}>删除</Button>}
+          bodyStyle={{ padding: 8 }}
+        >
+          <Form layout="vertical" size="small">
+            <Form.Item label="资源" style={{ marginBottom: 6 }}>
+              <Select
+                value={o.propId}
+                options={catalog.props.map(p => ({ value: p.id, label: `${p.id} · ${p.desc}` }))}
+                onChange={v => updateMap(m => { m.placements.props[index].propId = Number(v); })}
+              />
+            </Form.Item>
+            <Space.Compact block>
+              <InputNumber addonBefore="x" value={o.gx} onChange={v => updateMap(m => { m.placements.props[index].gx = Number(v ?? 0); })} />
+              <InputNumber addonBefore="y" value={o.gy} onChange={v => updateMap(m => { m.placements.props[index].gy = Number(v ?? 0); })} />
+            </Space.Compact>
+            <Space style={{ marginTop: 6 }}>
+              <span className="inline-hint">动画</span>
+              <Switch size="small" checked={!!o.anim} onChange={v => updateMap(m => { m.placements.props[index].anim = v; })} />
+            </Space>
+          </Form>
+        </Panel>
+      );
+    }
+    const o = map.placements.portals[index];
+    if (!o) return null;
+    return (
+      <Panel
+        title={<Space>选中的传送门 <Tag>→ {o.targetMapId}</Tag></Space>}
+        extra={<Button size="small" danger onClick={removeSelection}>删除</Button>}
+        bodyStyle={{ padding: 8 }}
+      >
+        <Form layout="vertical" size="small">
+          <Form.Item label="传送门定义" style={{ marginBottom: 6 }}>
+            <Select
+              value={o.portalId}
+              options={catalog.portals.map(p => ({ value: p.id, label: `${p.id} · ${p.name}` }))}
+              onChange={v => updateMap(m => { m.placements.portals[index].portalId = Number(v); })}
+            />
+          </Form.Item>
+          <Form.Item label="目标地图" style={{ marginBottom: 6 }}>
+            <Select
+              value={o.targetMapId}
+              options={maps.map(m2 => ({ value: m2.id, label: `#${m2.id} ${m2.name}` }))}
+              onChange={v => updateMap(m => {
+                const t = maps.find(m2 => m2.id === Number(v));
+                m.placements.portals[index].targetMapId = Number(v);
+                if (t) {
+                  m.placements.portals[index].targetX = t.entry.x;
+                  m.placements.portals[index].targetY = t.entry.y;
+                }
+              })}
+            />
+          </Form.Item>
+          <Space.Compact block>
+            <InputNumber addonBefore="x" value={o.x} onChange={v => updateMap(m => { m.placements.portals[index].x = Number(v ?? 0); })} />
+            <InputNumber addonBefore="y" value={o.y} onChange={v => updateMap(m => { m.placements.portals[index].y = Number(v ?? 0); })} />
+          </Space.Compact>
+          <Space.Compact block style={{ marginTop: 6 }}>
+            <InputNumber addonBefore="落点X" value={o.targetX} onChange={v => updateMap(m => { m.placements.portals[index].targetX = Number(v ?? 0); })} />
+            <InputNumber addonBefore="落点Y" value={o.targetY} onChange={v => updateMap(m => { m.placements.portals[index].targetY = Number(v ?? 0); })} />
+          </Space.Compact>
+        </Form>
+      </Panel>
+    );
+  };
+
   return (
     <>
       <div className="studio-page-grid map-layout">
@@ -326,17 +498,12 @@ export function MapPage() {
           title={<Space>地图编辑器 <Tag>{map.width}×{map.height}</Tag></Space>}
           extra={(
             <Space wrap>
-              <Select
-                size="small" style={{ width: 210 }} value={brush} options={brushOptions}
-                onChange={setBrush} showSearch optionFilterProp="label"
+              <Segmented
+                size="small"
+                value={view}
+                options={[{ value: 'edit', label: '编辑' }, { value: 'overview', label: '全部地图' }]}
+                onChange={v => setView(v as 'edit' | 'overview')}
               />
-              <Tooltip title="擦除为 0 号图块">
-                <Space size={4}>
-                  <span className="inline-hint">橡皮</span>
-                  <Switch size="small" checked={erase} onChange={setErase} />
-                </Space>
-              </Tooltip>
-              <Button size="small" onClick={fill}>填充</Button>
               <Select
                 size="small" value={zoom} style={{ width: 72 }}
                 options={[1, 2, 3].map(z => ({ value: z, label: `${z}×` }))}
@@ -346,35 +513,97 @@ export function MapPage() {
           )}
         >
           <Space wrap style={{ marginBottom: 8 }}>
-            <Select
-              size="small" style={{ width: 120 }} placeholder="放置工具"
-              value={place ?? undefined}
-              options={(Object.keys(PLACE_LABEL) as PlaceKind[]).map(k => ({ value: k, label: PLACE_LABEL[k] }))}
-              onChange={v => setPlace(v, null)}
-              allowClear
+            <Segmented
+              size="small"
+              value={tool}
+              options={[
+                { value: 'select', label: '选择/移动' },
+                { value: 'terrain', label: '地形笔刷' },
+                { value: 'place', label: '放置' },
+              ]}
+              onChange={v => setTool(v as MapTool)}
             />
-            {place && (
-              <Select
-                size="small" style={{ minWidth: 260 }}
-                value={placeRef ?? refOptions[0]?.value}
-                options={refOptions}
-                onChange={setPlaceRef}
-                showSearch
-                optionFilterProp="label"
-              />
+            {tool === 'terrain' && (
+              <>
+                <Select
+                  size="small" style={{ width: 200 }} value={brush} options={brushOptions}
+                  onChange={setBrush} showSearch optionFilterProp="label"
+                />
+                <Tooltip title="擦除为 0 号图块">
+                  <Space size={4}>
+                    <span className="inline-hint">橡皮</span>
+                    <Switch size="small" checked={erase} onChange={setErase} />
+                  </Space>
+                </Tooltip>
+                <Button size="small" onClick={fill}>填充</Button>
+              </>
             )}
-            {place && (
-              <Button size="small" icon={<StopOutlined />} onClick={() => setPlace(null)}>取消放置</Button>
+            {tool === 'place' && (
+              <>
+                <Select
+                  size="small" style={{ width: 110 }} placeholder="放置类型"
+                  value={place ?? undefined}
+                  options={(Object.keys(PLACE_LABEL) as PlaceKind[]).map(k => ({ value: k, label: PLACE_LABEL[k] }))}
+                  onChange={v => setPlace(v, null)}
+                  allowClear
+                />
+                {place && (
+                  <Select
+                    size="small" style={{ minWidth: 260 }}
+                    value={placeRef ?? refOptions[0]?.value}
+                    options={refOptions}
+                    onChange={setPlaceRef}
+                    showSearch
+                    optionFilterProp="label"
+                  />
+                )}
+              </>
+            )}
+            {tool === 'select' && (
+              <span className="inline-hint">点击地图上的实体选中，拖动可移动；右侧检查器可改属性。</span>
             )}
           </Space>
-          {place && (
+          {tool === 'place' && place && (
             <Alert
               type="info" showIcon style={{ marginBottom: 8 }}
               message={`放置${PLACE_LABEL[place]}：点击格子放置，按住 Shift 连续放置`}
             />
           )}
           <div className="map-canvas-wrap">
-            <MapCanvas map={map} catalog={catalog} zoom={zoom} place={place} onPaint={paint} onPlace={placeAt} />
+            <MapCanvas
+              map={map}
+              catalog={catalog}
+              zoom={zoom}
+              tool={tool}
+              place={place}
+              selected={selection}
+              onPaint={paint}
+              onPlace={placeAt}
+              onSelect={setSelection}
+              onMove={(sel, x, y) => {
+                updateMap(m => {
+                  if (sel.kind === 'object') {
+                    const o = m.placements.objects[sel.index];
+                    if (o) { o.x = x; o.y = y; }
+                  } else if (sel.kind === 'mob') {
+                    const o = m.placements.mobs[sel.index];
+                    if (o) { o.x = x; o.y = y; }
+                  } else if (sel.kind === 'prop') {
+                    const o = m.placements.props[sel.index];
+                    if (o) { o.gx = x; o.gy = y; }
+                  } else if (sel.kind === 'portal') {
+                    const o = m.placements.portals[sel.index];
+                    if (o) {
+                      const def = catalog.portals.find(p => Number(p.id) === Number(o.portalId));
+                      const gate = def ? m.placements.props.find(p => Number(p.propId) === Number(def.gatePropId)
+                        && p.gx === o.x && p.gy === o.y) : null;
+                      if (gate) { gate.gx = x; gate.gy = y; }
+                      o.x = x; o.y = y;
+                    }
+                  }
+                });
+              }}
+            />
           </div>
           <div className="tile-legend">
             {Object.entries(TILE_KIND_COLORS).filter(([k]) => ['grass', 'water', 'road', 'sand', 'sandstone', 'brick'].includes(k)).map(([kind, color]) => (
@@ -385,6 +614,7 @@ export function MapPage() {
         </Panel>
 
         <Panel title="地图属性">
+          {renderInspector()}
           <Form layout="vertical" size="small">
             <Form.Item label="名称" style={{ marginBottom: 8 }}>
               <Input value={map.name} onChange={e => updateMap(m => { m.name = e.target.value; })} />

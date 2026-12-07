@@ -5,6 +5,9 @@ import type {
 } from '@empire/studio-shared';
 import { createMapV2From, nextId } from '@empire/studio-shared';
 
+export type SelectionKind = 'object' | 'mob' | 'prop' | 'portal';
+export interface Selection { kind: SelectionKind; index: number }
+
 export type { PlaceKind };
 
 export interface StudioStore {
@@ -14,6 +17,7 @@ export interface StudioStore {
   erase: boolean;
   place: PlaceKind | null;
   placeRef: number | null;
+  selection: Selection | null;
   dirty: boolean;
 
   init: (world: WorldV2) => void;
@@ -29,6 +33,7 @@ export interface StudioStore {
   setBrush: (value: number) => void;
   setErase: (value: boolean) => void;
   setPlace: (kind: PlaceKind | null, ref?: number | null) => void;
+  setSelection: (selection: Selection | null) => void;
 }
 
 export const useWorldStore = create<StudioStore>()(
@@ -39,6 +44,7 @@ export const useWorldStore = create<StudioStore>()(
     erase: false,
     place: null,
     placeRef: null,
+    selection: null,
     dirty: false,
 
     init: world => set(state => {
@@ -48,6 +54,7 @@ export const useWorldStore = create<StudioStore>()(
       state.erase = false;
       state.place = null;
       state.placeRef = null;
+      state.selection = null;
       state.dirty = false;
     }),
 
@@ -62,6 +69,7 @@ export const useWorldStore = create<StudioStore>()(
     selectMap: index => set(state => {
       state.mapIndex = index;
       state.place = null;
+      state.selection = null;
     }),
 
     updateWorld: recipe => set(state => {
@@ -116,7 +124,9 @@ export const useWorldStore = create<StudioStore>()(
     setPlace: (kind, ref) => set(state => {
       state.place = kind;
       state.placeRef = ref ?? state.placeRef;
+      if (kind) state.selection = null;
     }),
+    setSelection: selection => set(state => { state.selection = selection; }),
   })),
 );
 

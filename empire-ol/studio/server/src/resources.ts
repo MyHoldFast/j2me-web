@@ -68,12 +68,14 @@ function stripFiles(p: ManifestFile): ResourcePack {
 }
 
 export async function importApkPath(apkPath: string, displayName?: string): Promise<ResourcePack> {
-  const abs = path.resolve(apkPath);
+  // 兼容 Finder/他人传来的带尾部空格文件名：原样与 trim 各试一次
+  const candidates = [path.resolve(apkPath), path.resolve(apkPath.trim())];
+  const abs = candidates.find(p => fs.existsSync(p) && fs.statSync(p).isFile()) || candidates[0];
   if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) {
     throw new Error(`APK 不存在：${abs}`);
   }
-  if (!/\.(apk|zip)(\.\d+)?$/i.test(abs)) throw new Error('只支持 .apk / .zip 文件');
-  return importFromPath(abs, displayName || path.basename(abs));
+  if (!/\.(apk|zip)(\.\d+)?$/i.test(abs.trim())) throw new Error('只支持 .apk / .zip 文件');
+  return importFromPath(abs, (displayName || path.basename(abs)).trim());
 }
 
 export async function importApkBuffer(buf: Buffer, filename: string): Promise<ResourcePack> {
@@ -91,7 +93,8 @@ export async function importApkBuffer(buf: Buffer, filename: string): Promise<Re
 async function importFromPath(apkPath: string, displayName: string): Promise<ResourcePack> {
   const { stdout } = await execFileAsync('unzip', ['-Z1', apkPath], { maxBuffer: 64 * 1024 * 1024 });
   const names = String(stdout).split('\n').map(s => s.trim()).filter(Boolean);
-  const selected = names.filter(n => IMAGE_EXT.test(n) || AUDIO_EXT.test(n)).slice(0, MAX_FILES);
+  // assets/ani/<数字> 没有扩展名，但官方/助手包里常常是裸 PNG/JPEG（也可能是 CFB 容器，后面按魔数过滤）
+  const selected = names.filter(n => IMAGE_EXT.test(n) || AUDIO_EXT.test(n) || /^assets\/ani\/\d+$/.test(n)).slice(0, MAX_FILES);
   if (selected.length === 0) {
     throw new Error('包里没有可导入的图片/音频资源');
   }
@@ -116,14 +119,19 @@ async function importFromPath(apkPath: string, displayName: string): Promise<Res
       continue; // 单条损坏/超大不影响整包
     }
     if (!Buffer.isBuffer(data) || data.length === 0 || data.length > MAX_FILE_BYTES) continue;
-    const flat = `${String(i).padStart(4, '0')}-${sanitizeName(path.posix.basename(entry))}`;
+    const kind = sniffKind(data);
+    const isAni = /^assets\/ani\/\d+$/.test(entry);
+    if (isAni && !kind) continue;   // CFB/未知格式留给「动画帧」解包工具
+    const safeExt = kind ?? path.posix.extname(entry).replace('.', '') ?? 'bin';
+    const baseName = isAni ? `ani-${path.posix.basename(entry)}.${safeExt}` : path.posix.basename(entry);
+    const flat = `${String(i).padStart(4, '0')}-${sanitizeName(baseName)}`;
     fs.writeFileSync(path.join(filesDir, flat), data);
     total += data.length;
-    const dims = IMAGE_EXT.test(entry) ? imageSize(data) : null;
+    const dims = kind === 'png' || kind === 'jpg' ? imageSize(data) : null;
     entries.push({
       file: flat,
       path: entry,
-      category: categorize(entry),
+      category: isAni ? 'sprite' : categorize(entry),
       bytes: data.length,
       ...(dims ? { width: dims.width, height: dims.height } : {}),
     });
@@ -232,6 +240,14 @@ function uniqueAssetName(name: string): string {
   const stem = candidate.slice(0, candidate.length - ext.length);
   while (fs.existsSync(path.join(config.gameAssetsDir, candidate))) candidate = `${stem}-${n++}${ext}`;
   return candidate;
+}
+
+function sniffKind(buf: Buffer): 'png' | 'jpg' | 'gif' | 'webp' | null {
+  if (buf.length > 8 && buf.readUInt32BE(0) === 0x89504e47) return 'png';
+  if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpg';
+  if (buf.length > 6 && buf.toString('ascii', 0, 3) === 'GIF') return 'gif';
+  if (buf.length > 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return 'webp';
+  return null;
 }
 
 function sanitizeName(name: string): string {
