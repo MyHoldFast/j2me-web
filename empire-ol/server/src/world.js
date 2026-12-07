@@ -45,7 +45,7 @@ export const PROP_CATALOG = [
   { id: 9001, w: 88, h: 72,  kind: 'building', desc: '建筑群(风车+矿车) [spr 11163]', files: ['real_building.png'] },
   { id: 9002, w: 48, h: 64,  kind: 'chest',    desc: '资源宝箱 [spr 11164]',         files: ['real_chest.png'] },
   { id: 9003, w: 40, h: 46,  kind: 'castle',   desc: '城堡图标 [icon_castle]',       files: ['real_castle.png'] },
-  { id: 9004, w: 104,h: 80,  kind: 'gate',     desc: '金色传送门 [spr 11176]',       files: ['real_gate.png'] },
+  { id: 9004, w: 104,h: 80,  kind: 'gate',     desc: '金色传送门 [spr 11176，4 帧脉冲]', files: ['real_gate_1.png','real_gate_2.png','real_gate_3.png','real_gate_4.png'] },
   { id: 9005, w: 90, h: 95,  kind: 'monster',  desc: '巨龙 [spr 18755]',             files: ['real_monster.png'] },
   // 宝石四色：同一 ap id 的多帧（co.w[9006][1..4]），可用于闪烁动画
   { id: 9006, w: 14, h: 16,  kind: 'gem',      desc: '宝石(4色) [spr 513-516]',
@@ -362,19 +362,143 @@ function defaultState() {
   return { maps: [defaultMap(), secondMap()] };
 }
 
+
+// ── V2 内容 → 运行时地图（游戏端只消费，不反向写入创作台数据）──
+// V2: 全局 catalogs + 地图 placements 引用；运行时仍是 v1 结构，handler 无需改动。
+function isWorldV2(s) {
+  return !!s && typeof s === 'object' && s.version === 2 && s.catalogs && Array.isArray(s.maps);
+}
+
+function shopItemsFor(mapId, catalogs) {
+  const shop = (catalogs.shops || []).find(s => Number(s.mapId) === Number(mapId));
+  if (!shop) return [];
+  return (shop.items || []).flatMap((ref, i) => {
+    const t = (catalogs.items || []).find(x => Number(x.id) === Number(ref.itemId));
+    if (!t) return [];
+    return [{
+      ...t, slot: Number(t.slot ?? 20 + i), n: Number(ref.count ?? 1),
+      v1: Number(ref.price ?? 0), v2: 1, v3: 0,
+    }];
+  });
+}
+
+function denormalizeV2(content) {
+  const cat = content.catalogs || {};
+  const pd = content.playerDefaults || {};
+  const byId = (list, id) => (list || []).find(x => Number(x.id) === Number(id));
+  return {
+    maps: (content.maps || []).map(m => {
+      const pl = m.placements || {};
+      const legacy = m.legacy && typeof m.legacy === 'object' ? m.legacy : {};
+      const map = {
+        ...legacy,
+        id: m.id, name: m.name,
+        width: m.width, height: m.height, layers: m.layers ?? 1,
+        tiles: m.tiles, grid: m.grid,
+        spawn: m.spawn || m.entry, entry: m.entry,
+        mapX: m.world?.x ?? 0, mapY: m.world?.y ?? 0,
+        levelMin: m.world?.levelMin ?? 1, levelMax: m.world?.levelMax ?? 10,
+        resources: m.resources || [],
+        bas: [], mobs: [], props: [], npcs: [],
+        monsterGroups: cat.monsterGroups || [],
+        monsterDefs: cat.monsters || [],
+        inventory: pd.inventory || [],
+        equipment: pd.equipment || [],
+        warehouse: pd.warehouse || [],
+        skills: pd.skills || [],
+        profile: pd.profile || {},
+        shopItems: shopItemsFor(m.id, cat),
+        portals: pl.portals || [],
+      };
+      // bit3 场景实体
+      map.npcs = (pl.npcs || []).map(p => {
+        const d = byId(cat.npcs, p.npcId) || {};
+        return { id: d.id ?? p.npcId, name: d.name ?? '', modelId: d.modelId ?? d.sprite ?? 0, x: p.x, y: p.y };
+      });
+      // ba 物件（NPC + 可复用交互物）
+      for (const o of pl.objects || []) {
+        if (o.kind === 'npc') {
+          const d = byId(cat.npcs, o.refId);
+          if (!d) continue;
+          map.bas.push({
+            id: d.id, name: d.name, kind: 0, type: d.type ?? 0, x: o.x, y: o.y,
+            b: 0, J: true, F: true, sprite: d.sprite,
+            d: d.dialogue?.d ?? '', e: d.dialogue?.e ?? '', f: d.dialogue?.f ?? '', g: d.dialogue?.g ?? '',
+          });
+        } else {
+          const d = byId(cat.objects, o.refId);
+          if (!d) continue;
+          map.bas.push({
+            id: o.instanceId ?? d.id, name: d.name, kind: d.kind, type: d.type ?? 0,
+            x: o.x, y: o.y, b: d.b, J: true, F: true, sprite: d.sprite,
+            d: d.dialogue?.d ?? '', e: d.dialogue?.e ?? '', f: d.dialogue?.f ?? '', g: d.dialogue?.g ?? '',
+            options: d.options || [], actions: d.actions || [], extra: [],
+          });
+        }
+      }
+      // 怪物摆放：地图模型/等级可覆盖组内定义
+      map.mobs = (pl.mobs || []).map(p => {
+        const g = byId(cat.monsterGroups, p.groupId);
+        const first = g ? byId(cat.monsters, g.members?.[0]?.id) : null;
+        return {
+          id: p.instanceId, name: first?.name ?? '怪物',
+          sprite: p.model ?? first?.bz ?? 401,
+          range: p.range ?? 0, x: p.x, y: p.y,
+          level: p.level ?? first?.level ?? 1,
+          groupId: p.groupId, w: p.w ?? 1,
+        };
+      });
+      // 装饰 + 传送门自动补 gate 视觉
+      map.props = (pl.props || []).map(p => ({
+        id: p.propId, gx: p.gx, gy: p.gy, frame: p.frame ?? 1, anim: !!p.anim,
+      }));
+      for (const portal of pl.portals || []) {
+        const def = byId(cat.portals, portal.portalId);
+        const gateId = def?.gatePropId ?? 9004;
+        const animated = (def?.animation ?? 'pulse') === 'pulse';
+        const existing = map.props.find(p => Number(p.id) === Number(gateId)
+          && Number(p.gx) === Number(portal.x) && Number(p.gy) === Number(portal.y));
+        if (existing) existing.anim = animated;
+        else map.props.push({ id: gateId, gx: portal.x, gy: portal.y, frame: 1, anim: animated });
+      }
+      return map;
+    }),
+  };
+}
+
 export class WorldStore {
   constructor(dataDir = process.env.EMPIRE_DATA_DIR || DEFAULT_DIR) {
     this.dir = dataDir;
     this.file = path.join(dataDir, 'world.json');
+    // 创作台通过 APK 资源导入的装饰条目（PROP_CATALOG 的扩展，缺省为空）。
+    this.customPropsFile = path.join(dataDir, 'props.json');
+    this.customProps = this.#loadCustomProps();
     const fresh = !fs.existsSync(this.file);
+    this.isV2 = false;
+    this.content = null;
     this.state = this.#load();
     // 首次启动即落盘：world.json 是「后端自己填充数据」的可编辑入口
     if (fresh) this.save();
   }
 
+  #loadCustomProps() {
+    try {
+      const list = JSON.parse(fs.readFileSync(this.customPropsFile, 'utf8'));
+      return Array.isArray(list) ? list.filter(p => p && Number.isInteger(Number(p.id))) : [];
+    } catch {
+      return [];
+    }
+  }
+
   #load() {
     try {
       const s = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+      // ★ V2 是创作台产出的权威内容；运行时地图由它展开，绝不反向覆盖。
+      if (isWorldV2(s)) {
+        this.isV2 = true;
+        this.content = s;
+        return denormalizeV2(s);
+      }
       if (!s.maps || !s.maps.length) return defaultState();
       // 迁移：老 world.json 缺少新协议的数据键时，用默认值补齐（已有键优先）。
       // 这样新增 r=40/41/42/55/80/105/83/84/87 的数据不用手工改运行时文件。
@@ -390,8 +514,20 @@ export class WorldStore {
   }
 
   save() {
+    // V2 数据由创作台写入；游戏端运行期的 spawn/游走/会话状态不落盘到内容文件。
+    // （玩家权威坐标在 positions.json，地图内容改动请在创作台保存。）
+    if (this.isV2) return;
     fs.mkdirSync(this.dir, { recursive: true });
     fs.writeFileSync(this.file, JSON.stringify(this.state, null, 2));
+  }
+
+  /** 传送门查询：像素坐标 → 所在格子的 portal。 */
+  portalAt(mapId, x, y) {
+    const map = this.getMap(mapId);
+    if (!map || !Array.isArray(map.portals) || !map.portals.length) return null;
+    const gx = Math.floor((x ?? 0) / 24);
+    const gy = Math.floor((y ?? 0) / 24);
+    return map.portals.find(p => Number(p.x) === gx && Number(p.y) === gy) || null;
   }
 
   getMap(id = 1) {
@@ -501,12 +637,18 @@ export class WorldStore {
     });
   }
 
+  // 内置 + 创作台导入的装饰目录（后者来自 .data/props.json）
+  propCatalog() {
+    return [...PROP_CATALOG, ...this.customProps];
+  }
+
   // 读取 ap 装饰的多帧 PNG（bit19 / ai.k 段下发用 → co.w[id][j]）
   propResources(map) {
     const assetsDir = path.join(HERE, '..', 'assets');
     const ids = [...new Set((map.props || []).map(p => Number(p.id)))];
+    const catalog = this.propCatalog();
     return ids.flatMap(id => {
-      const entry = PROP_CATALOG.find(p => p.id === id);
+      const entry = catalog.find(p => p.id === id);
       if (!entry) return [];
       const frames = (entry.files || []).flatMap((file, k) => {
         try { return [{ j: k + 1, png: fs.readFileSync(path.join(assetsDir, file)) }]; }
@@ -520,7 +662,7 @@ export class WorldStore {
     return {
       maps: this.state.maps.length,
       tiles: TILE_CATALOG.length,
-      props: PROP_CATALOG.length,
+      props: this.propCatalog().length,
       file: this.file,
     };
   }

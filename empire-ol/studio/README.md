@@ -44,6 +44,78 @@ npm run dev            # 后端 8920 + Vite 5173；Vite 代理 /studio/api
 - 保存采用「校验 → 备份 → 临时文件 + rename 原子写入」。
 - 修改 `world.json` 后，游戏服务端需要重启（或在「校验 / 发布」页一键重启）。
 
+## 数据模型（V2，实体引用）
+
+V1 把怪物、背包、商店全部内嵌在每张地图里，导致重复定义、没法跨图复用。V2 改为：
+
+```jsonc
+{
+  "version": 2,
+  "catalogs": {
+    "npcs": [...],            // 全局 NPC 定义（外观/对白/商店引用）
+    "objects": [...],         // 可复用交互物定义
+    "monsters": [...],        // 全局怪物定义
+    "monsterGroups": [...],   // 组 → 成员引用 monsters[].id
+    "items": [...],           // 物品模板（不含槽位/数量）
+    "equipment": [...],       // 装备模板
+    "skills": [...],          // 技能定义
+    "shops": [...],           // 商店 → items[].id + 价格
+    "portals": [...],         // 传送门定义 → gate 装饰
+    "props": [...]            // 装饰/地面资源目录
+  },
+  "maps": [{
+    "id": 1, "name": "荒村", "width": 16, "height": 12,
+    "tiles": [...], "grid": [[...]],
+    "entry": { "x": 48, "y": 48, "dir": 0 },
+    "world": { "x": 70, "y": 120, "levelMin": 1, "levelMax": 10 },
+    "placements": {
+      "npcs":    [{ "npcId": 8001, "x": 120, "y": 100 }],       // bit3，像素坐标
+      "objects": [{ "kind": "npc", "refId": 8002, "x": 7, "y": 6 }],
+      "mobs":    [{ "instanceId": 1001, "groupId": 1, "x": 5, "y": 4, "range": 1, "model": 401 }],
+      "props":   [{ "propId": 9004, "gx": 14, "gy": 2, "anim": true }],
+      "portals": [{ "portalId": 1, "x": 14, "y": 2, "targetMapId": 2, "targetX": 48, "targetY": 48 }]
+    }
+  }],
+  "playerDefaults": {          // 新角色创建时复制的初始配置
+    "inventory": [...], "equipment": [...], "warehouse": [...], "skills": [...]
+  }
+}
+```
+
+要点：
+
+- **地图只放摆放与引用**，改 NPC/怪物/物品定义会同步影响所有引用它的地图。
+- **背包不在地图里**：`playerDefaults` 只是新角色的初始模板；运行时背包/仓库/装备/技能
+  按账号（角色）隔离，登录时从模板复制，之后互不影响（`accounts` 模块按角色持久化）。
+  创作台不编辑在线玩家数据。
+- 「本图摆放」页用下拉框引用全局实体，不再手写裸 id。
+- `legacy` 保存尚未建模的协议运行时字段，游戏端适配器原样展开，避免丢数据。
+
+游戏服务端 `server/src/world.js` 检测 `version === 2` 后把 V2 展开为现有 v1 运行时结构；
+运行期的坐标/游走不写回内容文件（避免覆盖创作台数据）。
+
+## 传送门与 real_gate 动画
+
+- 传送门定义在「实体库 → 传送门定义」：`gatePropId` 默认 `9004`（real_gate）。
+- 地图摆放在「地图编辑 → 传送门」；放置时会自动补 gate 装饰。
+- `real_gate.png` 被派生为 4 帧脉冲动画（`real_gate_1..4.png`），通过 r13 bit19 下发，
+  客户端 `ap.anim` 播放。
+- 玩家走到门格后，游戏端在下一次 r13 切换地图并使用 `targetX/targetY` 落点。
+
+## APK 资源导入 / 复用
+
+「静态资源 → APK 资源包」支持按路径或上传导入任意 APK：
+
+- 只抽取图片/音频，按 APK 路径分类（tile/sprite/monster/character/item/map/ui/audio/misc）；
+- 输出到 `studio/resources/<packId>/`（可删除、可再生）；
+- **设为装饰**：复制到 `server/assets`，登记到 `server/.data/props.json`，游戏端启动时合并进装饰目录；
+- **设为地面贴图**：复制到 `server/assets`，写入当前地图 `resources`（r13 bit20）覆盖指定 tile 资源；
+- **动画帧**：官方游戏 APK 的 ani 容器帧仍由 `tools/extract-apk-frames.py` 解包后展示。
+
+> 已核实：`base.apk.1` 是 **VMOS Pro 2.3.4**（`com.vmos.pro`），不是游戏包。
+> 它包含 670 张 Android UI 图/音频、没有帝国 OL 的精灵或数据；导入后可用于 UI 参考或装饰，
+> 但不能当游戏角色/怪物精灵。真正可复用的是官方 DGWZGLGW APK（`ani/spr`、`m/6k`、435 帧）。
+
 ## 环境变量
 
 | 变量 | 默认值 | 说明 |

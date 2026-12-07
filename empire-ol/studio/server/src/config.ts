@@ -23,5 +23,9 @@ export const config = {
   gameServer: env.EMPIRE_GAME_SERVER || 'http://127.0.0.1:8910',
   /** 游戏服务端目录（跑测试/重启用）。 */
   gameServerDir: env.EMPIRE_GAME_SERVER_DIR || path.join(REPO_ROOT, 'server'),
+  /** APK 导入的资源包（manifest + 扁平文件），构建产物之外的可再生目录。 */
+  resourcesDir: env.STUDIO_RESOURCES_DIR || path.join(STUDIO_ROOT, 'resources'),
+  /** 创作台导入的装饰目录（游戏服务端启动时读取）。 */
+  customPropsFile: env.EMPIRE_CUSTOM_PROPS || path.join(REPO_ROOT, 'server', '.data', 'props.json'),
   opsEnabled: env.STUDIO_DISABLE_OPS !== '1',
 } as const;

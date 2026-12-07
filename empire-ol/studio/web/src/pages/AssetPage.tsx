@@ -1,30 +1,327 @@
-import { Alert, Collapse, Empty, Image, Spin, Tabs, Tag } from 'antd';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Alert, App, Button, Collapse, Empty, Image, Input, Modal, Select, Space, Spin,
+  Tabs, Tag, Tooltip, Upload,
+} from 'antd';
+import {
+  DeleteOutlined, InboxOutlined, MoreOutlined, UploadOutlined,
+} from '@ant-design/icons';
+import type { ResourceCategory, ResourceEntry, ResourcePack } from '@empire/studio-shared';
 import { Panel } from '@/components/Panel';
-import { useAssetsQuery } from '@/hooks/queries';
+import { InlineHint } from '@/components/cells';
+import {
+  useAssetsQuery, useDeleteResourcePackMutation, useImportResourcesMutation,
+  useResourcesQuery, useReusePropMutation, useReuseTileMutation, useUploadApkMutation,
+} from '@/hooks/queries';
+import { useCurrentMap, useWorldStore } from '@/store/worldStore';
+import { tokens } from '@/theme/tokens';
 
-export function AssetPage() {
-  const { data, isLoading, error } = useAssetsQuery();
+const CATEGORY_LABEL: Record<ResourceCategory, string> = {
+  tile: '地面',
+  sprite: '精灵',
+  monster: '怪物',
+  character: '角色/NPC',
+  item: '物品/图标',
+  map: '地图/背景',
+  ui: 'Android UI',
+  audio: '音频',
+  misc: '其他',
+};
 
-  if (isLoading) return <Spin />;
-  if (error) return <Alert type="error" showIcon message="资源列表加载失败" description={(error as Error).message} />;
-  if (!data) return <Empty />;
+const CATEGORY_COLOR: Record<ResourceCategory, string> = {
+  tile: 'green', sprite: 'blue', monster: 'red', character: 'cyan',
+  item: 'gold', map: 'purple', ui: 'default', audio: 'orange', misc: 'default',
+};
+
+function entryUrl(packId: string, file: string): string {
+  return `/studio/assets/resources/${encodeURIComponent(packId)}/files/${encodeURIComponent(file)}`;
+}
+
+function PackPanel({ pack, onReuseProp, onReuseTile }: {
+  pack: ResourcePack;
+  onReuseProp: (entry: ResourceEntry) => void;
+  onReuseTile: (entry: ResourceEntry) => void;
+}) {
+  const { message } = App.useApp();
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState<'all' | ResourceCategory>('all');
+
+  const entries = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return pack.entries.filter(e => {
+      if (category !== 'all' && e.category !== category) return false;
+      return !q || e.path.toLowerCase().includes(q) || e.file.toLowerCase().includes(q);
+    });
+  }, [pack, search, category]);
+
+  const categories = Object.entries(pack.categories) as Array<[ResourceCategory, number]>;
 
   return (
-    <Panel title="静态资源" extra={<Tag>{data.server.length} 张素材 · {data.frames.containers.length} 组动画</Tag>}>
+    <>
+      <Space wrap style={{ marginBottom: 8 }}>
+        <Input.Search
+          allowClear
+          placeholder="搜索文件名 / APK 路径"
+          style={{ width: 280 }}
+          onChange={e => setSearch(e.target.value)}
+        />
+        <Select
+          value={category}
+          style={{ width: 150 }}
+          onChange={setCategory}
+          options={[
+            { value: 'all', label: `全部分类 (${pack.count})` },
+            ...categories.map(([k, n]) => ({ value: k, label: `${CATEGORY_LABEL[k]} (${n})` })),
+          ]}
+        />
+        <span className="inline-hint">显示 {entries.length} / {pack.count}</span>
+      </Space>
+
+      <div className="asset-grid">
+        {entries.map(e => (
+          <div className="asset-cell" key={e.file}>
+            {e.category === 'audio' ? (
+              <div style={{ padding: '18px 0' }}><audio controls src={entryUrl(pack.id, e.file)} style={{ width: '100%' }} /></div>
+            ) : (
+              <Image src={entryUrl(pack.id, e.file)} alt={e.file} preview={{ src: entryUrl(pack.id, e.file) }} />
+            )}
+            <span title={e.path}>{e.file.replace(/^\d+-/, '')}</span>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 }}>
+              <Tag color={CATEGORY_COLOR[e.category]} style={{ marginInlineEnd: 0, fontSize: 10 }}>
+                {CATEGORY_LABEL[e.category]}
+              </Tag>
+              <span className="inline-hint" style={{ fontSize: 10 }}>
+                {e.width ? `${e.width}×${e.height}` : `${Math.round(e.bytes / 1024)}K`}
+              </span>
+            </div>
+            <Space.Compact size="small" style={{ marginTop: 4, width: '100%' }}>
+              <Tooltip title="复制 APK 内路径">
+                <Button
+                  size="small" style={{ width: '34%' }}
+                  onClick={() => { void navigator.clipboard.writeText(e.path); message.success('已复制路径'); }}
+                >
+                  <MoreOutlined />
+                </Button>
+              </Tooltip>
+              <Button size="small" style={{ width: '33%' }} onClick={() => onReuseProp(e)}>装饰</Button>
+              <Tooltip title="替换为某组地面贴图">
+                <Button size="small" style={{ width: '33%' }} onClick={() => onReuseTile(e)}>贴图</Button>
+              </Tooltip>
+            </Space.Compact>
+          </div>
+        ))}
+      </div>
+      {entries.length === 0 && <Empty description="没有匹配的资源" />}
+    </>
+  );
+}
+
+export function AssetPage() {
+  const { message, modal } = App.useApp();
+  const builtins = useAssetsQuery();
+  const resources = useResourcesQuery();
+  const importPath = useImportResourcesMutation();
+  const upload = useUploadApkMutation();
+  const removePack = useDeleteResourcePackMutation();
+  const reuseProp = useReusePropMutation();
+  const reuseTile = useReuseTileMutation();
+  const map = useCurrentMap();
+  const updateMap = useWorldStore(s => s.updateMap);
+  const updateCatalog = useWorldStore(s => s.updateCatalog);
+
+  const [packId, setPackId] = useState<string | null>(null);
+  const [apkPath, setApkPath] = useState('');
+  const [tileEntry, setTileEntry] = useState<{ pack: ResourcePack; entry: ResourceEntry } | null>(null);
+  const [tileId, setTileId] = useState<number | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const packs = resources.data?.packs ?? [];
+  const pack = packs.find(p => p.id === packId) ?? packs[0] ?? null;
+
+  useEffect(() => {
+    if (pack && pack.id !== packId) setPackId(pack.id);
+  }, [pack, packId]);
+
+  const doImportPath = async () => {
+    if (!apkPath.trim()) { message.warning('先填写 APK 绝对路径'); return; }
+    try {
+      const r = await importPath.mutateAsync({ path: apkPath.trim() });
+      setPackId(r.pack.id);
+      message.success(`已导入 ${r.pack.count} 个资源（${r.pack.name}）`);
+    } catch (e) { message.error(`导入失败：${(e as Error).message}`); }
+  };
+
+  const doUpload = async (file: File) => {
+    try {
+      const r = await upload.mutateAsync(file);
+      setPackId(r.pack.id);
+      message.success(`已导入 ${r.pack.count} 个资源（${r.pack.name}）`);
+    } catch (e) { message.error(`导入失败：${(e as Error).message}`); }
+    return false;
+  };
+
+  const doDeletePack = (p: ResourcePack) => {
+    modal.confirm({
+      title: `删除资源包「${p.name}」？`,
+      content: '只删除创作台内的抽取副本，不影响原 APK；已复用到 server/assets 的文件不会回滚。',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        await removePack.mutateAsync(p.id);
+        setPackId(null);
+        message.success('已删除');
+      },
+    });
+  };
+
+  const doReuseProp = async (p: ResourcePack, entry: ResourceEntry) => {
+    try {
+      const r = await reuseProp.mutateAsync({ packId: p.id, file: entry.file });
+      updateCatalog(c => {
+        if (!c.props.some(x => Number(x.id) === Number(r.reused.id))) c.props.push(r.reused.entry);
+      });
+      message.success(`已复制到 server/assets 并登记为装饰 #${r.reused.id}；已加入装饰目录，可直接在地图摆放`);
+    } catch (e) { message.error(`复用失败：${(e as Error).message}`); }
+  };
+
+  const openTileDialog = (p: ResourcePack, entry: ResourceEntry) => {
+    if (!map) { message.warning('先在「地图」页选择一张地图'); return; }
+    setTileEntry({ pack: p, entry });
+    setTileId(map.tiles[0]?.id ?? null);
+  };
+
+  const applyTile = async () => {
+    if (!tileEntry || tileId == null) return;
+    try {
+      const r = await reuseTile.mutateAsync({ packId: tileEntry.pack.id, file: tileEntry.entry.file, tileId });
+      updateMap(m => {
+        const list = (m.resources ?? []).filter(x => Number(x.id) !== Number(r.resource.id));
+        m.resources = [...list, r.resource];
+      });
+      message.success(`已写入当前地图 resources（tile id ${r.resource.id}），保存并重启游戏服务端后生效`);
+      setTileEntry(null);
+    } catch (e) { message.error(`复用失败：${(e as Error).message}`); }
+  };
+
+  return (
+    <Panel
+      title="静态资源"
+      extra={<Tag>{packs.reduce((n, p) => n + p.count, 0)} 个 APK 资源 · {builtins.data?.server.length ?? 0} 张内置素材</Tag>}
+    >
       <Tabs
         items={[
           {
-            key: 'server',
+            key: 'builtin',
             label: '服务端素材',
-            children: data.server.length === 0 ? <Empty description="server/assets 为空" /> : (
+            children: builtins.isLoading ? <Spin /> : (builtins.data?.server?.length ? (
               <div className="asset-grid">
-                {data.server.map(f => (
+                {builtins.data.server.map(f => (
                   <div className="asset-cell" key={f.name}>
                     <Image src={f.url} alt={f.name} preview={{ src: f.url }} />
                     <span title={f.name}>{f.name}</span>
                   </div>
                 ))}
               </div>
+            ) : <Empty description="server/assets 为空" />),
+          },
+          {
+            key: 'apk',
+            label: `APK 资源包 (${packs.length})`,
+            children: (
+              <>
+                <Alert
+                  type="info"
+                  showIcon
+                  style={{ marginBottom: 12 }}
+                  message="从任意 APK 抽取图片/音频，按路径自动分类"
+                  description="抽取结果保存在 studio/resources（可再生）。「装饰」会把图片复制到 server/assets 并登记进 .data/props.json；「贴图」会把图片登记到当前地图的 resources（bit20），用于替换某组地面贴图。Android UI 图不适合当游戏精灵，但可作装饰/地面材质。"
+                />
+
+                <Space.Compact style={{ width: '100%', marginBottom: 12 }}>
+                  <Input
+                    placeholder="APK 绝对路径，例如 /Users/…/base.apk.1"
+                    value={apkPath}
+                    onChange={e => setApkPath(e.target.value)}
+                    onPressEnter={() => void doImportPath()}
+                  />
+                  <Button type="primary" loading={importPath.isPending} onClick={() => void doImportPath()}>按路径导入</Button>
+                  <Button icon={<UploadOutlined />} loading={upload.isPending} onClick={() => fileInput.current?.click()}>
+                    上传 APK
+                  </Button>
+                  <input
+                    ref={fileInput}
+                    type="file"
+                    accept=".apk,.zip,application/vnd.android.package-archive"
+                    style={{ display: 'none' }}
+                    onChange={e => {
+                      const f = e.target.files?.[0];
+                      if (f) void doUpload(f);
+                      e.target.value = '';
+                    }}
+                  />
+                </Space.Compact>
+
+                {resources.isLoading ? <Spin /> : packs.length === 0 ? (
+                  <Empty description="还没有导入资源包" />
+                ) : (
+                  <>
+                    <Space wrap style={{ marginBottom: 8 }}>
+                      <Select
+                        style={{ minWidth: 360 }}
+                        value={pack?.id}
+                        onChange={setPackId}
+                        options={packs.map(p => ({
+                          value: p.id,
+                          label: `${p.name} · ${p.count} 个资源 · ${new Date(p.createdAt).toLocaleString()}`,
+                        }))}
+                      />
+                      {pack && (
+                        <Button danger size="small" icon={<DeleteOutlined />} onClick={() => doDeletePack(pack)}>删除包</Button>
+                      )}
+                      <InlineHint>源：{pack?.source}</InlineHint>
+                    </Space>
+                    {pack && (
+                      <>
+                        <Space wrap style={{ marginBottom: 8 }}>
+                          {(Object.entries(pack.categories) as Array<[ResourceCategory, number]>).map(([k, n]) => (
+                            <Tag key={k} color={CATEGORY_COLOR[k]}>{CATEGORY_LABEL[k]} {n}</Tag>
+                          ))}
+                        </Space>
+                        <PackPanel
+                          pack={pack}
+                          onReuseProp={e => void doReuseProp(pack, e)}
+                          onReuseTile={e => openTileDialog(pack, e)}
+                        />
+                      </>
+                    )}
+                  </>
+                )}
+
+                <Modal
+                  open={tileEntry != null}
+                  title="设为地面贴图"
+                  okText="写入当前地图"
+                  onOk={() => void applyTile()}
+                  onCancel={() => setTileEntry(null)}
+                  confirmLoading={reuseTile.isPending}
+                >
+                  <p className="inline-hint">
+                    图片：{tileEntry?.entry.path}
+                  </p>
+                  <p>选择要替换的图块组（tile 资源 id）：</p>
+                  <Select
+                    style={{ width: '100%' }}
+                    value={tileId ?? undefined}
+                    onChange={setTileId}
+                    options={(map?.tiles ?? []).map(t => ({
+                      value: t.id,
+                      label: `${t.id} · ${t.desc || t.kind || '图块组'}（${t.cols}×${t.rows}）`,
+                    }))}
+                  />
+                  <InlineHint>
+                    图片会复制到 server/assets，并在当前地图的 <code>resources</code> 中登记；保存后由 bit20 下发覆盖该 tile id 的贴图。
+                  </InlineHint>
+                </Modal>
+              </>
             ),
           },
           {
@@ -37,10 +334,10 @@ export function AssetPage() {
                   showIcon
                   style={{ marginBottom: 12 }}
                   message="来自官方 APK 的 ani 容器帧（已解包为 PNG）"
-                  description={data.frames.apk ? `源包：${data.frames.apk}` : '未找到 manifest.json'}
+                  description={builtins.data?.frames.apk ? `源包：${builtins.data.frames.apk}` : '未找到 manifest.json'}
                 />
                 <Collapse
-                  items={data.frames.containers.map(c => ({
+                  items={(builtins.data?.frames.containers ?? []).map(c => ({
                     key: c.id,
                     label: `ani/${c.id} · ${c.count} 帧`,
                     children: (
@@ -55,6 +352,13 @@ export function AssetPage() {
                     ),
                   }))}
                 />
+                <Upload.Dragger disabled style={{ marginTop: 12 }}>
+                  <p className="ant-upload-drag-icon"><InboxOutlined /></p>
+                  <p className="ant-upload-text">动画帧来自离线解包脚本</p>
+                  <p className="ant-upload-hint" style={{ color: tokens.color.textMuted }}>
+                    tools/extract-apk-frames.py 解析 ani 容器；在「APK 资源包」里可直接导入原始 APK 图片。
+                  </p>
+                </Upload.Dragger>
               </>
             ),
           },

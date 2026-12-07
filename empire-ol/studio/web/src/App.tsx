@@ -6,7 +6,7 @@ import {
   ApartmentOutlined, AppstoreOutlined, CheckCircleOutlined, ExperimentOutlined,
   FileImageOutlined, SaveOutlined, ThunderboltOutlined,
 } from '@ant-design/icons';
-import type { ValidationResult, WorldState } from '@empire/studio-shared';
+import type { ValidationResult, WorldV2 } from '@empire/studio-shared';
 import { MapPage } from '@/pages/MapPage';
 import { EntityPage } from '@/pages/EntityPage';
 import { BattlePage } from '@/pages/BattlePage';
@@ -16,7 +16,7 @@ import { AssetPage } from '@/pages/AssetPage';
 import { PublishPage } from '@/pages/PublishPage';
 import { useMetaQuery, useSaveMutation, useStateQuery } from '@/hooks/queries';
 import { useWorldStore } from '@/store/worldStore';
-import { PAGE_KEYS, PAGE_TITLES, type PageKey } from '@/navigation';
+import { PAGE_KEYS, PAGE_MENU, PAGE_TITLES, type PageKey } from '@/navigation';
 import { tokens } from '@/theme/tokens';
 
 const PAGE_ICONS: Record<PageKey, React.ReactNode> = {
@@ -71,7 +71,7 @@ export default function App() {
   const menuItems = useMemo(() => PAGE_KEYS.map(k => ({
     key: k,
     icon: PAGE_ICONS[k],
-    label: PAGE_TITLES[k],
+    label: PAGE_MENU[k],
   })), []);
 
   if (stateQuery.isError) {
@@ -90,7 +90,7 @@ export default function App() {
 
   const onSave = async () => {
     try {
-      const r = await save.mutateAsync(world as WorldState);
+      const r = await save.mutateAsync(world as WorldV2);
       if (r.saved) {
         markSaved();
         message.success(`已保存${r.backup ? `，备份 ${r.backup}` : ''}`);

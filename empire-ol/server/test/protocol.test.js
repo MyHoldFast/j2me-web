@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readEnvelope, loginResponse, stringTableResponse, u8, i16, utf, resourceSegment, propSegment, coScene, bxListResponse, bxNameListResponse, inventorySegment } from '../src/protocol.js';
-import { handleLogin, handleStringTable, handleMove, handleHeartbeat, handlePList, handleNation, handleQuery28, resetPlayerPosition } from '../src/handlers.js';
+import { handleLogin, handleStringTable, handleMove, handleHeartbeat, handlePList, handleNation, handleQuery28, resetPlayerPosition, handleMainLogin, playerDataFor, handleMap, accounts } from '../src/handlers.js';
 import { world } from '../src/world.js';
 
 test('响应信封大端序解析', () => {
@@ -64,7 +64,6 @@ test('handleStringTable 包含关键字符串', () => {
 });
 
 import { playerEntity } from '../src/protocol.js';
-import { handleMap, accounts } from '../src/handlers.js';
 
 test('playerEntity 以 i32(0) skins 结尾', () => {
   const b = playerEntity({ id: 7, name: 'Test' });
@@ -1285,6 +1284,27 @@ test('r15 type1 命令推动坐标，type2 只转向', () => {
   }
 });
 
+// ── 传送门：踩到 portal 格子 → 下一次 r13 切图 ──
+test('踩传送门后下一次 r13 切到目标地图并使用目标落点', () => {
+  const m = world.getMap(1);
+  const origPortals = m.portals;
+  const origSpawn = { ...m.spawn };
+  resetPlayerPosition(88);
+  m.portals = [{ portalId: 1, x: 2, y: 2, targetMapId: 2, targetX: 96, targetY: 96 }];
+  try {
+    // pid=88（0x58），type2 转身：入口 (48,48) 正好在 portal 格 (2,2)
+    handleMove({ r: '15', map: '1', d: '00000058f2' });
+    const b = handleMap({ r: '13', pid: '88', map: '1', b: '2304' });
+    assert.equal(b.readInt32BE(5), 2, '响应头 mapId 应为目标地图');
+    assert.equal(b.readInt32BE(17), 96, '落点 X 使用 portal.targetX');
+    assert.equal(b.readInt32BE(21), 96, '落点 Y 使用 portal.targetY');
+  } finally {
+    m.portals = origPortals;
+    m.spawn = origSpawn;
+    resetPlayerPosition(88);
+  }
+});
+
 test('playerEntity 的 J/K/L 使用传入坐标', () => {
   const b = playerEntity({ id: 1, x: 120, y: 96, dir: 2 });
   // id(4) + 5×i16(10) + P(i16,2) + U(i32,4) + V/as/at(6) + bw(1)
@@ -1637,4 +1657,23 @@ test('mobToBaObject 默认游走范围 1（家坐标 ±1，碰撞判定 1+range�
   const ba = mobToBaObject({ id: 1001, x: 8, y: 2 });
   assert.equal(ba.x2, 1);
   assert.equal(ba.y2, 1);
+});
+
+
+test('背包/仓库/技能属于角色：不同角色互不影响', () => {
+  const map = world.getMap(1);
+  const tag = String(Date.now());
+  const a = accounts.createPlayer(`uid-a-${tag}`, `隔离A${tag}`);
+  const b = accounts.createPlayer(`uid-b-${tag}`, `隔离B${tag}`);
+  assert.equal(a.ok, true);
+  assert.equal(b.ok, true);
+  handleMainLogin({ r: '65', pid: a.player.id, map: '1' });
+  handleMainLogin({ r: '65', pid: b.player.id, map: '1' });
+  const pa = accounts.findPlayer(a.player.id);
+  assert.ok(Array.isArray(pa.inventory), '登录时从新角色模板初始化背包');
+  assert.equal(pa.inventory.length, map.inventory.length);
+  accounts.updatePlayer(a.player.id, { inventory: [{ id: 1, slot: 0, name: '专属物品' }] });
+  assert.equal(playerDataFor(a.player.id, map).inventory.length, 1);
+  assert.equal(playerDataFor(b.player.id, map).inventory.length, map.inventory.length);
+  assert.notEqual(playerDataFor(a.player.id, map).inventory[0].id, playerDataFor(b.player.id, map).inventory[0].id);
 });

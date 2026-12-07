@@ -88,6 +88,7 @@ export function handleMainLogin(params) {
   const acc = accounts.findPlayer(pid);
   const mapId = Number.parseInt(params.map ?? '1', 10) || 1;
   if (acc) {
+    ensurePlayerData(pid, world.getMap(mapId));
     // ★ 每次登录都重置到地图固定出生点 entry：
     //   - 首次登录不能继承 map.spawn（最后一个移动者的位置）；
     //   - 重登时客户端会按 r13 头部的 J/K/L 落位，服务端若保留旧位置会与
@@ -201,6 +202,28 @@ export function resetPlayerPosition(pid) {
   playerPos.delete(key);
   positions.clear(key);
 }
+// 每角色数据：背包/仓库/装备/技能属于账号，不属于地图。
+// 地图上的同名字段只是「新角色初始模板」（来自创作台 playerDefaults）。
+const PLAYER_DATA_KEYS = ['inventory', 'warehouse', 'equipment', 'skills'];
+export function playerDataFor(pid, map) {
+  const acc = accounts.findPlayer(pid);
+  const out = {};
+  for (const key of PLAYER_DATA_KEYS) {
+    out[key] = Array.isArray(acc?.[key]) ? acc[key] : (map?.[key] || []);
+  }
+  return out;
+}
+
+function ensurePlayerData(pid, map) {
+  const acc = accounts.findPlayer(pid);
+  if (!acc || !map) return;
+  const patch = {};
+  for (const key of PLAYER_DATA_KEYS) {
+    if (!Array.isArray(acc[key])) patch[key] = structuredClone(map[key] || []);
+  }
+  if (Object.keys(patch).length) accounts.updatePlayer(pid, patch);
+}
+
 function recordPosition(pid, mapId, pos) {
   const key = String(pid ?? '0');
   playerPos.set(key, pos);
@@ -257,6 +280,15 @@ function applyMovesFor(pid, map, commands = [], t = null) {
   // 兼容：map.spawn 仍记录“最后一个移动者”的位置，作为新登录玩家的默认落点；
   // 战斗/地图坐标判定已改用 playerPosition(pid)，不会互相拽位。
   map.spawn = pos;
+  // 传送点：踩到 portal 格子后，下一次 r13 切到目标地图与目标落点。
+  const portal = world.portalAt(map.id ?? 1, x, y);
+  if (portal && Number(portal.targetMapId) > 0) {
+    pendingMaps.set(key, {
+      map: Number(portal.targetMapId),
+      x: Number(portal.targetX ?? 48),
+      y: Number(portal.targetY ?? 48),
+    });
+  }
   return { ...pos, steps, path };
 }
 
@@ -474,7 +506,7 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
       //   证据：ai.n @5243 `case 16: ai.c(dis) → am → ai.g.bN`。
       //   之前写成 bit16(65536)，客户端实际调用 ai.i(dis) 读属性表，
       //   把物品字节当数组长度 → NegativeArraySizeException → 退回登录（已实证堆栈）。
-      const items = world.getMap(mapId)?.inventory || [];
+      const items = playerDataFor(pid, world.getMap(mapId)).inventory;
       return items.length ? inventorySegment(items) : u8(0);
     }
     case 'stats': {
@@ -519,12 +551,16 @@ export function handleMap(params = {}) {
   //   然后按新的 aJ 重新请求段。这就是换图的落地方式（见 handleMapSwitch）。
   let map = mapId > 0 ? mapId : 1;
   const pendingMap = pendingMaps.get(pidKey);
-  if (pendingMap && pendingMap > 0) {
-    map = pendingMap;
+  const pendingId = typeof pendingMap === 'object' && pendingMap
+    ? Number(pendingMap.map) : Number(pendingMap);
+  if (pendingId > 0) {
+    map = pendingId;
     pendingMaps.delete(pidKey);
-    // 落点换成目标地图的 entry，否则客户端会按旧地图坐标落到新图
+    // 落点：r=90 用目标地图 entry；传送门用 portal 指定的目标坐标
     const pm = world.getMap(map);
-    const sp = pm?.entry || pm?.spawn || { x: 48, y: 48, dir: 0 };
+    const sp = (typeof pendingMap === 'object' && pendingMap)
+      ? { x: pendingMap.x, y: pendingMap.y, dir: 2 }
+      : (pm?.entry || pm?.spawn || { x: 48, y: 48, dir: 0 });
     const pos = { x: sp.x ?? 48, y: sp.y ?? 48, dir: sp.dir ?? 0 };
     playerPos.set(pidKey, pos);
     positions.set(pidKey, pos);
@@ -692,6 +728,7 @@ export function handleCreatePlayer(params) {
   if (!r.ok) {
     return Buffer.concat([u8(63), i16(r.code ?? -107), utf(r.error || '创建角色失败')]);
   }
+  ensurePlayerData(r.player.id, world.getMap(Number(params.map ?? 1) || 1));
   return Buffer.concat([
     u8(63), i16(1),
     i32(Number(r.player.id)),
@@ -1196,24 +1233,24 @@ export function handleProfile(params = {}) {
     bB: ov.bB, bC: ov.bC, bD: ov.bD, bG: ov.bG, bH: ov.bH,
     bI: ov.bI, bo: ov.bo,
     aA: ov.aA, ar: ov.ar, aH: ov.aH, aE: ov.aE, aF: ov.aF,
-  }, m?.inventory || []);
+  }, playerDataFor(params.pid, m).inventory);
 }
 
 // r=40 装备列表（ai.B(byte[],Vector) @ ai.java:5536）
 export function handleEquipment(params = {}) {
-  return equipmentListResponse(mapOf(params)?.equipment || []);
+  return equipmentListResponse(playerDataFor(params.pid, mapOf(params)).equipment);
 }
 
 // r=42 仓库（ai.y(byte[],Vector) @ ai.java:4788）
 // 请求参数 store 决定仓库页（客户端把它写进 am.c）。
 export function handleWarehouse(params = {}) {
   const mode = Number.parseInt(params.store ?? params.type ?? '0', 10) || 0;
-  return warehouseResponse(mode & 0xff, mapOf(params)?.warehouse || []);
+  return warehouseResponse(mode & 0xff, playerDataFor(params.pid, mapOf(params)).warehouse);
 }
 
 // r=55 技能列表（ai.C(byte[],Vector) @ ai.java:5561）
 export function handleSkillList(params = {}) {
-  return skillListResponse(mapOf(params)?.skills || []);
+  return skillListResponse(playerDataFor(params.pid, mapOf(params)).skills);
 }
 
 // r=80 商店列表（ai.g(byte[],StringBuffer) @ ai.java:4729）

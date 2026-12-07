@@ -6,7 +6,7 @@ import {
   CloudUploadOutlined, DownloadOutlined, PlayCircleOutlined, ReloadOutlined,
   SaveOutlined, UndoOutlined,
 } from '@ant-design/icons';
-import type { PreviewR13, PreviewR90, TestRunResult, ValidationResult, WorldState } from '@empire/studio-shared';
+import type { PreviewR13, PreviewR90, TestRunResult, ValidationResult, WorldV2 } from '@empire/studio-shared';
 import { Panel } from '@/components/Panel';
 import { InlineHint } from '@/components/cells';
 import { useSaveMutation, useStateQuery, useValidateMutation } from '@/hooks/queries';
@@ -115,7 +115,7 @@ export function PublishPage() {
 
   const onFile = async (file: File): Promise<void> => {
     try {
-      const parsed = JSON.parse(await file.text()) as WorldState;
+      const parsed = JSON.parse(await file.text()) as WorldV2;
       const r = await api.importState(parsed);
       replaceWorld(r.state);
       setValidation(r);

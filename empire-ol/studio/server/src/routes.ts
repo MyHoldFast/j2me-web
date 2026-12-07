@@ -5,12 +5,15 @@ import {
   MODEL_IDS, PROP_CATALOG, TILE_CATALOG, TILE_PX, validateWorld,
 } from '@empire/studio-shared';
 import type {
-  AssetListing, FramesManifest, StudioMeta, ValidationResult, WorldState,
+  AssetListing, FramesManifest, StudioMeta, ValidationResult, WorldV2,
 } from '@empire/studio-shared';
 import { config } from './config.js';
 import type { WorldStore } from './store.js';
 import { previewR13, previewR90 } from './preview.js';
 import { restartGameServer, runGameTests } from './ops.js';
+import {
+  deletePack, importApkBuffer, importApkPath, listPacks, readCustomProps, reuseProp, reuseTileResource,
+} from './resources.js';
 
 type Body = { state?: unknown; name?: string };
 
@@ -61,7 +64,7 @@ function listAssets(dir: string): Array<{ name: string; bytes: number; url: stri
 
 const meta = (): StudioMeta => ({
   tiles: TILE_CATALOG,
-  props: PROP_CATALOG,
+  props: [...PROP_CATALOG, ...readCustomProps()],
   models: MODEL_IDS,
   consts: {
     tilePx: TILE_PX,
@@ -90,8 +93,18 @@ export async function registerRoutes(app: FastifyInstance, store: WorldStore): P
   app.get('/studio/api/health', async () => ({ ok: true, dataFile: store.dataFile }));
 
   app.get('/studio/api/state', async () => {
-    const state = store.load();
-    return { state, dataFile: store.dataFile, backups: store.listBackups() };
+    const r = store.loadWithMigration();
+    // 并入 APK 导入的装饰目录（.data/props.json），地图编辑器能直接引用
+    const custom = readCustomProps();
+    const props = [...r.state.catalogs.props];
+    for (const p of custom) {
+      if (!props.some(x => Number(x.id) === Number(p.id))) props.push(p);
+    }
+    r.state.catalogs.props = props;
+    return {
+      state: r.state, dataFile: store.dataFile, backups: store.listBackups(),
+      migrated: r.migrated, migrationWarnings: r.warnings,
+    };
   });
 
   app.get('/studio/api/meta', async () => meta());
@@ -136,7 +149,7 @@ export async function registerRoutes(app: FastifyInstance, store: WorldStore): P
   });
 
   app.post<{ Body: Body }>('/studio/api/import', async (req, reply) => {
-    const state = req.body?.state as WorldState | undefined;
+    const state = req.body?.state as WorldV2 | undefined;
     const result = validateWorld(state);
     return reply.code(result.ok ? 200 : 400).send({ ...result, state });
   });
@@ -167,6 +180,61 @@ export async function registerRoutes(app: FastifyInstance, store: WorldStore): P
       } catch (e) { return reply.code(502).send({ error: (e as Error).message }); }
     },
   );
+
+  // ── APK 资源包 ──
+  app.get('/studio/api/resources', async () => ({
+    packs: listPacks(),
+    resourcesDir: config.resourcesDir,
+  }));
+
+  app.post<{ Body: { path?: string; name?: string } }>('/studio/api/resources/import', async (req, reply) => {
+    try {
+      const apkPath = String(req.body?.path ?? '').trim();
+      if (!apkPath) return reply.code(400).send({ error: '缺少 APK 路径' });
+      const pack = await importApkPath(apkPath, req.body?.name);
+      return { pack, packs: listPacks() };
+    } catch (e) {
+      return reply.code(400).send({ error: (e as Error).message });
+    }
+  });
+
+  app.post('/studio/api/resources/import-upload', async (req, reply) => {
+    try {
+      const name = decodeURIComponent(String(req.headers['x-apk-name'] ?? 'upload.apk'));
+      if (!Buffer.isBuffer(req.body)) return reply.code(415).send({ error: '需要 application/octet-stream 请求体' });
+      const pack = await importApkBuffer(req.body, name);
+      return { pack, packs: listPacks() };
+    } catch (e) {
+      return reply.code(400).send({ error: (e as Error).message });
+    }
+  });
+
+  app.delete<{ Params: { id: string } }>('/studio/api/resources/:id', async (req, reply) => {
+    if (!deletePack(req.params.id)) return reply.code(404).send({ error: '资源包不存在' });
+    return { deleted: true, packs: listPacks() };
+  });
+
+  app.post<{ Body: { packId?: string; file?: string } }>('/studio/api/resources/prop', async (req, reply) => {
+    try {
+      const r = reuseProp(String(req.body?.packId ?? ''), String(req.body?.file ?? ''));
+      return { reused: r, props: [...PROP_CATALOG, ...readCustomProps()] };
+    } catch (e) {
+      return reply.code(400).send({ error: (e as Error).message });
+    }
+  });
+
+  app.post<{ Body: { packId?: string; file?: string; tileId?: number } }>('/studio/api/resources/tile', async (req, reply) => {
+    try {
+      const r = reuseTileResource(
+        String(req.body?.packId ?? ''),
+        String(req.body?.file ?? ''),
+        Number(req.body?.tileId),
+      );
+      return { resource: r };
+    } catch (e) {
+      return reply.code(400).send({ error: (e as Error).message });
+    }
+  });
 
   app.post('/studio/api/ops/test', async () => runGameTests());
 

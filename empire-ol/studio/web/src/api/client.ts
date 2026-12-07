@@ -1,12 +1,12 @@
 import type {
-  AssetListing, BackupEntry, PreviewR13, PreviewR90, StudioMeta,
-  TestRunResult, ValidationResult, WorldState,
+  AssetListing, BackupEntry, PreviewR13, PreviewR90, PropCatalogEntry, ResourcePack,
+  ReusedProp, ReusedTileResource, StudioMeta, TestRunResult, ValidationResult, WorldV2,
 } from '@empire/studio-shared';
 
 const BASE = '/studio/api';
 
 export interface StateResponse {
-  state: WorldState;
+  state: WorldV2;
   dataFile: string;
   backups: BackupEntry[];
 }
@@ -14,17 +14,32 @@ export interface StateResponse {
 export interface SaveResponse extends ValidationResult {
   saved: boolean;
   backup?: string | null;
-  state?: WorldState;
+  state?: WorldV2;
 }
 
 export interface RestoreResponse extends ValidationResult {
   restored: boolean;
-  state?: WorldState;
+  state?: WorldV2;
   backup?: string | null;
 }
 
 export interface ImportResponse extends ValidationResult {
-  state: WorldState;
+  state: WorldV2;
+}
+
+export interface ResourceListResponse {
+  packs: ResourcePack[];
+  resourcesDir: string;
+}
+
+export interface ResourceImportResponse {
+  pack: ResourcePack;
+  packs: ResourcePack[];
+}
+
+export interface ReusePropResponse {
+  reused: ReusedProp;
+  props: PropCatalogEntry[];
 }
 
 export interface BackupResponse {
@@ -62,9 +77,9 @@ export const api = {
   meta: () => request<StudioMeta>('meta'),
   assets: () => request<AssetListing>('assets'),
 
-  validate: (state: WorldState) => post<ValidationResult>('validate', { state }),
-  save: (state: WorldState) => post<SaveResponse>('save', { state }),
-  importState: (state: WorldState) => post<ImportResponse>('import', { state }),
+  validate: (state: WorldV2) => post<ValidationResult>('validate', { state }),
+  save: (state: WorldV2) => post<SaveResponse>('save', { state }),
+  importState: (state: WorldV2) => post<ImportResponse>('import', { state }),
 
   backup: () => post<BackupResponse>('backup'),
   backups: () => request<{ backups: BackupEntry[] }>('backups'),
@@ -74,6 +89,30 @@ export const api = {
     request<PreviewR13>(`preview/r13?map=${map}&pid=${pid}`),
   previewR90: (map: number, pid = 9001) =>
     request<PreviewR90>(`preview/r90?map=${map}&pid=${pid}`),
+
+  resources: () => request<ResourceListResponse>('resources'),
+  importResourcesPath: (apkPath: string, name?: string) =>
+    post<ResourceImportResponse>('resources/import', { path: apkPath, name }),
+  deleteResourcePack: (id: string) =>
+    request<{ deleted: boolean; packs: ResourcePack[] }>(`resources/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  reuseResourceProp: (packId: string, file: string) =>
+    post<ReusePropResponse>('resources/prop', { packId, file }),
+  reuseResourceTile: (packId: string, file: string, tileId: number) =>
+    post<{ resource: ReusedTileResource }>('resources/tile', { packId, file, tileId }),
+
+  async uploadApk(file: File): Promise<ResourceImportResponse> {
+    const res = await fetch(`${BASE}/resources/import-upload`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'x-apk-name': encodeURIComponent(file.name),
+      },
+      body: file,
+    });
+    const data = await res.json();
+    if (!res.ok) throw new ApiError((data as { error?: string }).error || `HTTP ${res.status}`, res.status, data);
+    return data as ResourceImportResponse;
+  },
 
   runTests: () => post<TestRunResult>('ops/test'),
   restartGameServer: () => post<{ restarted: boolean; reason?: string }>('ops/restart'),

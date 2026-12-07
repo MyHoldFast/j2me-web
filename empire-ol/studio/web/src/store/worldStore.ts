@@ -1,27 +1,34 @@
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
-import type { GameMap, PlaceKind, WorldState } from '@empire/studio-shared';
-import { createMapFrom, nextId } from '@empire/studio-shared';
+import type {
+  ContentCatalog, GameMapV2, PlaceKind, WorldV2,
+} from '@empire/studio-shared';
+import { createMapV2From, nextId } from '@empire/studio-shared';
+
+export type { PlaceKind };
 
 export interface StudioStore {
-  world: WorldState | null;
+  world: WorldV2 | null;
   mapIndex: number;
   brush: number;
   erase: boolean;
   place: PlaceKind | null;
+  placeRef: number | null;
   dirty: boolean;
 
-  init: (world: WorldState) => void;
-  replaceWorld: (world: WorldState) => void;
+  init: (world: WorldV2) => void;
+  replaceWorld: (world: WorldV2) => void;
   markSaved: () => void;
   selectMap: (index: number) => void;
-  updateMap: (recipe: (map: GameMap) => void) => void;
+  updateWorld: (recipe: (world: WorldV2) => void) => void;
+  updateMap: (recipe: (map: GameMapV2) => void) => void;
+  updateCatalog: (recipe: (catalog: ContentCatalog) => void) => void;
   addMap: () => void;
   duplicateMap: (index: number) => void;
   deleteMap: (index: number) => void;
   setBrush: (value: number) => void;
   setErase: (value: boolean) => void;
-  setPlace: (kind: PlaceKind | null) => void;
+  setPlace: (kind: PlaceKind | null, ref?: number | null) => void;
 }
 
 export const useWorldStore = create<StudioStore>()(
@@ -31,6 +38,7 @@ export const useWorldStore = create<StudioStore>()(
     brush: 0,
     erase: false,
     place: null,
+    placeRef: null,
     dirty: false,
 
     init: world => set(state => {
@@ -39,6 +47,7 @@ export const useWorldStore = create<StudioStore>()(
       state.brush = 0;
       state.erase = false;
       state.place = null;
+      state.placeRef = null;
       state.dirty = false;
     }),
 
@@ -55,6 +64,12 @@ export const useWorldStore = create<StudioStore>()(
       state.place = null;
     }),
 
+    updateWorld: recipe => set(state => {
+      if (!state.world) return;
+      recipe(state.world);
+      state.dirty = true;
+    }),
+
     updateMap: recipe => set(state => {
       const map = state.world?.maps[state.mapIndex];
       if (!map) return;
@@ -62,10 +77,16 @@ export const useWorldStore = create<StudioStore>()(
       state.dirty = true;
     }),
 
+    updateCatalog: recipe => set(state => {
+      if (!state.world) return;
+      recipe(state.world.catalogs);
+      state.dirty = true;
+    }),
+
     addMap: () => set(state => {
       const base = state.world?.maps[state.mapIndex];
       if (!state.world || !base) return;
-      const map = createMapFrom(base, nextId(state.world.maps));
+      const map = createMapV2From(base, nextId(state.world.maps));
       state.world.maps.push(map);
       state.mapIndex = state.world.maps.length - 1;
       state.dirty = true;
@@ -92,14 +113,17 @@ export const useWorldStore = create<StudioStore>()(
 
     setBrush: value => set(state => { state.brush = value; }),
     setErase: value => set(state => { state.erase = value; }),
-    setPlace: kind => set(state => { state.place = kind; }),
+    setPlace: (kind, ref) => set(state => {
+      state.place = kind;
+      state.placeRef = ref ?? state.placeRef;
+    }),
   })),
 );
 
-export function useCurrentMap(): GameMap | null {
+export function useCurrentMap(): GameMapV2 | null {
   return useWorldStore(state => state.world?.maps[state.mapIndex] ?? null);
 }
 
-export function useMapList(): GameMap[] {
+export function useMapList(): GameMapV2[] {
   return useWorldStore(state => state.world?.maps ?? []);
 }

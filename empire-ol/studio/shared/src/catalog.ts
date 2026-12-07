@@ -18,7 +18,7 @@ export const PROP_CATALOG: PropCatalogEntry[] = [
   { id: 9001, w: 88, h: 72, kind: 'building', desc: '建筑群(风车+矿车) [spr 11163]', files: ['real_building.png'] },
   { id: 9002, w: 48, h: 64, kind: 'chest', desc: '资源宝箱 [spr 11164]', files: ['real_chest.png'] },
   { id: 9003, w: 40, h: 46, kind: 'castle', desc: '城堡图标 [icon_castle]', files: ['real_castle.png'] },
-  { id: 9004, w: 104, h: 80, kind: 'gate', desc: '金色传送门 [spr 11176]', files: ['real_gate.png'] },
+  { id: 9004, w: 104, h: 80, kind: 'gate', desc: '金色传送门 [spr 11176，4 帧脉冲动画]', files: ['real_gate_1.png', 'real_gate_2.png', 'real_gate_3.png', 'real_gate_4.png'] },
   { id: 9005, w: 90, h: 95, kind: 'monster', desc: '巨龙 [spr 18755]', files: ['real_monster.png'] },
   {
     id: 9006, w: 14, h: 16, kind: 'gem', desc: '宝石(4色) [spr 513-516]',

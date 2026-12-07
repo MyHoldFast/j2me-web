@@ -1,4 +1,4 @@
-import type { PreviewR13, PreviewR90, WorldState } from '@empire/studio-shared';
+import type { PreviewR13, PreviewR90, WorldV2 } from '@empire/studio-shared';
 import { config } from './config.js';
 
 async function fetchGame(query: string, timeoutMs = 5000): Promise<Buffer> {
@@ -27,20 +27,21 @@ export async function previewR13(map: string, b: string, pid: string): Promise<P
     hex: buf.subarray(0, 256).toString('hex'),
     head: {
       mapId: buf.readInt32BE(5),
-      x: buf.readInt32BE(25),
-      y: buf.readInt32BE(29),
-      dir: buf.readInt32BE(33),
-      flags: buf.readInt32BE(37),
+      x: buf.readInt32BE(17),
+      y: buf.readInt32BE(21),
+      dir: buf.readInt32BE(25),
+      flags: buf.readInt32BE(29),
     },
   };
 }
 
-export async function previewR90(map: string, pid: string, state: WorldState): Promise<PreviewR90> {
+export async function previewR90(map: string, pid: string, state: WorldV2): Promise<PreviewR90> {
   const buf = await fetchGame(`r=90&pid=${encodeURIComponent(pid)}&map=${encodeURIComponent(map)}&type=1`);
   return {
     cmd: 'r90', bytes: buf.length, hex: buf.toString('hex'),
     maps: (state.maps ?? []).map(m => ({
-      id: m.id, name: m.name, x: m.mapX, y: m.mapY, lv: [m.levelMin, m.levelMax] as [number, number],
+      id: m.id, name: m.name, x: m.world?.x ?? 0, y: m.world?.y ?? 0,
+      lv: [m.world?.levelMin ?? 1, m.world?.levelMax ?? 10] as [number, number],
     })),
   };
 }

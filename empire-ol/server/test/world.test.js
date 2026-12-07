@@ -110,3 +110,55 @@ test('第二张地图有独立 NPC 与装饰', () => {
   assert.ok(m2.props.length > 0);
   assert.ok(w.propResources(m2).length > 0);
 });
+
+test('V2 内容模型：全局实体 + 地图引用展开为运行时地图', () => {
+  const dir = tmp();
+  const v2 = {
+    version: 2,
+    catalogs: {
+      tiles: [{ id: 399, cols: 7, rows: 2, kind: 'grass' }],
+      props: [{ id: 9004, w: 104, h: 80, kind: 'gate', desc: '门', files: ['real_gate_1.png'] }],
+      npcs: [{ id: 8002, name: '长者', sprite: 212, kind: 0, dialogue: { g: '你好' } }],
+      objects: [],
+      monsters: [{ id: 5001, name: '狼', bz: 401, level: 2, hp: 30, shorts: [] }],
+      monsterGroups: [{ id: 1, members: [{ id: 5001 }] }],
+      items: [{ id: 101, name: '药' }],
+      equipment: [],
+      skills: [],
+      shops: [{ id: 1, name: '店', mapId: 1, items: [{ itemId: 101, price: 5, count: 2 }] }],
+      portals: [{ id: 1, name: '门', gatePropId: 9004, animation: 'pulse' }],
+    },
+    maps: [{
+      id: 1, name: '测试', width: 6, height: 6,
+      tiles: [{ id: 399, cols: 7, rows: 2 }],
+      grid: Array.from({ length: 6 }, () => Array(6).fill(0)),
+      entry: { x: 48, y: 48, dir: 0 }, world: { x: 1, y: 2, levelMin: 1, levelMax: 5 },
+      placements: {
+        npcs: [{ npcId: 8002, x: 24, y: 24 }],
+        objects: [{ kind: 'npc', refId: 8002, x: 3, y: 3 }],
+        mobs: [{ instanceId: 1, groupId: 1, x: 4, y: 4, range: 1, model: 401 }],
+        props: [],
+        portals: [{ portalId: 1, x: 2, y: 2, targetMapId: 2, targetX: 96, targetY: 96 }],
+      },
+    }, {
+      id: 2, name: '第二图', width: 6, height: 6,
+      tiles: [{ id: 399, cols: 7, rows: 2 }],
+      grid: Array.from({ length: 6 }, () => Array(6).fill(0)),
+      entry: { x: 96, y: 96, dir: 0 }, world: { x: 2, y: 2, levelMin: 1, levelMax: 5 },
+      placements: { npcs: [], objects: [], mobs: [], props: [], portals: [] },
+    }],
+    playerDefaults: { inventory: [{ id: 101, name: '药', slot: 0, n: 1 }] },
+  };
+  fs.writeFileSync(path.join(dir, 'world.json'), JSON.stringify(v2, null, 2));
+  const w = new WorldStore(dir);
+  const m = w.getMap(1);
+  assert.equal(m.npcs[0].name, '长者');
+  assert.equal(m.bas[0].b, 0, 'NPC ba 必须是 b=0');
+  assert.equal(m.mobs[0].sprite, 401);
+  assert.equal(m.shopItems[0].v1, 5, '商店价格来自 ShopRef');
+  assert.equal(m.inventory[0].id, 101, '玩家初始背包来自 playerDefaults');
+  assert.equal(m.portals[0].targetMapId, 2);
+  assert.ok(m.props.some(p => p.id === 9004 && p.gx === 2 && p.gy === 2), '传送门自动补 gate');
+  assert.equal(w.portalAt(1, 48, 48).targetMapId, 2);
+  assert.equal(w.portalAt(1, 24, 24), null);
+});

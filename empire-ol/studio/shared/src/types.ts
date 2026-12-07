@@ -53,6 +53,12 @@ export interface Mob {
   [key: string]: unknown;
 }
 
+/** bit20 下发的地面/装饰 PNG：id 与 co 的 tile 资源 id 对应。 */
+export interface MapResource {
+  id: number;
+  file: string;
+}
+
 export interface PropPlacement {
   /** 资源 id，见 PROP_CATALOG */
   id: number;
@@ -144,6 +150,7 @@ export interface GameMap {
   bas: BaObject[];
   mobs: Mob[];
   props: PropPlacement[];
+  resources?: MapResource[];
   monsterGroups: MonsterGroup[];
   monsterDefs: MonsterDef[];
   inventory: Item[];
@@ -177,7 +184,7 @@ export interface ValidationResult {
   warnings: ValidationIssue[];
 }
 
-export type PlaceKind = 'npc' | 'mob' | 'prop';
+export type PlaceKind = 'npc' | 'object' | 'mob' | 'prop' | 'portal';
 
 export interface StudioMeta {
   tiles: TileGroup[];
@@ -237,6 +244,41 @@ export interface PreviewR90 {
   bytes: number;
   hex: string;
   maps: Array<{ id: number; name: string; x: number; y: number; lv: [number, number] }>;
+}
+
+export type ResourceCategory =
+  | 'tile' | 'sprite' | 'monster' | 'character' | 'item' | 'map' | 'ui' | 'audio' | 'misc';
+
+export interface ResourceEntry {
+  /** 包内扁平文件名（也是 URL 的一段） */
+  file: string;
+  /** APK 内原始路径 */
+  path: string;
+  category: ResourceCategory;
+  bytes: number;
+  width?: number;
+  height?: number;
+}
+
+export interface ResourcePack {
+  id: string;
+  name: string;
+  source: string;
+  createdAt: string;
+  count: number;
+  categories: Partial<Record<ResourceCategory, number>>;
+  entries: ResourceEntry[];
+}
+
+export interface ReusedProp {
+  id: number;
+  file: string;
+  entry: PropCatalogEntry;
+}
+
+export interface ReusedTileResource {
+  id: number;
+  file: string;
 }
 
 export interface TestRunResult {

@@ -11,6 +11,11 @@ export async function buildApp(): Promise<FastifyInstance> {
     bodyLimit: 32 * 1024 * 1024,
   });
 
+  // APK 上传：原始二进制
+  app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_req, body, done) => {
+    done(null, body);
+  });
+
   const store = new WorldStore(config.worldFile, config.backupDir);
   await registerRoutes(app, store);
 
@@ -31,6 +36,13 @@ export async function buildApp(): Promise<FastifyInstance> {
       maxAge: '1d',
     });
   }
+  if (!fs.existsSync(config.resourcesDir)) fs.mkdirSync(config.resourcesDir, { recursive: true });
+  await app.register(fastifyStatic, {
+    root: config.resourcesDir,
+    prefix: '/studio/assets/resources/',
+    decorateReply: false,
+    maxAge: '1d',
+  });
 
   // ── React 构建产物 ──
   if (fs.existsSync(config.webDist)) {

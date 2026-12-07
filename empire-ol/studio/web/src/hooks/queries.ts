@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { WorldState } from '@empire/studio-shared';
+import type { WorldV2 } from '@empire/studio-shared';
 import { api } from '@/api/client';
 
 export function useStateQuery() {
@@ -29,13 +29,13 @@ export function useAssetsQuery(enabled = true) {
 }
 
 export function useValidateMutation() {
-  return useMutation({ mutationFn: (state: WorldState) => api.validate(state) });
+  return useMutation({ mutationFn: (state: WorldV2) => api.validate(state) });
 }
 
 export function useSaveMutation() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (state: WorldState) => api.save(state),
+    mutationFn: (state: WorldV2) => api.save(state),
     onSuccess: r => {
       if (r.saved) void qc.invalidateQueries({ queryKey: ['studio', 'state'] });
     },
@@ -53,7 +53,7 @@ export function useRestoreMutation() {
 }
 
 export function useImportMutation() {
-  return useMutation({ mutationFn: (state: WorldState) => api.importState(state) });
+  return useMutation({ mutationFn: (state: WorldV2) => api.importState(state) });
 }
 
 export function useTestMutation() {
@@ -70,4 +70,51 @@ export function usePreviewR13Mutation() {
 
 export function usePreviewR90Mutation() {
   return useMutation({ mutationFn: (map: number) => api.previewR90(map) });
+}
+
+export function useResourcesQuery() {
+  return useQuery({
+    queryKey: ['studio', 'resources'],
+    queryFn: api.resources,
+    staleTime: 30_000,
+  });
+}
+
+export function useImportResourcesMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ path, name }: { path: string; name?: string }) => api.importResourcesPath(path, name),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['studio', 'resources'] }); },
+  });
+}
+
+export function useUploadApkMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => api.uploadApk(file),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['studio', 'resources'] }); },
+  });
+}
+
+export function useDeleteResourcePackMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.deleteResourcePack(id),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['studio', 'resources'] }); },
+  });
+}
+
+export function useReusePropMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ packId, file }: { packId: string; file: string }) => api.reuseResourceProp(packId, file),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['studio', 'meta'] }); },
+  });
+}
+
+export function useReuseTileMutation() {
+  return useMutation({
+    mutationFn: ({ packId, file, tileId }: { packId: string; file: string; tileId: number }) =>
+      api.reuseResourceTile(packId, file, tileId),
+  });
 }

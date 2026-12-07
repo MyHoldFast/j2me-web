@@ -1,4 +1,5 @@
 import type { GameMap, BaObject, Mob, MonsterDef, MonsterGroup, PropPlacement } from './types';
+import type { GameMapV2 } from './v2';
 import { TILE_PX } from './catalog';
 
 export function createBaObject(id: number, x: number, y: number): BaObject {
@@ -44,6 +45,24 @@ export function createMapFrom(base: GameMap, id: number): GameMap {
   map.monsterDefs = [];
   map.entry = { x: TILE_PX * 2, y: TILE_PX * 2, dir: 0 };
   map.spawn = { ...map.entry };
+  return map;
+}
+
+/** V2 地图模板：只保留地形/属性，清空摆放与引用。 */
+export function createMapV2From(base: GameMapV2, id: number): GameMapV2 {
+  const map: GameMapV2 = structuredClone(base);
+  map.id = id;
+  map.name = `新地图 ${id}`;
+  map.world = {
+    x: (base.world?.x ?? 0) + 30,
+    y: (base.world?.y ?? 0) + 30,
+    levelMin: base.world?.levelMin ?? 1,
+    levelMax: base.world?.levelMax ?? 10,
+  };
+  map.placements = { npcs: [], objects: [], mobs: [], props: [], portals: [] };
+  map.entry = { x: TILE_PX * 2, y: TILE_PX * 2, dir: 0 };
+  map.spawn = { ...map.entry };
+  map.legacy = {};
   return map;
 }
 

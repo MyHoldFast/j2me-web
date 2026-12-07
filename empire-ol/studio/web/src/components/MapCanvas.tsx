@@ -1,18 +1,19 @@
 import { useEffect, useRef } from 'react';
-import type { GameMap, PlaceKind } from '@empire/studio-shared';
+import type { ContentCatalog, GameMapV2, PlaceKind } from '@empire/studio-shared';
 import { TILE_KIND_COLORS, tokens } from '@/theme/tokens';
 
 const CELL = tokens.layout.canvasCell;
 
 interface MapCanvasProps {
-  map: GameMap;
+  map: GameMapV2;
+  catalog: ContentCatalog;
   zoom?: number;
   place: PlaceKind | null;
   onPaint: (x: number, y: number) => void;
   onPlace: (x: number, y: number, keep: boolean) => void;
 }
 
-function tileColor(map: GameMap, index: number): string {
+function tileColor(map: GameMapV2, index: number): string {
   let base = 0;
   for (const t of map.tiles ?? []) {
     const count = Math.max(1, (t.cols || 1) * (t.rows || 1));
@@ -34,7 +35,7 @@ function shade(hex: string, amount: number): string {
   return `rgb(${r},${g},${b})`;
 }
 
-export function MapCanvas({ map, zoom = 1, place, onPaint, onPlace }: MapCanvasProps) {
+export function MapCanvas({ map, catalog, zoom = 1, place, onPaint, onPlace }: MapCanvasProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const painting = useRef(false);
 
@@ -65,17 +66,35 @@ export function MapCanvas({ map, zoom = 1, place, onPaint, onPlace }: MapCanvasP
     }
 
     const label = (x: number, y: number, text: string, color: string) => {
-      const w = Math.max(30, Math.min(cell, 54));
-      ctx.fillStyle = 'rgba(0,0,0,.6)';
+      const w = Math.max(30, Math.min(cell, 58));
+      ctx.fillStyle = 'rgba(0,0,0,.62)';
       ctx.fillRect(x * cell + 1, y * cell + 1, w, 13);
       ctx.fillStyle = color;
       ctx.font = '10px sans-serif';
-      ctx.fillText(text.slice(0, 6), x * cell + 3, y * cell + 11);
+      ctx.fillText(text.slice(0, 7), x * cell + 3, y * cell + 11);
     };
 
-    for (const b of map.bas ?? []) label(Number(b.x), Number(b.y), b.name || 'NPC', TILE_KIND_COLORS.npc);
-    for (const m of map.mobs ?? []) label(Number(m.x), Number(m.y), m.name || 'MOB', TILE_KIND_COLORS.monster);
-    for (const p of map.props ?? []) label(Number(p.gx), Number(p.gy), '装饰', TILE_KIND_COLORS.prop);
+    for (const o of map.placements.objects ?? []) {
+      const def = o.kind === 'npc'
+        ? catalog.npcs.find(n => Number(n.id) === Number(o.refId))
+        : catalog.objects.find(n => Number(n.id) === Number(o.refId));
+      label(Number(o.x), Number(o.y), def?.name || (o.kind === 'npc' ? 'NPC' : '物件'), TILE_KIND_COLORS.npc);
+    }
+    for (const m of map.placements.mobs ?? []) {
+      const g = catalog.monsterGroups.find(x => Number(x.id) === Number(m.groupId));
+      const def = g ? catalog.monsters.find(d => Number(d.id) === Number(g.members?.[0]?.id)) : null;
+      label(Number(m.x), Number(m.y), def?.name || `组${m.groupId}`, TILE_KIND_COLORS.monster);
+    }
+    for (const p of map.placements.props ?? []) {
+      const def = catalog.props.find(x => Number(x.id) === Number(p.propId));
+      label(Number(p.gx), Number(p.gy), def?.kind === 'gate' ? '门' : '装饰', TILE_KIND_COLORS.prop);
+    }
+    for (const portal of map.placements.portals ?? []) {
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(portal.x * cell + 2, portal.y * cell + 2, cell - 4, cell - 4);
+      label(portal.x, portal.y, `门→${portal.targetMapId}`, '#ffd166');
+    }
 
     if (map.entry) {
       const ex = Math.floor(Number(map.entry.x) / CELL);
@@ -84,7 +103,7 @@ export function MapCanvas({ map, zoom = 1, place, onPaint, onPlace }: MapCanvasP
       ctx.lineWidth = 2;
       ctx.strokeRect(ex * cell + 1, ey * cell + 1, cell - 2, cell - 2);
     }
-  }, [map, zoom]);
+  }, [map, catalog, zoom]);
 
   const cellFromEvent = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = ref.current;
