@@ -6,6 +6,9 @@ import { makeCapture } from './capture.js';
 import { parseParams, describeRequest } from './codec.js';
 import { handle, register, setFallback } from './router.js';
 import { getPatchedJar } from './jar-service.js';
+import { world } from './world.js';
+import { sessions } from './sessions.js';
+import { battles } from './battle.js';
 import {
   handleStringTable, handleLogin, handleMainLogin,
   handleHeartbeat, handleMap, handleMerchant, handleNoticeText, handlePList, handleGeneric, handleServerList, handleCreatePlayer,
@@ -132,6 +135,29 @@ export function createServer(config = loadConfig()) {
         res.writeHead(500, { 'Access-Control-Allow-Origin': '*' });
         res.end(String(e.message));
       }
+      return;
+    }
+
+    // ── 调试状态：/debug/state（本地联调用，便于确认服务端坐标/会话/战斗）──
+    if (pathname === '/debug/state') {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+      res.end(JSON.stringify({
+        spawn: world?.getMap(1)?.spawn,
+        sessions: [...(sessions?.byPid?.entries?.() || [])].map(([pid, s]) => ({ pid, ...s })),
+        battles: [...(battles?.sessions?.entries?.() || [])].map(([pid, b]) => ({
+          pid, round: b.round, finished: b.finished, victory: b.victory,
+          createdAt: b.createdAt, lastActivityAt: b.lastActivityAt,
+          player: b.player?.hp, monsters: b.monsters?.map(m => ({ slot: m.slot, hp: m.hp })),
+        })),
+        now: Date.now(),
+      }, null, 2));
+      return;
+    }
+
+    // 创作台是独立前后端（studio/，默认 :8920），游戏服务端不承载它的页面与 API。
+    if (pathname.startsWith('/studio')) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('创作台是独立服务：cd studio && npm run start → http://127.0.0.1:8920/studio/');
       return;
     }
 

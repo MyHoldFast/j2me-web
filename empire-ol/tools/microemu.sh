@@ -116,12 +116,35 @@ else
 fi
 
 # ---- 多语言自动应用（幂等：译文没改时替换 0 条，秒完成）----
-# 译文统一放 analysis/i18n-zh.json，改完译文直接重跑本脚本即可，无需手动执行 localize
-if [ "$GAME_JAR" = "$ROOT/build/empire-zh-local.jar" ] && [ -f "$ROOT/analysis/i18n-zh.json" ]; then
-  echo "=== 2.5 应用多语言配置（幂等） ==="
-  node "$ROOT/tools/localize.mjs" --apply "$ROOT/analysis/i18n-zh.json" "$GAME_JAR" \
-    || echo "  ⚠ 多语言应用失败，继续用现有 JAR"
+# ★ 统一用 tools/i18n-client.json（和站点部署同一份映射）。
+#   以前这里只给 build/empire-zh-local.jar 应用 analysis/i18n-zh.json（仅 6 条），
+#   导致 MicroEmulator 里 HandlerUI 设置页（Network Settings / Save / Exit …）
+#   仍是英文。现在对任何 JAR 都先打补丁到临时副本，不改原文件。
+TMPI="$(mktemp -t emu-i18n).jar"
+if node "$ROOT/tools/patch-i18n.mjs" "$GAME_JAR" "$TMPI" >/dev/null 2>&1; then
+  echo "=== 2.5 已应用中文文案（tools/i18n-client.json） ==="
+  GAME_JAR="$TMPI"
+else
+  rm -f "$TMPI"
+  echo "  ⚠ 汉化补丁失败，继续使用原 JAR"
 fi
+
+# ★ 移动队列非空时立刻发 r=12：客户端原本 10 秒才上传一次移动，
+#   服务端碰撞判定会严重滞后（玩家走过去好几格后才开战）。
+TMPS="$(mktemp -t emu-send).jar"
+if node "$ROOT/tools/patch-auto-send.mjs" "$GAME_JAR" "$TMPS" >/dev/null 2>&1; then
+  echo "=== 2.6 已应用移动即时上传（碰撞开战不再滞后） ==="
+  GAME_JAR="$TMPS"
+else
+  rm -f "$TMPS"
+  echo "  ⚠ 移动即时上传补丁失败，继续使用原 JAR"
+fi
+
+# 注意：不再打 patch-npc-visible。
+# ba.f()/ai.ag() 里「交互或攻击后 e() 隐藏 1000 帧」是原作逻辑：
+#   - 怪物 b=3 → 战斗结束/攻击后消失，约 50s 后原地重生（原版行为，用户实测确认）
+#   - NPC  b=0 → ba.f():291 的 `ba3.b != 3` 短路，不触发 e()，对话后常驻
+# 用内容字段区分即可，不需要改客户端字节码。
 
 CP="$CACHE/microemu-cldc.jar:$CACHE/microemu-midp.jar:$CACHE/microemu-javase.jar:$CACHE/microemu-javase-swing.jar:$CACHE/asm3.jar:$CACHE/microemu-jsr-120.jar:$CACHE/microemu-jsr-135.jar:$CACHE/microemu-jsr-75.jar"
 

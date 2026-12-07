@@ -51,8 +51,8 @@ export class AccountStore {
   // 返回 { ok, uid, key, created, error }
   findOrCreate(un, pwd) {
     const name = String(un || '').trim();
-    if (!name) return { ok: false, error: 'Empty username' };
-    if (!pwd) return { ok: false, error: 'Empty password' };
+    if (!name) return { ok: false, error: '账号不能为空' };
+    if (!pwd) return { ok: false, error: '密码不能为空' };
 
     const now = Date.now();
     const existing = this.state.accounts[name];
@@ -60,7 +60,7 @@ export class AccountStore {
     if (existing) {
       const h = AccountStore.#hash(pwd, existing.salt);
       if (h !== existing.pwdHash) {
-        return { ok: false, error: 'Password error', code: -104 };
+        return { ok: false, error: '密码错误', code: -104 };
       }
       existing.lastLoginAt = now;
       // 每次登录换新的 session key
@@ -103,9 +103,9 @@ export class AccountStore {
 
   createPlayer(uid, name, attrs = {}) {
     const n = String(name || '').trim();
-    if (!n) return { ok: false, error: 'Empty name' };
+    if (!n) return { ok: false, error: '角色名不能为空' };
     if (this.state.players.some(p => p.name === n)) {
-      return { ok: false, error: 'Role name has been used', code: -107 };
+      return { ok: false, error: '角色名已被使用', code: -107 };
     }
     const p = {
       ...attrs,   // 种族/性别/职业/造型（r=63 的 d 参数解析结果）
@@ -118,6 +118,15 @@ export class AccountStore {
     this.state.players.push(p);
     this.#save();
     return { ok: true, player: p };
+  }
+
+  // 战斗/任务等系统回写角色状态（HP/经验/金币/背包/位置）
+  updatePlayer(id, patch = {}) {
+    const p = this.findPlayer(id);
+    if (!p) return null;
+    Object.assign(p, patch);
+    this.#save();
+    return p;
   }
 
   // 调试用

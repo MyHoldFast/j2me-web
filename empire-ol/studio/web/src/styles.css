@@ -1,0 +1,45 @@
+html, body, #root { height: 100%; margin: 0; }
+body {
+  background: #0f1116;
+  color: #e2e6ee;
+  -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #2a3140; border-radius: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+
+.studio-shell { min-height: 100%; }
+.studio-content { padding: 16px; }
+.studio-sider-brand {
+  height: 56px; display: flex; align-items: center; gap: 8px;
+  padding: 0 16px; font-weight: 600; letter-spacing: .02em;
+  border-bottom: 1px solid #2a3140;
+}
+.studio-sider-brand small { color: #8892a6; font-weight: 400; }
+.studio-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 16px; border-bottom: 1px solid #2a3140;
+}
+.studio-header-title { font-size: 16px; font-weight: 600; }
+.studio-page-grid { display: grid; gap: 12px; }
+.map-layout { grid-template-columns: 200px minmax(0, 1fr) 300px; align-items: start; }
+.entity-layout { grid-template-columns: 1fr; }
+.battle-layout { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+.publish-layout { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+
+.map-canvas-wrap { overflow: auto; background: #0a0c10; border: 1px solid #2a3140; border-radius: 8px; padding: 8px; }
+.map-canvas { display: block; image-rendering: pixelated; cursor: crosshair; touch-action: none; }
+.tile-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tile-swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; margin-right: 4px; vertical-align: -1px; }
+.inline-hint { color: #8892a6; font-size: 12px; }
+.mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; white-space: pre-wrap; word-break: break-all; }
+.output-box {
+  background: #0a0c10; border: 1px solid #2a3140; border-radius: 8px;
+  padding: 10px; max-height: 320px; overflow: auto; margin-top: 10px;
+}
+.asset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.asset-cell { background: #1d222d; border: 1px solid #2a3140; border-radius: 8px; padding: 6px; text-align: center; }
+.asset-cell img { max-width: 100%; max-height: 84px; image-rendering: pixelated; }
+.asset-cell span { display: block; color: #8892a6; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-actions { display: flex; gap: 6px; }

@@ -31,6 +31,7 @@ empire-ol/
 │   ├── AndroidManifest.xml     APK 二进制 Manifest
 │   └── update.txt              助手 48 个版本的更新日志
 ├── server/        Node.js 本地兼容服务端（见 RUNBOOK.md）
+├── studio/        独立创作台（React+TS 前端 / Fastify+TS 后端，见 studio/README.md）
 ├── tools/         scan-urls.mjs / patch-jar.mjs
 └── tests/         patch 结果校验
 ```
@@ -45,11 +46,14 @@ empire-ol/
 
 ## 已落地的基础设施
 
-- **本地服务端**：`server/`，Node.js，环境变量配置，请求原样抓包落盘；16 项单测全绿
+- **本地服务端**：`server/`，Node.js，环境变量配置，请求原样抓包落盘
+- **创作工作台**：`studio/`，独立前后端；编辑地图/NPC/怪物/战斗/物品/技能，
+  产出 `server/.data/world.json` 供游戏服务端消费（`studio/README.md`）
 - **JAR patch**：`tools/patch-jar.mjs`（URL 常量）+ `tools/patch-av-static.mjs`（区服表静态初始化）
 - **协议校验**：`tools/verify-response.mjs` 用客户端解析逻辑反向验证响应字节
 - **一键脚本**：`tools/e2e.sh`（patch → 部署 → 校验 → 打印操作指引）
 - **文档**：
+  - `CONTENT.md` **内容填充手册**（world.json 字段速查：地图/NPC/怪物/物品/技能/任务）
   - `RUNBOOK.md` 运行手册、环境变量、风险
   - `PROGRESS.md` 进度总览（已完成 / 未做 / 阻塞）
   - `analysis/protocol-commands.md` 65 个命令表

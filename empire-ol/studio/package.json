@@ -1,0 +1,17 @@
+{
+  "name": "empire-ol-studio",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": ["web", "server", "shared"],
+  "scripts": {
+    "dev": "concurrently -n server,web -c blue,green \"npm run dev -w @empire/studio-server\" \"npm run dev -w @empire/studio-web\"",
+    "build": "npm run build -w @empire/studio-web",
+    "start": "npm run start -w @empire/studio-server",
+    "typecheck": "npm run typecheck -ws --if-present",
+    "test": "npm run test -w @empire/studio-server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

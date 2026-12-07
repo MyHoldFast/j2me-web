@@ -26,3 +26,12 @@ build/
 # 本地配置（含环境特定地址）
 .env
 .env.local
+
+# 创作台（依赖与构建产物可再生）
+studio/node_modules/
+studio/web/dist/
+
+# 下载的安装包/本地编辑器配置（不入库）
+*.apk
+base.apk.1
+.vscode/

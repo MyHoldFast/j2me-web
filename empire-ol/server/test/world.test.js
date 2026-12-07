@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { WorldStore, TILE_CATALOG, PROP_CATALOG } from '../src/world.js';
+import { mobToBaObject } from '../src/handlers.js';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'world-'));
 
@@ -86,10 +87,26 @@ test('默认状态含两张地图，getMap 按 id 分流', () => {
   assert.ok(m2.grid.length === 12 && m2.grid[0].length === 16);
 });
 
+test('战斗后怪物消失：NPC b=0 常驻，怪物 b=3 由 ba.e() 隐藏', () => {
+  const w = new WorldStore(tmp());
+  for (const map of w.state.maps) {
+    for (const b of map.bas || []) {
+      if (Number(b.kind) === 0) assert.equal(Number(b.b), 0, `${map.name}/${b.name} 是 NPC，b 必须为 0`);
+      if (Number(b.kind) === 1) assert.equal(Number(b.b), 3, `${map.name}/${b.name} 是怪物，b 必须为 3`);
+    }
+  }
+  // 原版逻辑：ba.f()/ai.ag() 只对 b==3 的目标调用 e()（隐藏 1000 帧后重生）。
+  const mobs = w.getMap(1).mobs;
+  assert.ok(mobs.length > 0, '默认地图应有怪物');
+  assert.equal(mobToBaObject(mobs[0], 1).b, 3, '怪物 ba 必须 b=3');
+});
+
 test('第二张地图有独立 NPC 与装饰', () => {
   const w = new WorldStore(tmp());
   const m2 = w.getMap(2);
-  assert.ok(m2.npcs.some(n => n.name === '荒村长者'));
+  assert.ok(m2.npcs.some(n => n.name === '守林人'));
+  assert.ok(m2.bas.some(b => b.name === '守林人'));
+  assert.ok(m2.mobs.some(m => m.groupId === 3));
   assert.ok(m2.props.length > 0);
   assert.ok(w.propResources(m2).length > 0);
 });

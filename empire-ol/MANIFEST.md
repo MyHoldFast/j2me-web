@@ -1225,7 +1225,7 @@ arenaDetail / rank52 / marriageInfo / marriageList / battleNpcs / battleStart`�
 
 ### 31.5 验证
 
-- `server/test/protocol.test.js`：**111/111**，每条新响应都按客户端读取顺序逐字节消费到结尾。
+- `server/test/protocol.test.js`：**134/134**，每条新响应都按客户端读取顺序逐字节消费到结尾。
 - 所有 handler 的响应头 = 请求 r 号，与分发器 case 对齐。
 - 剩余未验证的只是「内容语义」（真实商品/任务/国家文本），协议结构已全。
 

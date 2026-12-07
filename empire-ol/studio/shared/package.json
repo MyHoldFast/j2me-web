@@ -1,0 +1,12 @@
+{
+  "name": "@empire/studio-shared",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc --noEmit -p tsconfig.json" },
+  "dependencies": { "zod": "^3.24.1" },
+  "devDependencies": { "typescript": "~5.6.3" }
+}

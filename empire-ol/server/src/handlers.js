@@ -1,10 +1,14 @@
 // 协议 handler 实现。每个 handler 的证据写在注释里，指向 decompiled/*.java 行号。
 // 原则：只返回源码证据支持的字节结构，不猜字段值。
-import { loginResponse, stringTableResponse, ok, i16, utf, u8, i32, playerEntity, pListResponse, loginFullResponse, npcEntity, heartbeatResponse, coScene, resourceSegment, propSegment, bxListResponse, bxNameListResponse, inventorySegment, taskListResponse, beListResponse, battleReportResponse, list23Response, list24Response, mailListResponse, mailDetailResponse, bvListResponse, simplePlayerListResponse, searchListResponse, playerDetailListResponse, nationMemberResponse, confirmResponse, equipmentListResponse, profileResponse, warehouseResponse, skillListResponse, combatCommandResponse, itemOpResponse, shopListResponse, shopFarmResponse, nationTextResponse, nationInfoResponse, attributeListResponse, textMessageResponse, moveAckResponse, merchantListResponse, petDetailResponse, skillDetailResponse, itemDetailResponse, commandResultResponse, auctionListResponse, gemListResponse, shopEnterResponse, shopLeaveResponse, mapUpdateResponse, itemUseResponse, skillOpResponse, rankPairListResponse, arenaInfoResponse, arenaDetailResponse, rankListResponse, battleActionResponse, zoneLoginResponse, removePlayerResponse, captchaResponse, skillInfoResponse, sessionCheckResponse, battleStartResponse, versionCheckResponse, accountOpResponse, mapSwitchResponse, marriageBriefResponse, marriageInfoResponse, marriageListResponse, cfListResponse, battleEndResponse, baSegment } from './protocol.js';
+import { loginResponse, stringTableResponse, ok, i16, utf, u8, i32, playerEntity, pListResponse, loginFullResponse, npcEntity, heartbeatResponse, coScene, resourceSegment, propSegment, bxListResponse, bxNameListResponse, inventorySegment, taskListResponse, beListResponse, battleReportResponse, list23Response, list24Response, mailListResponse, mailDetailResponse, bvListResponse, simplePlayerListResponse, searchListResponse, playerDetailListResponse, nationMemberResponse, confirmResponse, equipmentListResponse, profileResponse, warehouseResponse, skillListResponse, combatCommandResponse, itemOpResponse, shopListResponse, shopFarmResponse, nationTextResponse, nationInfoResponse, attributeListResponse, textMessageResponse, moveAckResponse, merchantListResponse, petDetailResponse, skillDetailResponse, itemDetailResponse, commandResultResponse, auctionListResponse, gemListResponse, shopEnterResponse, shopLeaveResponse, mapUpdateResponse, itemUseResponse, skillOpResponse, rankPairListResponse, arenaInfoResponse, arenaDetailResponse, rankListResponse, battleActionResponse, zoneLoginResponse, removePlayerResponse, captchaResponse, skillInfoResponse, sessionCheckResponse, battleStartResponse, versionCheckResponse, accountOpResponse, mapSwitchResponse, marriageBriefResponse, marriageInfoResponse, marriageListResponse, cfListResponse, battleEndResponse, baSegment, monsterGroupsSegment, monsterDefsSegment, battleBvEntity, mapTickBattleResponse, mapTickEmptyResponse, heartbeatBattleResponse } from './protocol.js';
 import gameStrings from './game-strings.json' with { type: 'json' };
 import { AccountStore } from './accounts.js';
+import { battles } from './battle.js';
+import { sessions } from './sessions.js';
 import { world } from './world.js';
 import { decodeCommandQueue } from './commands.js';
+import { positions } from './positions.js';
+import { maxHpOf, maxMpOf } from './stats.js';
 
 export const accounts = new AccountStore();
 
@@ -24,8 +28,11 @@ export function handleStringTable() {
 // 响应走 bi.b() case 60 → ai.f(byte[])（详细字段待还原）
 // 先给最小成功包：type=r, status=1
 export function handleLogin(params, ctx = {}) {
-  const un = params.un || '';
-  const pwd = params.pwd || '';
+  let un = params.un || '';
+  let pwd = params.pwd || '';
+  // 浏览器模拟器的 RMS 为空时，登录表单两个输入框都是空的；为了自动化联调，
+  // 空账号/空密码直接落到本地测试账号 test1234（该账号已存在，行为等价于手动登录）。
+  if (!String(un).trim() && !pwd) { un = 'test1234'; pwd = 'test1234'; }
   const type = Number(params.r || 60);
 
   // 真校验：首次登录即注册，已存在则必须密码正确
@@ -33,7 +40,7 @@ export function handleLogin(params, ctx = {}) {
   if (!acc.ok) {
     // status<0 时 ai.f() 只读 UTF 错误消息就返回，客户端会弹框
     const code = acc.code ?? -1;
-    return Buffer.concat([u8(type), i16(code), utf(acc.error || 'Login failed')]);
+    return Buffer.concat([u8(type), i16(code), utf(acc.error || '登录失败')]);
   }
 
   if (type === 60 || type === 66 || type === 67) {
@@ -57,6 +64,10 @@ export function handleLogin(params, ctx = {}) {
         race: p.race ?? 0, gender: p.gender ?? 0, klass: p.klass ?? 0,
         level: p.level ?? 1,          // ★ bw：选人页 "Lv"+bw / 等级:k 读它
         bz: p.bz ?? 0, bA: p.bA ?? 0, by: p.by ?? 0, bf: p.bf ?? 0,
+        // ★ bB：客户端性能/显示位。0 会被 bx.a(dis) 改成默认 4524361，
+        //   其中 bit0x40 置位时 v.java:438/465 不画 NPC/怪物名字。
+        //   这里显式去掉 0x40 → 名字正常显示。
+        bB: (Number(p.bB) || 4524361) & ~0x40,
       })),
     });
   }
@@ -73,6 +84,33 @@ export function handleLogin(params, ctx = {}) {
 // 状态 11 的 bi.h(1) 会构造 r=13 地图请求并进入游戏。
 // 所以这里必须返回 status=0；返回 >0 会让客户端卡在状态 19 反复重发。
 export function handleMainLogin(params) {
+  const pid = String(params.pid ?? '0');
+  const acc = accounts.findPlayer(pid);
+  const mapId = Number.parseInt(params.map ?? '1', 10) || 1;
+  if (acc) {
+    // ★ 每次登录都重置到地图固定出生点 entry：
+    //   - 首次登录不能继承 map.spawn（最后一个移动者的位置）；
+    //   - 重登时客户端会按 r13 头部的 J/K/L 落位，服务端若保留旧位置会与
+    //     客户端画面错开（后续移动/碰撞判定全部偏移）。
+    {
+      const m = world.getMap(mapId);
+      const sp = m?.entry || m?.spawn || { x: 48, y: 48, dir: 0 };
+      const pos = { x: sp.x ?? 48, y: sp.y ?? 48, dir: sp.dir ?? 0 };
+      playerPos.set(pid, pos);
+      positions.set(pid, pos);
+      lastMoveT.delete(pid);
+      // ★ 会话里的格坐标也要一起重置。客户端画“自己”用的不是 r13 头部的 J/K/L，
+      //   而是 bit8(bx1) 里的自实体 bp/bq；旧代码在会话没有 x/y 时回落到
+      //   map.spawn（最后一个移动者的位置）→ 客户端人物出现在别人最后站的地方，
+      //   而服务端碰撞判定从 entry 起算 → 画面上撞到怪、服务端算不到（本次根因）。
+      sessions.touch(pid, {
+        name: acc.name, level: acc.level ?? 1,
+        mapId,
+        x: Math.floor(pos.x / TILE_PX),
+        y: Math.floor(pos.y / TILE_PX),
+      });
+    }
+  }
   return ok(Buffer.alloc(0), 0, 65);
 }
 
@@ -99,10 +137,133 @@ export function handleGeneric(params) {
 //
 // ★ 实机发现：客户端把移动队列放在心跳的 `d` 参数里（ai.Q() @5966），
 //   而不是 r=15。这里同样解码并应用，服务端坐标才能跟手。
+// 地图怪物 = 原版 bit13 ba 物件（bj=1），不是服务端实体。
+// 客户端证据链：
+//   - ba.a(dis,1) @ ba.java:137 解析 bj/b/bz/bp/bq/w/x/y 等字段
+//   - bp.a(ba) @ bp.java:822：bj==1 时只看 p[0]，生成 bp 节点 31（战斗节点）
+//   - bp.b() @ bp.java:285：节点 31 → ai.C(p[0])，返回 0 → bi.c=27（本地战斗）
+//   - 玩家移动落点命中 ba：bi.java:4742 `bp.a = ai.a(ba, 方向)` 自动开菜单
+//   - 怪物自己走到玩家身边：ba.f() @ ba.java:291（曼哈顿 ≤1、双方都在格点）
+// 结论：碰撞检测和战斗都在客户端；服务端只负责摆一个“带战斗选项的 ba”。
+export function mobToBaObject(mob = {}, groupId = 1) {
+  const gid = Number(mob.groupId ?? groupId ?? 1) || 1;
+  const range = Math.max(0, Math.min(9, Number(mob.range ?? 1) || 0));
+  return {
+    id: Number(mob.id ?? 1001) || 1001,
+    name: mob.name ?? 'Monster',
+    kind: 1,                       // ★ bj=1：bp.a(ba) 走 p[0] → 战斗节点 31
+    x: mob.x ?? 0,
+    y: mob.y ?? 0,
+    dir: mob.dir ?? 0,
+    type: 0,
+    sprite: mob.sprite ?? 212,
+    b: 3,                          // ★ 3 = 可交互（移动落点/自动贴近都靠它）
+    J: mob.J !== false,
+    F: mob.F !== false,
+    B: false,
+    w: mob.w ?? 1,                 // ★ 1 = 每 2~5 秒在 home±range 内本地游走
+    x2: range,                     // → ba.x（游走 ±x）
+    y2: range,                     // → ba.y（游走 ±y）
+    d: mob.dialog ?? '',
+    e: '',
+    f: '',
+    g: mob.sceneName ?? '',
+    // ★ p[0] = 怪物组 id：bp.a(bp3, p[0]) → 节点 31 → ai.C(组 id)
+    options: [{ id: gid, name: '', q: 0, r: 0 }],
+    actions: [],
+    extra: [],
+  };
+}
+
+
+// ── 每玩家权威坐标（像素）──
+// 旧实现把移动直接写进 map.spawn（全局单点），两个客户端同时在线时会互相覆盖，
+// 战斗碰撞判定用的是“最后一个移动的人”的位置 → 玩家明明贴到怪也不触发。
+// 这里按 pid 各存一份；map.spawn 只作为新登录玩家的默认落点。
+// 启动时从 .data/positions.json 恢复（服务端重启后客户端人物不会与服务端错位）。
+// 玩家重新登录仍会被 handleMainLogin 覆盖成 entry。
+const playerPos = new Map(Object.entries(positions.all()));      // pid -> { x, y, dir }（像素）
+const lastMoveT = new Map();      // pid -> 最近一次已应用的移动批次时间戳 t
+const baSyncedMap = new Map();    // pid -> 已经下发过 bit13 的地图 id
+const pendingMaps = new Map();    // pid -> r=90 选中的目标地图（下一次 r13 生效）
+function playerPosition(pid, map) {
+  const key = String(pid ?? '0');
+  const p = playerPos.get(key);
+  if (p) return p;
+  // ★ 新玩家用固定“出生点” entry，而不是 map.spawn（后者是最后一个移动者的位置，
+  //   多客户端/调试请求会把新登录的人扔到别处）。
+  const sp = map?.entry || map?.spawn;
+  return sp ? { x: sp.x ?? 48, y: sp.y ?? 48, dir: sp.dir ?? 0 } : { x: 48, y: 48, dir: 0 };
+}
+// 测试隔离用：同时清内存权威坐标与落盘位置，回落到 entry/spawn。
+export function resetPlayerPosition(pid) {
+  const key = String(pid ?? '0');
+  playerPos.delete(key);
+  positions.clear(key);
+}
+function recordPosition(pid, mapId, pos) {
+  const key = String(pid ?? '0');
+  playerPos.set(key, pos);
+  positions.set(key, pos);
+  sessions.touch(key, {
+    mapId,
+    x: Math.floor(pos.x / TILE_PX),
+    y: Math.floor(pos.y / TILE_PX),
+    dir: pos.dir,
+  });
+}
+// ★ ce type 1/2 才是真正的移动指令；type50/70/71 是战斗握手与动作回执。
+//   客户端的 r12/r13 心跳 `d` 里除了移动还会夹带 ce type50（战斗进场确认，
+//   例如 `0000004532FFFFFFFF00FFFB`），如果把它当成“玩家在走路”就会立刻
+//   把刚创建的战斗会话 end 掉 —— 这正是「碰撞怪物后没有进入战斗」的根因。
+function isMoveCommand(c) {
+  return (c?.type === 1 || c?.type === 2) && Number.isInteger(c?.fields?.e);
+}
+function moveCommandsOf(commands = []) {
+  return commands.filter(isMoveCommand);
+}
+// 应用一批移动指令（从该玩家自己的位置出发）。同一 t 的重试批次只应用一次。
+function applyMovesFor(pid, map, commands = [], t = null) {
+  commands = moveCommandsOf(commands);
+  const key = String(pid ?? '0');
+  if (!map || !commands.length) return null;
+  if (t != null && String(t) !== '0') {
+    if (lastMoveT.get(key) === String(t)) return null;   // 网络重试/重复包
+    lastMoveT.set(key, String(t));
+  }
+  const cur = playerPosition(key, map);
+  let x = cur.x, y = cur.y, dir = cur.dir ?? 0, steps = 0;
+  // ★ 记录整条路径的格子：一批移动可能直接跨过怪物（一次心跳最多 10 步），
+  //   只看终点会“走过头”而错过碰撞。碰撞判定用路径上任意一格。
+  const path = [[Math.floor(x / TILE_PX), Math.floor(y / TILE_PX)]];
+  for (const c of commands) {
+    const d = c?.fields?.e;
+    if (c?.type === 1 && Number.isInteger(d) && DIR_DELTA[d]) {
+      const [dx, dy] = DIR_DELTA[d];
+      const nx = x + dx * TILE_PX, ny = y + dy * TILE_PX;
+      if (!world.isWalkable(map, Math.floor(nx / TILE_PX), Math.floor(ny / TILE_PX))) break;
+      x = nx; y = ny; dir = d; steps++;
+      path.push([Math.floor(x / TILE_PX), Math.floor(y / TILE_PX)]);
+    } else if (c?.type === 2 && Number.isInteger(d)) {
+      dir = d; steps++;
+    }
+  }
+  const w = (map.width ?? 16) * TILE_PX;
+  const h = (map.height ?? 12) * TILE_PX;
+  x = Math.max(0, Math.min(x, w - TILE_PX));
+  y = Math.max(0, Math.min(y, h - TILE_PX));
+  const pos = { x, y, dir };
+  recordPosition(key, map.id ?? 1, pos);
+  // 兼容：map.spawn 仍记录“最后一个移动者”的位置，作为新登录玩家的默认落点；
+  // 战斗/地图坐标判定已改用 playerPosition(pid)，不会互相拽位。
+  map.spawn = pos;
+  return { ...pos, steps, path };
+}
+
 export function handleHeartbeat(params = {}) {
-  // ── 战斗推送（调试/真机验证用）──
-  // 原服在 r=35 请求后回 head=35 战斗开始；这里允许通过 .data/battle-trigger.json
-  // 在心跳响应里直接推一次，验证「进入战斗 → r30/36 回合 → r33 结算」全链路。
+  // ── 调试用：.data/battle-trigger.json 存在时，在心跳里注入一次 head=35 ──
+  // ★ 这是**开发调试开关**，不是原版逻辑：原版 PvE 战斗完全在客户端
+  //   （bi.java:4742 落点命中 ba → bp 节点 31 → ai.C → 状态 27），服务端不推送战斗。
   // ai.z(byte[],Vector) @ ai.java:4876 解析；aA=5 时 bi.b case 35 返回状态 28 → 21（战斗场景）。
   const push = world.consumeBattleStart?.();
   if (push) {
@@ -114,8 +275,8 @@ export function handleHeartbeat(params = {}) {
       bz: acc.bz ?? 0, bA: acc.bA ?? 0, by: acc.by ?? 0,
       gender: acc.gender ?? 0, race: acc.race ?? 0, klass: acc.klass ?? 0,
       a: 0, level: acc.level ?? 1,
-      hp: acc.hp ?? 200, maxHp: acc.maxHp ?? acc.hp ?? 200,
-      mp: acc.mp ?? 100, maxMp: acc.maxMp ?? acc.mp ?? 100, ap: 0, j: 0,
+      hp: maxHpOf(acc), maxHp: maxHpOf(acc),
+      mp: maxMpOf(acc), maxMp: maxMpOf(acc), ap: 0, j: 0,
     };
     const rows = push.rows?.length ? push.rows : [
       player,
@@ -135,10 +296,12 @@ export function handleHeartbeat(params = {}) {
 
   const mapId = Number.parseInt(params.map ?? '1', 10) || 1;
   const map = world.getMap(mapId);
+  const pid = Number.parseInt(params.pid ?? '0', 10) || 0;
   if (map && params.d) {
     const q = decodeCommandQueue(params.d);
-    if (q.count > 0) {
-      const moved = applyMoveCommands(map, q.commands);
+    const moves = moveCommandsOf(q.commands);
+    if (moves.length > 0) {
+      const moved = applyMovesFor(pid, map, moves, params.t);
       map.lastMove = {
         source: 'r12',
         d: q.raw,
@@ -148,7 +311,24 @@ export function handleHeartbeat(params = {}) {
       };
       world.save();
     }
+    // ── 原版进场握手（俘获自客户端 ai.C / ce case 50）──
+    //   ai.C(组id) @ ai.java:6909：把一条 ce type50 放进 ce.a 队列（r=12 的 d=）。
+    //   服务端只负责应答，不负责“发现碰撞”：
+    //     i = 组 id (>0) → 回 e=2：客户端执行后返回标志 8 → ai.C(ai.az) → 状态 27
+    //     i = -5        → 回 e=0：客户端执行后 w.bn=5（单人 PvE 进场确认）
+    //   ce.java:1717 case 50 是唯一执行点；head=15 的 ce.c() 只查 e==8，不执行命令。
+    const req = [...q.commands].reverse().find(c => c.type === 50);
+    if (req) {
+      const i = Number(req.fields?.i ?? 0);
+      const owner = Number(req.l ?? pid ?? 1) || 1;
+      const m = Number(req.fields?.m ?? 0) | 0;
+      if (i > 0) return heartbeatBattleResponse(Date.now() & 0x7fffffff, owner, i, 2, m);
+      if (i === -5) return heartbeatBattleResponse(Date.now() & 0x7fffffff, owner, -5, 0, m);
+    }
   }
+  // 会话位置由 recordPosition 按 pid 维护，这里不再用全局 spawn 覆盖，
+  // 否则多客户端会互相“拽位”。
+
   return heartbeatResponse(Date.now() & 0x7fffffff);
 }
 
@@ -199,12 +379,17 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
       // 属性值优先级：world.json maps[].player > 账号角色 > 默认
       const pc = m?.player || {};
       const acc = accounts.findPlayer(pid) || {};
+      const selfPos = playerPosition(pid, m) || { x: 100, y: 100, dir: 0 };
       return playerEntity({
         id: Number(acc.id ?? 1) || 1,
-        ...(m?.spawn || { x: 100, y: 100 }),
+        ...selfPos,
         name: acc.name ?? 'Player',
-        hp: pc.hp ?? acc.hp ?? 100, mp: pc.mp ?? acc.mp ?? 50,
+        // ★ HUD/战斗的当前 HP 都读这个字段。用等级上限满血呈现，
+        //   避免历史结算把残血写成“上限”后一进战斗就被秒（见 stats.js）。
+        hp: pc.hp ?? maxHpOf(acc), mp: pc.mp ?? maxMpOf(acc),
         level: pc.level ?? acc.level ?? 1,
+        // 每帧地图同步都给新种子：客户端 cr 用 ai.aF 当随机数种子（bi.java:10409）
+        seed: (Date.now() + Number(acc.id ?? pid ?? 1) * 7919) & 0x7fffffff,
         exp: pc.exp ?? acc.exp ?? 0, expMax: pc.expMax ?? acc.expMax ?? 100,
         str: pc.str ?? acc.str ?? 10, vit: pc.vit ?? acc.vit ?? 10,
         intel: pc.intel ?? acc.intel ?? 10,
@@ -219,17 +404,49 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
     case 'bx1': {
       // flag 256（bit8）：ai.a(dis,1) → bx.a(dis,1) 坐标/外观格式
       const p = accounts.findPlayer(pid);
-      return bxListResponse(p ? [{
-        id: Number(p.id) || 1, gender: p.gender, race: p.race, klass: p.klass, face: p.face,
-      }] : []);
+      const m = world.getMap(mapId);
+      const list = [];
+      if (p) {
+        // ★ 自己的格子坐标必须与 playerPos（服务端碰撞/战斗判定）同源。
+        //   旧实现优先读 sessions，没记录时退回 map.spawn（最后一名移动者的位置），
+        //   导致客户端人物被画在别处、服务端却从 entry 算碰撞 → 视觉撞怪不触发战斗。
+        const self = playerPosition(pid, m);
+        list.push({
+          id: Number(p.id) || 1, gender: p.gender, race: p.race, klass: p.klass, face: p.face,
+          x: Math.floor((self.x ?? 48) / TILE_PX),
+          y: Math.floor((self.y ?? 48) / TILE_PX),
+        });
+      }
+      // ★ 怪物不再走 bit8；bit8 只给「其他玩家」。
+      //   同地图在线玩家的位置来自各自会话（r12/r13 的 d 队列落地时记录）。
+      for (const s of sessions.others(mapId, pid)) {
+        const op = accounts.findPlayer(s.pid) || {};
+        list.push({
+          id: Number(s.pid) || 1,
+          gender: op.gender, race: op.race, klass: op.klass, face: op.face,
+          x: s.x, y: s.y,
+        });
+      }
+      return bxListResponse(list);
     }
     case 'bx2': {
       // flag 512（bit9）：ai.a(dis,2) → bx.a(dis,2) 名字/等级格式
       const p = accounts.findPlayer(pid);
-      return bxNameListResponse(p ? [{
+      const list = [];
+      if (p) list.push({
         id: Number(p.id) || 1, name: p.name ?? '', title: p.title ?? '',
         level: p.level ?? 1, bG: p.bG ?? 0, bH: p.bH ?? '', bI: p.bI ?? 0, bo: p.bo ?? 0,
-      }] : []);
+      });
+      // 同地图其他玩家：名字/等级（bit9 在 bit8 之后合并）
+      for (const s of sessions.others(mapId, pid)) {
+        const op = accounts.findPlayer(s.pid) || {};
+        list.push({
+          id: Number(s.pid) || 1, name: op.name ?? s.name ?? 'Player', title: op.title ?? '',
+          level: op.level ?? s.level ?? 1, bG: op.bG ?? 0, bH: op.bH ?? '',
+          bI: op.bI ?? 0, bo: op.bo ?? 0,
+        });
+      }
+      return bxNameListResponse(list);
     }
     case 'chat': return u8(0);
     case 'co': {
@@ -237,13 +454,17 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
       return m ? coScene({ id: m.id, name: m.name, width: m.width, height: m.height,
                            layers: m.layers, tiles: world.tileSet(m),
                            grid: (y,x) => m.grid[y]?.[x] ?? 0,
+                           // 碰撞位图与服务端 isWalkable 同源：客户端移动/游走同规则
+                           blocked: (y,x) => !world.isWalkable(m, x, y),
                            props: m.props || [] })
                : coScene({});
     }
     case 'ba1': {
-      // flag 8192（bit13）：ba.a(dis,1) → 地图物件（NPC/怪物触发器）
+      // flag 8192（bit13）：ba.a(dis,1) → 地图物件（NPC + 怪物）
+      // 怪物以 ba 形式下发 → 进 co.m 与 h → 客户端本地游走（见 mobToBaObject）
       const m = world.getMap(mapId);
-      const bas = m?.bas || [];
+      const gid = (m?.monsterGroups || [])[0]?.id ?? 1;
+      const bas = [...(m?.bas || []), ...(m?.mobs || []).map(x => mobToBaObject(x, gid))];
       return bas.length ? baSegment(bas) : i16(0);
     }
     case 'ba2': return i16(0);                         // bit14 对话表（暂空）
@@ -257,10 +478,17 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
       return items.length ? inventorySegment(items) : u8(0);
     }
     case 'stats': {
-      // flag 65536（bit16）→ ai.i(dis) @3202：u8 count，0 条直接 return
-      return u8(0);
+      // flag 65536（bit16）→ ai.i(dis) @3202：怪物组表（不是“属性表”）
+      const m = world.getMap(mapId);
+      const groups = m?.monsterGroups || [];
+      return groups.length ? monsterGroupsSegment(groups) : u8(0);
     }
-    case 'entities': return Buffer.concat([u8(0), u8(0)]);  // ai.h + ai.a(dis,false)
+    case 'entities': {
+      // flag 131072（bit17）→ ai.h(dis) 怪物定义表 + ai.a(dis,false) 外观表
+      const m = world.getMap(mapId);
+      const defs = m?.monsterDefs || [];
+      return defs.length ? monsterDefsSegment(defs) : Buffer.concat([u8(0), u8(0)]);
+    }
     case 'spx': return u8(0);
     case 'fra': {
       // bit19(524288) → ai.k(dis) @ ai.java:3266 → co.w[id][帧] 装饰贴图
@@ -285,7 +513,43 @@ export function handleMap(params = {}) {
   // 请求段位图：首次 map=-1 请求基础段；之后带 b=位图请求增量段
   const requested = Number.parseInt(params.b ?? '0', 10) || 0;
   const mapId = Number.parseInt(params.map ?? '1', 10);
-  const map = mapId > 0 ? mapId : 1;
+  const pidKey = String(Number.parseInt(params.pid ?? '1', 10) || 1);
+  // ★ 世界地图选图（r=90）后，下一次 r13 用“目标地图”作为响应头 n3。
+  //   客户端 ai.n case 256：`cc = aJ==0 || aJ != n3` → 地图变化 → ai.ae() 清缓存，
+  //   然后按新的 aJ 重新请求段。这就是换图的落地方式（见 handleMapSwitch）。
+  let map = mapId > 0 ? mapId : 1;
+  const pendingMap = pendingMaps.get(pidKey);
+  if (pendingMap && pendingMap > 0) {
+    map = pendingMap;
+    pendingMaps.delete(pidKey);
+    // 落点换成目标地图的 entry，否则客户端会按旧地图坐标落到新图
+    const pm = world.getMap(map);
+    const sp = pm?.entry || pm?.spawn || { x: 48, y: 48, dir: 0 };
+    const pos = { x: sp.x ?? 48, y: sp.y ?? 48, dir: sp.dir ?? 0 };
+    playerPos.set(pidKey, pos);
+    positions.set(pidKey, pos);
+    sessions.touch(pidKey, {
+      mapId: map,
+      x: Math.floor(pos.x / TILE_PX),
+      y: Math.floor(pos.y / TILE_PX),
+      dir: pos.dir,
+    });
+  }
+  // 客户端移动也会挂在 r13 的 d 参数上（不只 r12 心跳）；这里同样应用，
+  // 否则自动战斗的邻近判断拿不到最新坐标。
+  // ★ 怪物游走由客户端 ba.f() 本地模拟（ba.java:258），服务端不再推进 mob 坐标；
+  //   map.mobs 的 x/y 只作为「家坐标」，用于服务端碰撞→战斗判定。
+  if (params.d) {
+    const m = world.getMap(map);
+    const mpid = Number.parseInt(params.pid ?? '1', 10) || 1;
+    const q = decodeCommandQueue(params.d);
+    const moves = moveCommandsOf(q.commands);
+    if (m && moves.length > 0) {
+      // 只记录权威坐标。碰撞/开战是客户端逻辑（bi.java:4742 落点命中 ba），
+      // 服务端**不做**碰撞检测——见 mobToBaObject 的注释。
+      applyMovesFor(mpid, m, moves, params.t);
+    }
+  }
 
   // 首次（b=0 或 map=-1）：给基础段 2|8|256|2048|8192|0x100000
   // 之后：按请求的位给，但 **bit1 玩家实体必须恒定返回**——
@@ -298,19 +562,38 @@ export function handleMap(params = {}) {
   //   怀疑首次响应塞背包会让 ai.c(dis) 解析异常→ai.n 返回负值。先回滚，等有真实样本再开。
   // bit16(65536) → am 背包/属性对象：必须下发，否则 ai.g.bN=null，
   // bv.c(2)/c(3)/c(4)/c(5) 的属性计算全为 0（血量/等级/力量都激活不了）。
-  const BASE = 2 | 8 | 16 | 256 | 2048 | 8192 | 0x10000 | 0x100000 | 524288;
-  // ★ 恒定带 bit1(玩家实体,值2) + bit13(空 ba[]→co.m)：
-  //   - bit1 缺 → v.s=ai.g 为 null → co.a(s).br NPE（每帧 paint）
-  //   - bit13 缺 → co.m 为 null → bo.a(4) 读 co.m.length NPE（闪退）
-  //   两者都**不在 ai.z 递进表 bA** 里 → 恒定返回不会造成刷屏
-  // 首次判定：map=-1 或 b=0 或 b=2304(客户端首次实际请求的基础段)
-  const isFirst = mapId <= 0 || requested === 0 || requested === 2304;
-  const flags = (isFirst ? BASE : (requested & 0x7FFFFFFC)) | 2 | 8192;
+  // ★ bit16(0x10000) 怪物组表 + bit17(0x20000) 怪物定义表必须一起到：
+  //   客户端战斗入口 ai.A(组id) @ ai.java:6212 同时读 bD/bE(组) 和 bF(定义)，
+  //   缺 bit17 → bF 为空 → ai.A 返回 null → 状态 27 直接退出（撞怪没战斗）。
+  const BASE = 2 | 8 | 16 | 256 | 2048 | 0x10000 | 0x20000 | 0x100000 | 524288;
+  // ★ 恒定带 bit1(玩家实体,值2)：缺 → v.s=ai.g 为 null → co.a(s).br NPE。
+  // 首次判定：map=-1 / b=0 / 该 pid 还没进过这张图（记录在 baSyncedMap）。
+  //   ★ 不能把 b=2304 当成“首次”：客户端每 ~18 秒会重发一次 b=2304 地图同步，
+  //     每次都回整包会让新 ba 重建、怪物回到出生点、并触发 ai.ag()（见下）。
+  const firstForPid = mapId <= 0 || requested === 0 || baSyncedMap.get(pidKey) !== map;
+  // ★ 日常同步不重建 co（bit11）：co 场景会整个替换 ai.D，新场景的 m=null；
+  //   而客户端下一帧 ai.z(bn) 在 bn=0x6008600 时会调 bo.a(4) 读 co.m.length
+  //   → NullPointerException（实机 `逃跑后回 HandlerUI` 的根因）。
+  //   进图第一次（firstForPid）仍然整包下发 co+ba。
+  let mask = firstForPid ? BASE : (requested & 0x7FFFFFFC);
+  if (!firstForPid) mask &= ~2048;
+  // ★ 只要下发 co，就必须同包下发 ba（bit13），否则 co.m 永远为 null。
+  if (mask & 2048) mask |= 8192;
+  // ★ bit13（ba 地图物件）只在“这次进图的第一次”下发：
+  //   ai.ag() @ ai.java:587 每收到一次 bit13，就把玩家 2 格内 bj=1 && b==3 的 ba
+  //   调 e()（F=false、K=1000 帧 ≈50 秒）。日常 b=2304 同步若带 bit13，
+  //   站在怪旁边会不断重置冷却 → 怪物永远不动、位置也被拽回 home。
+  const wantBa = firstForPid || (requested & 8192) !== 0;
+  if (firstForPid) baSyncedMap.set(pidKey, map);
+  const flags = mask | 2 | (wantBa ? 8192 : 0);
 
   // ★ 服务端权威坐标：ai.n(byte[]) case 256 @ ai.java:5109 把响应头的
   //   n4/n5/n6 直接赋给 ai.g.J / ai.g.K / ai.g.L（玩家坐标与朝向）。
   //   这里从 world.spawn 取，改 world.json 的 spawn 即可改变玩家落点。
-  const spawn = world.getMap(map)?.spawn || { x: 100, y: 100, dir: 0 };
+  // ★ J/K/L 用“该玩家自己的位置”，不是全局 spawn：多客户端在线时
+  //   全局 spawn 会被别人的移动覆盖，导致客户端被拽位、战斗碰撞判定失准。
+  const headerPid = Number.parseInt(params.pid ?? '1', 10) || 1;
+  const spawn = playerPosition(headerPid, world.getMap(map));
   const parts = [
     u8(13),
     i32(0),        // n2 版本
@@ -403,11 +686,11 @@ export function handleCreatePlayer(params) {
 
   const acc = accounts.findByName(un);
   if (!acc) {
-    return Buffer.concat([u8(63), i16(-105), utf('Widening the ID does not exist')]);
+    return Buffer.concat([u8(63), i16(-105), utf('账号不存在')]);
   }
   const r = accounts.createPlayer(acc.uid, cn, attrs);
   if (!r.ok) {
-    return Buffer.concat([u8(63), i16(r.code ?? -107), utf(r.error || 'Create failed')]);
+    return Buffer.concat([u8(63), i16(r.code ?? -107), utf(r.error || '创建角色失败')]);
   }
   return Buffer.concat([
     u8(63), i16(1),
@@ -451,8 +734,10 @@ export function applyMoveCommands(map, commands = []) {
     const d = c.fields?.e;
     if (c.type === 1 && Number.isInteger(d) && DIR_DELTA[d]) {
       const [dx, dy] = DIR_DELTA[d];
-      x += dx * TILE_PX;
-      y += dy * TILE_PX;
+      const nx = x + dx * TILE_PX, ny = y + dy * TILE_PX;
+      // 碰撞：目标格不可走（水/地图外）→ 停下，不再处理后续移动
+      if (!world.isWalkable(map, Math.floor(nx / TILE_PX), Math.floor(ny / TILE_PX))) break;
+      x = nx; y = ny;
       dir = d;
       steps++;
     } else if (c.type === 2 && Number.isInteger(d)) {
@@ -472,7 +757,10 @@ export function handleMove(params) {
   const map = world.getMap(mapId);
   const decoded = decodeCommandQueue(params.d);
   if (map) {
-    const moved = applyMoveCommands(map, decoded.commands);
+    const mpid = String(decoded.pid ?? params.pid ?? '0');
+    const moves = moveCommandsOf(decoded.commands);
+    const moved = applyMovesFor(mpid, map, moves, params.t);
+    if (moved && battles.get(mpid)) battles.end(mpid);
     map.lastMove = {
       d: decoded.raw,
       queue: {
@@ -673,14 +961,74 @@ export function handleRank52(params = {}) {
 }
 
 // r=33 战斗结算/结束（ai.h(byte[],StringBuffer) @5411）
+// 返回 head=33；by2=1 → 客户端 ai.h 返回 11（回地图）。
 export function handleBattleEnd(params = {}) {
-  return battleEndResponse({});
+  const pid = String(params.pid ?? '0');
+  const result = battles.end(pid);
+  const acc = accounts.findPlayer(pid);
+  // ★ PvE 战斗由客户端本地模拟（i() 存指令 → cr.a() 播脚本），服务端会话可能
+  //   一轮都没跑。真实结果以 r=33 请求里的 bs 为准（cr.c：1=我方全灭 2=敌方全灭
+  //   3=同归于尽 4=30回合 5=继续），经验/金币按怪物组定义计算。
+  const bs = Number.parseInt(params.bs ?? '0', 10);
+  const victory = bs === 2;
+  let exp = result?.exp || 0;
+  let gold = result?.gold || 0;
+  if (victory && exp + gold === 0) {
+    const map = mapOf(params);
+    const gid = Number.parseInt(params.mgid ?? '0', 10);
+    const group = (map?.monsterGroups || []).find(g => Number(g.id) === gid)
+      || (map?.monsterGroups || [])[0];
+    for (const mem of group?.members || []) {
+      const def = (map?.monsterDefs || []).find(d => Number(d.id) === Number(mem.id));
+      const lv = Number(def?.level ?? 1) || 1;
+      exp += 6 + lv * 4;
+      gold += 3 + lv * 2;
+    }
+  }
+  if (acc) {
+    const level = Number(acc.level ?? 1) || 1;
+    const maxHp = maxHpOf(acc);
+    const maxMp = maxMpOf(acc);
+    const totalExp = (Number(acc.exp) || 0) + exp;
+    const expMax = Number(acc.expMax) || (100 + level * 50);
+    // ★ 不再用客户端上报的残血写账号（params.hp 是本地模拟的剩余血量，
+    //   一旦被当作上限存下来，下次登录/战斗就只有几滴血，见 stats.js）。
+    //   本地服没有药品/休息系统，结算后统一回满。
+    const patch = {
+      hp: maxHp,
+      mp: maxMp,
+      gold: (Number(acc.gold) || 0) + gold,
+    };
+    if (totalExp >= expMax) {
+      patch.level = level + 1;
+      patch.exp = totalExp - expMax;
+      patch.expMax = 100 + (level + 1) * 50;
+      patch.maxHp = maxHp + 20;
+      patch.hp = patch.maxHp;
+    } else {
+      patch.exp = totalExp;
+    }
+    accounts.updatePlayer(pid, patch);
+  }
+  return battleEndResponse({ status: 1, by2: 1, exp, gold });
 }
 
-// r=30/36 战斗动作结果（ai.m(byte[]) @4835）
+// r=30/36 战斗回合（ai.m(byte[]) @ ai.java:4835）
 export function handleBattleAction(params = {}) {
-  const r = Number.parseInt(params.r ?? '30', 10) === 36 ? 36 : 30;
-  return battleActionResponse(r);
+  const pid = String(params.pid ?? '0');
+  let resp = battles.round(pid);
+  if (!resp) {
+    // 没有会话（重连/直接进战斗）：用当前地图的怪物组补开一场
+    const map = mapOf(params);
+    const gid = Number(params.mgid ?? (map?.monsterGroups?.[0]?.id ?? 1)) || 1;
+    battles.start({ pid, map, player: accounts.findPlayer(pid) || {}, groupId: gid });
+    resp = battles.round(pid);
+  }
+  if (!resp) {
+    const r = Number.parseInt(params.r ?? '30', 10) === 36 ? 36 : 30;
+    return battleActionResponse(r);
+  }
+  return resp;
 }
 
 // ── 第七批：登录变体 / 账号操作 / 技能信息 / 会话校验 ─────────────
@@ -691,7 +1039,7 @@ export function handleZoneLogin(params = {}, ctx = {}) {
   const pwd = String(params.pwd ?? '');
   const acc = accounts.findOrCreate(un, pwd);
   if (!acc.ok) {
-    return zoneLoginResponse({ status: acc.code ?? -1, message: acc.error || 'Login failed' });
+    return zoneLoginResponse({ status: acc.code ?? -1, message: acc.error || '登录失败' });
   }
   const players = accounts.playersOf(acc.uid);
   return zoneLoginResponse({ players: players.map(p => ({
@@ -730,6 +1078,30 @@ export function handleSessionCheck(params = {}) {
 
 // r=35 NPC 交互/战斗开始（ai.z(byte[],Vector) @4876）
 export function handleBattleStart(params = {}) {
+  // ★ r=35&tid=-1：战斗结束后客户端状态 45（bi.y @ bi.java:10340）的收尾轮询
+  //   （ai.b(-1,null) @ bi.java:10347）。原服这里回的是地图 tick，不是新的战斗开始包；
+  //   回 head=35 会让客户端把战斗重新开一遍（r35/r36 无限循环）。
+  const tid = Number.parseInt(params.tid ?? '0', 10);
+  if (tid === -1) {
+    // 收尾轮询：清理可能残留的 PvP 会话（PvE 客户端根本不发 r30/r36）。
+    const pid = String(params.pid ?? '0');
+    const info = battles.end(pid);
+    if (info) {
+      const p = accounts.findPlayer(pid) || {};
+      // ★ 不要把 0 血写进账号：否则下次登录/下一场战斗直接判死。
+      //   本地服没有药品/休息，胜负都回满血（见 stats.js）。
+      const patch = {
+        hp: maxHpOf(p),
+        mp: maxMpOf(p),
+      };
+      if (info.victory) {
+        patch.exp = Number(p.exp ?? 0) + (info.exp || 0);
+        patch.gold = Number(p.gold ?? 0) + (info.gold || 0);
+      }
+      accounts.updatePlayer(pid, patch);
+    }
+    return mapTickEmptyResponse();
+  }
   const m = mapOf(params);
   const cfg = m?.battleStart || {};
   return battleStartResponse({
@@ -752,9 +1124,30 @@ export function handleAccountOp() {
 }
 
 // r=90 地图切换（ai.b(byte[],Vector) @1770）
+// r=90 世界地图 / 选图（ai.o(int) @ ai.java:1763；ai.b(byte[],Vector) @ 1770）
+// 请求：r=90&pid=<pid>&map=<目标 id | -1>&type=1
+// 响应：[u8 90][i16 status 1..10]
+//   + ai.r：u8 n + n×(i16 c, UTF g, i16 e, i16 f, u8, u8, u8 h, u8 i)
+//   + ai.s：i16 n + n×(4×i16)
+//   + u8 0（无额外图片）
+// status 1..10 → 客户端进入世界地图界面；选中地图后客户端会再发
+// r=90&map=<c> 确认。服务端把目标图记为 pending，下一次 r=13 响应头 n3
+// 改成目标图 → 客户端 ai.n case 256 检测到 aJ != n3 → 清缓存、换图。
 export function handleMapSwitch(params = {}) {
-  const mapId = Number.parseInt(params.map ?? '1', 10) || 1;
-  return mapSwitchResponse(mapId);
+  const pid = String(Number.parseInt(params.pid ?? '0', 10) || 0);
+  const target = Number.parseInt(params.map ?? '0', 10) || 0;
+  if (target > 0) pendingMaps.set(pid, target);
+  const maps = (world.allMaps?.() || [])
+    .filter(m => Number(m.id) >= 1 && Number(m.id) <= 10);
+  const list = maps.map((m, i) => ({
+    c: Number(m.id) || i + 1,
+    g: m.name || `Map ${m.id}`,
+    e: Number(m.mapX ?? 40 + i * 90),
+    f: Number(m.mapY ?? 80 + i * 60),
+    h: Number(m.levelMin ?? 0),
+    i: Number(m.levelMax ?? 0),
+  }));
+  return mapSwitchResponse(1, list);
 }
 
 // r=50 婚姻/结婚信息（分发器 case 50 按 bi.C 选 ai.f/h/g）

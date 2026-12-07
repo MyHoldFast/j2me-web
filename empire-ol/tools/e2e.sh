@@ -24,7 +24,13 @@ ROOT="$(pwd)"
 HOST="${1:-host.docker.internal}"
 PORT="${EMPIRE_SERVER_PORT:-18790}"
 SITE_JAR_DIR="/Users/huangqinchao/work/project/xiaochao-bawang/games/jar"
-SRC_JAR="/Users/huangqinchao/Downloads/empireonli_fzakjph5.jar"
+# 优先用汉化版 JAR（/t4 /t5 字符串表已是中文，见 build/empire-zh-local.jar）。
+# 早期这里用的是 Downloads 的英文版，t4/t5 是英文 → 主菜单/战斗菜单会显示英文。
+if [ -f "$ROOT/build/empire-zh-local.jar" ]; then
+  SRC_JAR="$ROOT/build/empire-zh-local.jar"
+else
+  SRC_JAR="/Users/huangqinchao/Downloads/empireonli_fzakjph5.jar"
+fi
 OUT_JAR=""   # 实际路径在 patch 后按内容哈希生成
 
 echo "=== 1. 检查服务端 ==="
@@ -41,9 +47,31 @@ echo "=== 2. patch JAR（URL + 区服表） ==="
 TMP1="$(mktemp -t empire-s1).jar"
 EMPIRE_SERVER_HOST="$HOST" EMPIRE_SERVER_PORT="$PORT" \
   node tools/patch-jar.mjs "$SRC_JAR" "$TMP1"
-TMP2="$(mktemp -t empire-s2).jar"
-node tools/patch-av-static.mjs "$TMP1" "$TMP2" "$HOST" "$PORT"
-rm -f "$TMP1"
+if [ "$SRC_JAR" = "$ROOT/build/empire-zh-local.jar" ]; then
+  # 汉化版构建里 av.class 的 <clinit> 已经预置了区服表（Local + 地址），
+  # 再跑 patch-av-static 会找不到 aconst_null 锚点，直接跳过。
+  echo "汉化版 JAR 已内置区服表，跳过 patch-av-static"
+  TMP2="$TMP1"
+else
+  TMP2="$(mktemp -t empire-s2).jar"
+  node tools/patch-av-static.mjs "$TMP1" "$TMP2" "$HOST" "$PORT"
+  rm -f "$TMP1"
+fi
+
+# 3) 客户端硬编码英文 UI 文案 → 中文（登录/注册、开场白、提示等）
+TMP3="$(mktemp -t empire-s3).jar"
+node tools/patch-i18n.mjs "$TMP2" "$TMP3"
+TMP2="$TMP3"
+
+# 3.5) 移动队列非空时立刻发 r=12（否则服务端最多晚 10 秒才知道玩家走到哪，
+#      碰撞开战会在玩家已经走开后按“路径”误触发）
+TMP4="$(mktemp -t empire-s4).jar"
+node tools/patch-auto-send.mjs "$TMP2" "$TMP4"
+TMP2="$TMP4"
+
+# 3.6) 不再打 patch-npc-visible。
+#      怪物战斗后消失是原作逻辑（ba.e() → K=1000 帧，约 50s 重生）；
+#      NPC 通过 world.json 里 b=0 避开 e()，无需修改客户端字节码。
 
 # 站点 sw.js 是 cache-first（只有 .json / navigate 走网络），
 # .jar 一旦被缓存就永远用旧的。所以用内容哈希做文件名，换名 ⟹ 换 URL ⟹ 必然重新下载。

@@ -31,7 +31,7 @@ test('同账号错密码被拒', () => {
   new AccountStore(dir).findOrCreate('carol', 'right');
   const bad = new AccountStore(dir).findOrCreate('carol', 'wrong');
   assert.equal(bad.ok, false);
-  assert.match(bad.error, /[Pp]assword/);
+  assert.match(bad.error, /密码/);
 });
 
 test('空账号 / 空密码被拒', () => {

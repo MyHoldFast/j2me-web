@@ -57,7 +57,7 @@ export const PROP_CATALOG = [
 function defaultMap() {
   const tiles = [
     { id: 399, cols: 7, rows: 2 },   // L0-13  草地（JAR /m/6k 内置）
-    { id: 447, cols: 6, rows: 12 },  // L14-85 水波（JAR /m/6k 内置）
+    { id: 447, cols: 6, rows: 12, walk: false },  // L14-85 水波（不可走）
     { id: 491, cols: 4, rows: 2 },   // L86-93 石板路（JAR /m/6k 内置）
     // 以下主题地面贴图从 APK 的 world 大地图实抽，服务端经 bit20 下发
     { id: 500, cols: 4, rows: 2 },   // L94-101 城堡区沙地
@@ -67,12 +67,14 @@ function defaultMap() {
   for (let y = 0; y < 12; y++) {
     const row = [];
     for (let x = 0; x < 16; x++) {
-      const dx = x - 8, dy = y - 6, d2 = dx * dx + dy * dy;
-      if (d2 < 9) row.push(14 + (x * 3 + y * 5) % 12);        // 水（取不同波纹格）
-      else if (d2 < 20) row.push(86 + (x + y) % 8);           // 石板环
-      else if (x >= 12 && y <= 2) row.push(94 + (x - 12) % 4 + (y % 2) * 4);  // 城堡区（右上）
-      else if (x <= 3 && y >= 9) row.push(102 + (x % 4) + ((y - 9) % 2) * 4); // 荒村区（左下）
-      else row.push((x * 7 + y * 3) % 14);                     // 草地变化
+      // ★ 战斗背景＝客户端用当前 co 的贴图铺底（ab.paint），而战斗镜头可能落在
+      //   地图边缘/角落（客户端把战斗站位坐标当成地图像素传给了 co.a(bx)）。
+      //   所以整张地图都铺成草地/石板路，水面只留右上角 2x2 小块，避免战斗底板
+      //   出现突兀的碎石/水面纹理。
+      if (x >= 14 && y <= 1) row.push(14 + (x * 3 + y * 5) % 12);   // 右上角小水塘
+      else if (x === 8 || y === 6) row.push(86 + (x + y) % 8);       // 十字石板路
+      else if (x >= 13 && y <= 2) row.push(94 + (x - 13) % 4 + (y % 2) * 4); // 右上城堡区
+      else row.push((x * 7 + y * 3) % 14);                           // 其余草地
     }
     grid.push(row);
   }
@@ -86,6 +88,7 @@ function defaultMap() {
     grid,
     // 角色初始位置（bv.J/K/L，单位=像素，1格=24px）
     spawn: { x: 48, y: 48, dir: 0 },     // 格子(2,2)：纯草地(d2=52)，避开水塘/边界
+    entry: { x: 48, y: 48, dir: 0 },     // 每个玩家登录时的固定出生点（与 map.spawn 解耦）
     npcs: [
       { id: 8001, name: '商人', modelId: 1, x: 120, y: 100 },
     ],
@@ -93,17 +96,55 @@ function defaultMap() {
     // b=3：玩家走到相邻格自动触发（ba.f() @ ba.java:280）；
     // actions 里的条目由 bp case 9 生成 ce 战斗实体（ce.b(x,y,owner,monsterId)）。
     bas: [
-      // 荒村长者：出生格(2,2)东侧一格
-      { id: 8002, name: '荒村长者', kind: 2, x: 3, y: 2, b: 3, J: true, F: true,
-        d: '荒村长者', g: '荒村',
-        options: [{ id: 0, name: '离开', q: 0, r: 0 }] },
-      // 荒野狼刷新点：出生格南侧两格，靠近后生成 2 只狼
-      { id: 9001, name: '荒野狼群', kind: 2, x: 2, y: 4, b: 3, J: true, F: true,
-        d: '荒野狼群', g: '荒野',
-        actions: [
-          { id: 9001, name: '荒野狼', x: 3, y: 4, m: 0, n: 0 },
-          { id: 9001, name: '荒野狼', x: 1, y: 4, m: 0, n: 0 },
-        ] },
+      // 荒村长者：与 bit3 NPC 实体同一格 (7,6)，走到旁边即可对话。
+      // ★ sprite(bz)=212（人形）。不要用 1：id 1 的 /ani 切片引用的帧是 9001-9003
+      //   （npc_90xx 贴图，只有 bx 实体那条路能加载），ba 物件拿不到 → bg=null → 地图上不可见。
+      //   212/216/300/312/401 这些 id 的帧引用在 /ani 里能解析，实测可见。
+      // 交互字段（bp.a(ba) @ bp.java:806）：
+      //   g  = 窗口开场白；e/f = 子菜单标题/正文（ba.b 要求两者都非空）
+      //   type=1 → C=1，客户端在头顶画感叹号（v.java:500 任务提示）
+      //   kind=0 → 白色 NPC 名字；kind=3 → 红色怪物名字
+      // ★ b=0（不是 3）：ba.f():291 用 `b == 3` 决定交互后是否 e() 隐藏 1000 帧。
+      //   怪物必须是 3（原版战斗后消失、约 50s 重生）；NPC 用 0 才能对话后常驻。
+      { id: 8002, name: '荒村长者', kind: 0, type: 1, x: 7,      y: 6, b: 0, J: true, F: true,
+        sprite: 212, d: '荒村长者', e: '与荒村长者对话', f: '最近荒野狼成群出没，出村时要小心。',
+        g: '年轻的旅人，欢迎来到荒村。' },
+      // ★ 这里只放 NPC；怪物走下面 mobs（mobToBaObject 生成 bj=1、
+      //   p[0]=怪物组 id 的 ba，客户端自己判碰撞并发起战斗）。
+    ],
+    // 地图怪物：原版 bit13 ba 物件（bj=1），碰撞/开战全部由客户端完成。
+    //   - 玩家走到怪物格：bi.java:4742 `bp.a = ai.a(ba, 方向)` → 节点 31 → ai.C
+    //   - 怪物游走到玩家身边：ba.f() @ ba.java:291（曼哈顿 ≤1）
+    // 服务端只负责摆位置、模型、r13 bit16/bit17 战斗数据，不做碰撞检测。
+    // sprite：客户端本地模型 id（/ani 表内）；401 是骑乘/飞行大模型。
+    // range：客户端本地游走范围（±格），由 ba.f() 每 2~5 秒随机走一步。
+    // groupId：写到 ba 的 p[0]，客户端 bp 节点 31 直接拿它调 ai.C(组 id)。
+    // 世界地图（r=90）上的位置/等级区间
+    mapX: 70, mapY: 120, levelMin: 1, levelMax: 10,
+    mobs: [
+      { id: 1001, name: '荒野狼', sprite: 401, range: 1, x: 5, y: 4, level: 3, groupId: 1 },
+      // ★ 同图多组示例：山贼用 groupId 2，ba 的 p[0]=2 → ai.C(2) 拉第二组
+      { id: 1002, name: '山贼', sprite: 212, range: 0, x: 12, y: 3, level: 4, groupId: 2, w: 0 },
+    ],
+    // r13 bit16：怪物组（ai.i）——成员引用 bit17 的定义 id
+    monsterGroups: [
+      { id: 1, bC: 0, members: [{ id: 5001, flag: 0 }, { id: 5002, flag: 1 }] },
+      { id: 2, bC: 0, members: [{ id: 5101, flag: 0 }] },
+    ],
+    // r13 bit17：怪物定义（ai.h）
+    // ★ 战斗模型由 ab.java:113 的 ai.v(单位id) 决定：
+    //   9000-9499 → bx.b(true)（玩家样式：bt/bv/造型，和地图模型完全不同）
+    //   9500-9999 → bx.c(true)（按 bz 低/高字节取职业模型）
+    //   其它      → ar.a(bz, ...)（用完整 bz 加载和地图同一个模型）
+    //   所以怪物定义 id 必须避开 9000-9999，并让 bz = mobs[].sprite，
+    //   战斗里才会长得和地图上一样。
+    monsterDefs: [
+      { id: 5001, name: '荒野狼', bz: 401, bA: 0, level: 2, hp: 30, mp: 0,
+        bt: 0, bv: 3, ax: 0, shorts: [2, 5, 0, 10, 0, 2, 2, 2, 0, 5, 0, 0, 0, 0, 0] },
+      { id: 5002, name: '荒野狼', bz: 401, bA: 0, level: 2, hp: 24, mp: 0,
+        bt: 0, bv: 3, ax: 0, shorts: [2, 4, 0, 10, 0, 2, 2, 2, 0, 4, 0, 0, 0, 0, 0] },
+      { id: 5101, name: '山贼', bz: 212, bA: 0, level: 4, hp: 60, mp: 0,
+        bt: 0, bv: 3, ax: 0, shorts: [3, 7, 0, 12, 0, 3, 3, 3, 0, 7, 0, 0, 0, 0, 0] },
     ],
     // ap 段装饰对象（co.a(dis) @ co.java:563）：id 对应 PROP_CATALOG / co.w，
     // frame 对应 co.w[id] 的帧号(1..10)，gx/gy 是格坐标（须 < width/height）
@@ -273,6 +314,8 @@ function secondMap() {
   const m = defaultMap();
   m.id = 2;
   m.name = '荒村外域';
+  // 世界地图（r=90）上的位置/等级区间
+  m.mapX = 160; m.mapY = 140; m.levelMin = 3; m.levelMax = 15;
   // 网格：用荒村荒地 + 少量草地，中央一片空地（可站）
   const grid = [];
   for (let y = 0; y < 12; y++) {
@@ -287,26 +330,30 @@ function secondMap() {
   }
   m.grid = grid;
   m.spawn = { x: 48, y: 48, dir: 0 };   // 格子(2,2) 草地，避开中心
-  m.npcs = [{ id: 8002, name: '荒村长者', modelId: 2, x: 168, y: 144 }];
+  m.entry = { x: 48, y: 48, dir: 0 };   // 登录出生点（固定，不随 map.spawn 漂移）
+  m.npcs = [{ id: 8102, name: '守林人', modelId: 2, x: 120, y: 120 }];
   m.props = [
     { id: 9007, frame: 1, gx: 3, gy: 3 },
     { id: 9001, frame: 1, gx: 12, gy: 9 },
   ];
-  // 地图物件（r13 bit13 → ba.a(dis,1)；bp.a(ba) @ bp.java:806）
-  // b=3 且玩家走到相邻格 → ba.f() 自动触发；actions 里的怪会被 ce.b 生成为
-  // 本地战斗实体（bp case 9），随后可用 FIRE 键进入战斗。
+  // 地图物件（r13 bit13 → ba.a(dis,1)）
+  // ★ 每张图有自己的 NPC 和怪物组；id 不要跨图复用（客户端 h 表按 bk 全局注册）
   m.bas = [
-    // 荒村长者（对话 NPC）：出生点 (2,2) 东侧一格，靠近即触发
-    { id: 8002, name: '荒村长者', kind: 2, x: 3, y: 2, b: 3, J: true, F: true,
-      d: '荒村长者', g: '荒村',
-      options: [{ id: 0, name: '离开', q: 0, r: 0 }] },
-    // 荒野狼刷新点：出生点南侧，靠近后生成 2 只狼
-    { id: 9001, name: '荒野狼群', kind: 2, x: 2, y: 4, b: 3, J: true, F: true,
-      d: '荒野狼群', g: '荒野',
-      actions: [
-        { id: 9001, name: '荒野狼', x: 3, y: 4, m: 0, n: 0 },
-        { id: 9001, name: '荒野狼', x: 1, y: 4, m: 0, n: 0 },
-      ] },
+    { id: 8102, name: '守林人', kind: 0, type: 1, x: 5, y: 5, b: 0, J: true, F: true,
+      sprite: 212, d: '守林人', e: '与守林人对话', f: '林子深处的野猪最近很凶，当心点。',
+      g: '外域不太平，往东走就是野猪林。' },
+  ];
+  m.mobs = [
+    { id: 2001, name: '野猪', sprite: 701, range: 1, x: 9, y: 7, level: 4, groupId: 3, w: 1 },
+  ];
+  m.monsterGroups = [
+    { id: 3, bC: 0, members: [{ id: 5201, flag: 0 }, { id: 5202, flag: 1 }] },
+  ];
+  m.monsterDefs = [
+    { id: 5201, name: '野猪', bz: 701, bA: 0, level: 4, hp: 60, mp: 0,
+      bt: 0, bv: 3, ax: 0, shorts: [3, 6, 0, 12, 0, 3, 3, 3, 0, 6, 0, 0, 0, 0, 0] },
+    { id: 5202, name: '野猪', bz: 701, bA: 0, level: 4, hp: 50, mp: 0,
+      bt: 0, bv: 3, ax: 0, shorts: [3, 5, 0, 12, 0, 3, 3, 3, 0, 5, 0, 0, 0, 0, 0] },
   ];
   return m;
 }
@@ -351,6 +398,11 @@ export class WorldStore {
     return this.state.maps.find(m => m.id === Number(id)) || this.state.maps[0];
   }
 
+  // 全部地图（r=90 世界地图列表用）
+  allMaps() {
+    return this.state.maps;
+  }
+
   // 战斗推送触发器：.data/battle-trigger.json 存在即消费一次。
   // 用途：原服在客户端请求 r=35 后才回战斗开始；为了在真机上把战斗链路跑通，
   // 允许运维/调试往这个文件里写一份战斗参数，下一次 r=12 心跳直接携带
@@ -366,6 +418,52 @@ export class WorldStore {
       try { fs.unlinkSync(file); } catch { /* ignore */ }
       return null;
     }
+  }
+
+  // ── 碰撞（mock 可行走层）──
+  // 我们的地图体系：map.tiles 是图块组（cols×rows 展开成 grid 里的索引），
+  // map.grid[y][x] 是“展开后的图块索引”。这里按图块组声明 walk:false 的（目前是水面）
+  // 判定不可走；后续接真实 d.dat/.tij 碰撞数据时，把这里替换成位图查询即可。
+  isWalkable(map, x, y) {
+    if (!map) return false;
+    const w = map.width ?? 16, h = map.height ?? 12;
+    if (x < 0 || y < 0 || x >= w || y >= h) return false;
+    const idx = map.grid?.[y]?.[x];
+    if (idx == null) return false;
+    let base = 0;
+    for (const t of (map.tiles || [])) {
+      const count = (t.cols ?? 1) * (t.rows ?? 1);
+      if (idx >= base && idx < base + count) return t.walk !== false;
+      base += count;
+    }
+    return true;   // 未声明图块组的索引默认可走
+  }
+
+  // 怪物游走：每次心跳有概率让地图上的怪移动一格（客户端在下一次 r13 看到新坐标）。
+  // 只做小范围游走，避免离开出生区域/走进不可走格；真实寻路等后续逆向地图碰撞再做。
+  wanderMobs(mapId = 1, chance = 0.5) {
+    const map = this.getMap(mapId);
+    if (!map || !Array.isArray(map.mobs) || map.mobs.length === 0) return;
+    let moved = false;
+    const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (const mob of map.mobs) {
+      if (Math.random() > chance) continue;
+      const home = mob.home || (mob.home = { x: mob.x, y: mob.y });
+      let nx = mob.x, ny = mob.y, nd = mob.dir ?? 0;
+      const order = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
+      for (const k of order) {
+        const [dx, dy] = DIRS[k];
+        const tx = mob.x + dx, ty = mob.y + dy;
+        if (Math.abs(tx - home.x) > 3 || Math.abs(ty - home.y) > 3) continue;
+        if (!this.isWalkable(map, tx, ty)) continue;   // 碰撞：不能走进水/地图外
+        nx = tx; ny = ty; nd = dx > 0 ? 0 : dx < 0 ? 1 : dy > 0 ? 2 : 3;
+        break;
+      }
+      if (nx === mob.x && ny === mob.y) continue;
+      mob.x = nx; mob.y = ny; mob.dir = nd;
+      moved = true;
+    }
+    if (moved) this.save();
   }
 
   // 从 tile id 查目录条目（含 cols/rows），供 protocol.coScene 编码用

@@ -171,8 +171,177 @@ function parseMap(buf) {
       if (i === 0) out.firstNpc = name;
     }
   }
+  // ── 其余段：严格按 ai.n 的 bit 升序逐段消费（字段顺序与 protocol.js 构造器一一对应）──
+  const has = n => bits.includes(n);
+  for (const v of bits) {
+    if (v === 2 || v === 8) continue;              // bit1 玩家 / bit3 NPC 已解析
+    if (process.env.VERIFY_DEBUG) console.error(`[seg bit${Math.log2(v)} value${v}] @${d.p}/${buf.length}`);
+    switch (v) {
+      case 16: skipInventory(d); break;            // bit4 背包
+      case 256: skipBx1(d); break;                 // bit8 其他玩家实体
+      case 512: skipBx2(d); break;                 // bit9 其他玩家名字/等级
+      case 2048: case 4096: skipCo(d); break;      // bit11/12 场景
+      case 8192: case 16384: skipBa(d); break;     // bit13/14 ba 物件（NPC+怪物）
+      case 32: case 1024: d.readUByte(); break;    // bit5/10 聊天
+      case 32768: d.readUByte(); break;            // bit15 tex
+      case 65536: skipMonsterGroups(d); break;     // bit16 怪物组
+      case 131072: skipMonsterDefs(d); break;      // bit17 怪物定义
+      case 262144: d.readUByte(); break;           // bit18 spx
+      case 524288: skipFra(d); break;              // bit19 装饰帧
+      case 1048576: skipRes(d); break;             // bit20 地面瓦片 PNG
+      case 2097152: case 4194304: d.readUByte(); break; // bit21/22 公告/技能
+      case 8388608: case 67108864: d.readInt(); break;  // bit23/26 timer/time
+      case 16777216: break;                        // bit24 flag：无载荷
+      case 33554432: d.readUByte(); break;         // bit25 monster
+      default: break;
+    }
+  }
   out.consumed = d.p; out.total = buf.length;
   return out;
+}
+
+function skipInventory(d) {
+  const n = d.readUByte();
+  for (let i = 0; i < n; i++) skipBu(d);
+}
+function skipBu(d) {
+  d.readShort(); d.readShort(); d.readUTF(); d.readUTF();       // l i m q
+  d.readUByte();                                                 // s
+  const type = d.readUByte();                                    // r
+  d.readUByte(); d.readInt(); d.readUByte(); d.readUByte(); d.readShort(); // p B j A k
+  if (type === 28) { d.readUByte(); return; }                    // case5
+  if (type === 29 || type === 30 || type === 31 || type === 35) { // case4
+    d.readUByte(); d.readShort(); d.readUByte(); d.readShort();
+    d.readUByte(); d.readUByte(); d.readUByte();
+    return;
+  }
+  d.readUByte(); d.readShort(); d.readUByte(); d.readShort();    // D E F G
+  if (type === 27) d.readUByte();                                // case3 U
+  d.readInt(); d.readUByte(); d.readUByte();                     // n o t
+  for (let k = 0; k < 6; k++) d.readShort();                     // u v w x y z
+  d.readUByte(); d.readShort(); d.readUByte(); d.readShort();    // H I J K
+  d.readUByte(); d.readUByte(); d.readUByte(); d.readUByte(); d.readShort(); // b R c d e
+  const f = d.readShort();
+  if (f > 0) { d.readUByte(); d.readUTF(); }                     // g h
+  d.readShort(); d.readUByte(); d.readShort();                   // ag ah ai
+  const isCase1 = (type >= 12 && type <= 25) || type === 36;
+  if (type === 27 || isCase1) { d.readUByte(); d.readShort(); d.readShort(); d.readUByte(); }
+  else d.readShort();                                            // case2 独有 P
+}
+function skipBx1(d) {
+  const n = d.readShort() & 0xffff;   // u16
+  for (let i = 0; i < n; i++) {
+    d.readInt(); d.readInt();                 // bk bF
+    d.readUByte(); d.readUByte();             // bp bq
+    d.readInt(); d.readInt(); d.readInt();    // bz bA by
+    d.readUByte(); d.readUByte();             // look bn
+    d.readInt(); d.readInt();                 // bB bC
+    d.readUByte(); d.readUByte(); d.readUByte();
+    d.readInt();                              // skins
+  }
+}
+function skipBx2(d) {
+  const n = d.readShort() & 0xffff;
+  for (let i = 0; i < n; i++) {
+    d.readInt(); d.readUTF(); d.readUTF(); d.readUByte();
+    d.readInt(); d.readUTF(); d.readUByte(); d.readUByte(); d.readInt();
+  }
+}
+function skipCo(d) {
+  const id = d.readInt();
+  if (id === 0) return;
+  d.readUByte();                          // af
+  d.readUTF();                            // 场景名（ai.n 先读一次）
+  d.readInt();
+  d.readUTF(); d.readUTF();               // co.a：d + 未用
+  const layers = d.readUByte();
+  const w = d.readUByte();
+  const h = d.readUByte();
+  const q = d.readUByte();
+  d.p += q * 8;
+  d.p += layers * w * h;                  // M[layers][h][w] 每格 1 字节
+  const tiles = d.readUByte();
+  d.readUByte();                          // G
+  d.p += tiles * 5;                       // H(1) I(1) n(1) k(2)
+  const nTable = d.readUByte();
+  d.p += nTable * 2;                      // N[][3] 实际写 2 字节
+  const props = d.readUByte();
+  d.p += props * 5;                       // ap：i16 id + 3×u8
+}
+function skipBa(d) {
+  const n = d.readShort();
+  for (let i = 0; i < n; i++) {
+    d.readShort(); d.readUTF(); d.readUByte(); d.readUByte(); d.readUByte();
+    d.readUByte(); d.readShort(); d.readUByte(); d.readUByte(); d.readUByte();
+    d.readUByte(); d.readUByte(); d.readUByte(); d.readUByte(); d.readUByte();
+    d.readUTF();
+    let c = d.readUByte();                       // actions
+    for (let k = 0; k < c; k++) { d.readShort(); d.readUTF(); d.readShort(); d.readShort(); d.readShort(); d.readUByte(); }
+    c = d.readUByte();                           // options
+    for (let k = 0; k < c; k++) { d.readShort(); d.readUTF(); d.readShort(); d.readUByte(); }
+    c = d.readUByte();                           // extra
+    for (let k = 0; k < c; k++) { d.readShort(); d.readUTF(); d.readShort(); d.readUByte(); }
+    d.readUTF(); d.readUTF(); d.readUTF();       // e f g
+    d.readUByte();                               // H
+  }
+}
+function skipMonsterGroups(d) {
+  const n = d.readUByte();
+  for (let i = 0; i < n; i++) {
+    d.readShort(); d.readUByte();
+    const m = d.readUByte();
+    d.p += m * 3;                                // 成员 i16 + u8
+  }
+}
+function skipMonsterDefs(d) {
+  const n = d.readUByte();
+  for (let i = 0; i < n; i++) {
+    d.readShort(); d.readUTF(); d.readInt(); d.readInt();
+    d.readUByte(); d.readUByte(); d.readUByte(); d.readUByte(); d.readUByte();
+    d.readInt(); d.readShort(); d.readShort(); d.readUByte();
+    d.p += 15 * 2;                               // 15 个战斗 short
+    d.p += 4 * 4;                                // 4×(i16 au + u8 av + u8 aw)
+    d.readUByte(); d.readUByte(); d.readShort(); // ay az C
+  }
+  d.readUByte();                                 // bz 外观表（服务端写 0）
+}
+function skipFra(d) {
+  let n = d.readUByte();
+  let i = 0;
+  while (i < n) {
+    d.readShort(); i++;                          // 资源 id
+    const mask = d.readShort(); i++;             // 帧位图
+    if (mask > 0) {
+      for (let b = 1; b <= 10; b++) {
+        if ((mask & (1 << b)) === 0) continue;
+        const len = d.readShort();
+        if (len > 0) d.p += len;
+      }
+    }
+  }
+  n = d.readUByte();                             // 第二段 co.v/co.u
+  for (let k = 0; k < n; k++) {
+    d.readShort();
+    let len = d.readUByte();
+    if (len > 0) d.p += len;
+    len = d.readShort();
+    if (len > 0) d.p += len;
+  }
+}
+function skipRes(d) {
+  let n = d.readUByte();
+  let i = 0;
+  while (i < n) {
+    d.readShort(); i++;                          // id
+    const m1 = d.readShort(); i++;               // j=0..11
+    const m2 = d.readShort(); i++;               // j=12..23
+    for (let j = 0; j < 24; j++) {
+      const mask = j < 12 ? m1 : m2;
+      if ((mask & (1 << (j % 12))) === 0) continue;
+      if (j === 0) { const len = d.readShort(); if (len > 0) d.p += len; }
+      else { const len = d.readUByte(); if (len > 0) d.p += len; }
+    }
+  }
 }
 
 // 客户端实际用 GET（ay.java:134 setRequestMethod("GET")），

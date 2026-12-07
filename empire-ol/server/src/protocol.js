@@ -87,6 +87,35 @@ export function heartbeatResponse(tick = 0) {
   ]);
 }
 
+// 心跳里夹一条 ce type 50 命令——这是原服对客户端“进场申请”的应答通道。
+// 证据（ce.java:1717 case 50 执行）：
+//   e == 2    → ai.az = i; if (ai.g.bJ == null) w.bn = 5; return 8;
+//               bit8 → `ai.C(ai.az) == 0` → 状态 27（客户端本地开战）
+//   i == -5   → w.bn = 5; return 1     （单人 PvE 进场确认，不改变战斗组）
+// 客户端在 ai.C 里把申请塞进 ce.a 队列（r=12 的 d=），所以应答必须放在
+// r=12 响应尾巴的命令块里；head=15 的解析器只检查 e==8，不执行命令。
+// 命令数据用 ce.c 的压缩格式：4 字节共享 l + [type][bytes5..11]。
+export function heartbeatBattleResponse(tick, playerId = 1, groupId = 1, e = 2, m = 0) {
+  // ce.d 压缩流：4 字节共享 l + [type][bytes5..11]
+  const chunk = Buffer.concat([
+    i32(playerId >>> 0),   // 共享 l（首条命令的 pid）
+    u8(50),                // type
+    i32(m | 0),            // m（ce 字段 m，客户端原样带回）
+    u8(e & 0xff),          // e=2 表示批准开战；e=0 表示只把玩家标记为 bn=5
+    i16(groupId),          // i=怪物组 id（-5 = 单人 PvE 进场）
+  ]);
+  // ★ 响应里的命令数据不是裸压缩流：ce.a(byte[]) 的格式是
+  //   [u8 块长度][块内容]...（见 ce.java:262-282），否则首字节会被当成块长度 0。
+  const blob = Buffer.concat([u8(chunk.length), chunk]);
+  return Buffer.concat([
+    u8(12),
+    i32(tick),
+    i16(0),                // 实体列表 count
+    i16(blob.length),      // 命令数据总长度
+    blob,
+  ]);
+}
+
 // 玩家实体（证据 ai.n(DataInputStream) @ ai.java:3366-3410）
 // 字段顺序严格按 readXXX 调用序列；这里给最小合法值
 export function playerEntity(opts = {}) {
@@ -109,7 +138,10 @@ export function playerEntity(opts = {}) {
              i32(opts.x ?? 0), i32(opts.y ?? 0), i32(opts.dir ?? 0)); // W,X,J,K,L
   parts.push(i32(0));                       // M
   for (let i = 0; i < 4; i++) parts.push(i16(0)); // aq[4]
-  parts.push(i32(0));                       // aF (global)
+  // ★ ai.F = 战斗随机种子：ai.n(dis) @ ai.java:3389 读入，bi.java:10409
+  //   `new cr(ai.aF, bvArray)` 用它初始化战斗随机数。服务端每次地图同步换一个，
+  //   否则每场战斗的伤害/暴击序列完全相同。
+  parts.push(i32(opts.seed ?? 0));          // aF (battle RNG seed)
   parts.push(u8(0));                        // bI
   for (let i = 0; i < 4; i++) parts.push(i32(0)); // ar,aA,aE,aF
   parts.push(u8(0));                        // Y
@@ -296,12 +328,42 @@ export function coScene(opts = {}) {
   // L 总数
   const normTiles = tiles.map(t => typeof t === 'number' ? { id: t, cols: 1, rows: 1 } : t);
   let G = 0; for (const t of normTiles) G += t.cols * t.rows;
+  // co.a(DataInputStream) @ co.java:507：width/height 之后是碰撞位图 Q
+  //   [u8 long 数][long × n]；co.d(x,y) 返回 (Q[idx>>6] & 1L<<(idx&63)) == 0
+  //   —— 位为 1 = 不可走。以前恒写 0（Q=None）→ 客户端所有格子都能走，
+  //   与服务端 isWalkable 不一致 → 服务端坐标落后、碰撞战斗判定失准。
+  const blockedFn = typeof opts.blocked === 'function' ? opts.blocked : null;
+  let qLen = 0;
+  let qBuf = null;
+  if (blockedFn) {
+    const cells = width * height;
+    qLen = Math.max(1, Math.ceil(cells / 64));
+    const longs = new Array(qLen).fill(0n);
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        if (!blockedFn(y, x)) continue;
+        const idx = y * width + x;
+        longs[idx >> 6] |= 1n << BigInt(idx & 63);
+      }
+    qBuf = Buffer.alloc(qLen * 8);
+    // writeBigInt64BE 只接受有符号 64 位；最高位为 1 的位图块必须转成负值写入，
+    // 否则 Node 会抛 ERR_OUT_OF_RANGE（实测水塘+边界围栏同块时就会触发 → 服务端崩溃）。
+    const MASK = (1n << 64n) - 1n;
+    const SIGN = 1n << 63n;
+    const FULL = 1n << 64n;
+    for (let i = 0; i < qLen; i++) {
+      let v = longs[i] & MASK;
+      if (v >= SIGN) v -= FULL;
+      qBuf.writeBigInt64BE(v, i * 8);
+    }
+  }
   const parts = [
     i32(id), u8(0), utf(name), i32(0),
     utf(name), utf(''),
     u8(layers), u8(width), u8(height),
-    u8(0),
+    u8(qLen),
   ];
+  if (qBuf) parts.push(qBuf);
   for (let l = 0; l < layers; l++)
     for (let y = 0; y < height; y++)
       for (let x = 0; x < width; x++)
@@ -487,17 +549,18 @@ export function bxListResponse(players = []) {
     // ★ by2 是位域：bx.i(by2) @ bx.java:577 解出 bt/bv/bu
     //   bt=by2>>7&1(性别) bv=by2>>4&7(种族) bu=by2&0xF(职业)
     // 和 loginFullResponse 的 bx 位域同一套（bx.java:73 那条是另一重载，只解 a&3）
-    const look = ((gender & 1) << 7) | ((race & 7) << 4) | (klass & 0xf);
+    // 怪物实体用 bt=0/bv=1..4，地图上按 npc_9013..9020.spr 渲染（bi.l/bi.m）。
+    const look = p.look ?? (((gender & 1) << 7) | ((race & 7) << 4) | (klass & 0xf));
     parts.push(
       i32(p.id ?? 1),             // bk：实体 id（须与 bit1 playerEntity 一致）
-      i32(1),                     // bF
-      u8(8), u8(6),               // bp/bq 格子坐标（bx.b(byte,byte) @ bx.java:582）
-      i32(0), i32(0), i32(0),     // bz / bA / n4(by)
-      u8(look),                   // by2 → bx.i() 位域：性别/种族/职业
-      u8(0),                      // by3 → bn
-      i32(0),                     // n5 → bB（0 会被改成 4524361）
-      i32(0),                     // bC
-      u8(0), u8(0), u8(face & 3), // bD / 未用 / by4 → bx 造型
+      i32(p.bF ?? 1),             // bF
+      u8(p.x ?? 8), u8(p.y ?? 6), // bp/bq 格子坐标（bx.b(byte,byte) @ bx.java:582）
+      i32(p.bz ?? 0), i32(p.bA ?? 0), i32(p.by ?? 0), // bz / bA / n4(by)
+      u8(look),                   // by2 → bx.i() 位域：性别/种族/职业 或怪物造型
+      u8(p.bn ?? 0),              // by3 → bn
+      i32(p.bB ?? 0),             // n5 → bB（0 会被客户端改成 4524361）
+      i32(p.bC ?? 0),             // bC
+      u8(p.bD ?? 0), u8(0), u8((p.bx ?? face) & 3), // bD / 未用 / by4 → bx 造型
       i32(0),                     // skins：readInt()<=0 → null
     );
   }
@@ -521,7 +584,9 @@ export function bxNameListResponse(players = []) {
       utf(p.bH ?? ''),
       u8(p.bI ?? 0),
       u8(p.bo ?? 0),
-      i32(0),                  // skins
+      // ★ 这里不能再写 i32(0)：bx.a(dis, by&2) @ bx.java:836 的 by&2 分支
+      //   读完 bI/bo 就结束，没有尾部 int。多写 4 字节会让后续 bit10/13 全部错位，
+      //   客户端 ai.n 抛异常返回 6 → 直接退回选人页面（真机已复现）。
     );
   }
   return Buffer.concat(parts);
@@ -1220,10 +1285,54 @@ export function rankListResponse(rows = []) {
   return Buffer.concat(parts);
 }
 
-// ── r=30/36 战斗动作结果（ai.m(byte[]) @ ai.java:4835）──
-// [r][u8 by3][i32 n3][i16 s2][u8 by2] + ai.o(dis): i16 n + n×12B + n×UTF
-//   + 1 字节 + ai.u(dis): u8 n + …
-// 默认 by2=12 → 客户端直接 return 0（不初始化战斗对象），结构完整且可解析。
+// ── r=30/36 战斗回合（ai.m(byte[]) @ ai.java:4835）──
+// [30][u8 回合 by3][i32 bid][i16 秒][u8 aA] + ai.o(dis):
+//   i16 n + n×12B ce + n×UTF 文案 + 1 字节 + ai.u(dis): u8 n + …
+// aA=12 时客户端直接 return 0（不消费动作表）；真实回合用 aA=5。
+export function battleRoundResponse(opts = {}) {
+  const records = opts.records || [];
+  const labels = opts.labels || [];
+  const parts = [
+    u8(30), u8((opts.round ?? 1) & 0xff), i32(opts.bid ?? 0),
+    i16(opts.seconds ?? 30), u8(opts.aA ?? 5), i16(records.length),
+  ];
+  for (const r of records) parts.push(r);
+  for (let i = 0; i < records.length; i++) parts.push(utf(labels[i] ?? ''));
+  parts.push(u8(0));   // ai.m 在 ai.o 之后固定 readByte
+  parts.push(u8(0));   // ai.u：0 条聊天
+  return Buffer.concat(parts);
+}
+
+// ce 战斗行动记录（12 字节，ce.b(byte[]) @ ce.java:2184 的 case 70/71）：
+//   [70][e=出手槽位][f=目标槽位][g=动作类型][h=命中数][i16 i][i16 j][i16 k]
+export function ceActionHeader({ actor = 0, target = 0, g = 1, hits = 1, i = 0, j = 0, k = 0 } = {}) {
+  const b = Buffer.alloc(12);
+  b[0] = 70;
+  b[1] = actor & 0xff;
+  b[2] = target & 0xff;
+  b[3] = g & 0xff;
+  b[4] = hits & 0xff;
+  b.writeInt16BE(i | 0, 5);
+  b.writeInt16BE(j | 0, 7);
+  b.writeInt16BE(k | 0, 9);
+  return b;
+}
+
+// 命中记录：[71][e=出手][f=目标][g=动作 id|暴击高位][h=0][i16 HP 变化(负=伤害)][i16 j][i16 k]
+export function ceHit({ actor = 0, target = 0, action = 11, crit = false, delta = 0, j = 0, k = 0 } = {}) {
+  const b = Buffer.alloc(12);
+  b[0] = 71;
+  b[1] = actor & 0xff;
+  b[2] = target & 0xff;
+  b[3] = ((action & 0x7f) | (crit ? 0x80 : 0)) & 0xff;
+  b[4] = 0;
+  b.writeInt16BE(delta | 0, 5);
+  b.writeInt16BE(j | 0, 7);
+  b.writeInt16BE(k | 0, 9);
+  return b;
+}
+
+// 兼容旧调用：空回合
 export function battleActionResponse(r = 30) {
   return Buffer.concat([
     u8(r), u8(0), i32(0), i16(0), u8(12),
@@ -1325,7 +1434,11 @@ export function battleStartResponse(opts = {}) {
   const rows = opts.rows || [];
   const parts = [
     u8(35), i16(opts.status ?? 1),
-    i32(opts.battleId ?? 1), u8(opts.mode ?? 1), i16(opts.l ?? 0), i16(opts.seconds ?? 60), u8(0),
+    i32(opts.battleId ?? 1), u8(opts.mode ?? 1), i16(opts.l ?? 0), i16(opts.seconds ?? 60),
+    // ★ 第 7 个字节是 ai.aA（ai.z @ ai.java:4905 末尾 aA = readByte）。
+    //   客户端 bi.b case 32/35：aA==5 → 状态 28 → 交互式战斗场景（ab → 状态 21）；
+    //   aA!=5 → 状态 25（只等 r33 的快速结算）。之前这里写死 0，所以“一进战斗就直接结算”。
+    u8(opts.aA ?? 5),
     u8(Math.min(rows.length, 127)),
   ];
   for (const e of rows) parts.push(battleBvEntity(e));
@@ -1496,4 +1609,98 @@ export function baSegment(objects = []) {
     parts.push(u8(0));                // H 条件表长度 0
   }
   return Buffer.concat(parts);
+}
+
+// ── r13 bit16(65536)：怪物组表（ai.i(dis) @ ai.java:3202）──
+// 结构：u8 组数；每组 i16 组id + u8 bC + u8 成员数 + 成员×(i16 怪物定义id + u8 bE)。
+// 客户端 ai.C(组id) → 战斗状态 27；ai.A(组id) 用 bD 里的定义 id 去 bF（bit17）取怪物。
+export function monsterGroupsSegment(groups = []) {
+  const parts = [u8(Math.min(groups.length, 255))];
+  for (const g of groups) {
+    const members = g.members || [];
+    parts.push(i16(g.id ?? 1), u8(g.bC ?? 0), u8(Math.min(members.length, 255)));
+    for (const m of members) {
+      parts.push(i16(m.id ?? 0), u8(m.flag ?? 0));
+    }
+  }
+  return Buffer.concat(parts);
+}
+
+// ── r13 bit17(131072)：怪物定义表 + 外观/模型表（ai.h + ai.a(dis,false) @ ai.java:3140）──
+// ai.h：u8 条数；每条
+//   i16 bk + UTF 名字 + i32 bz + i32 bA + u8 外观(h) + u8 bt + u8 bv + u8 bw(等级)
+//   + u8 ax + i32 U(HP) + i16 V(MP) + i16 i + u8 j
+//   + i16×15 (k,l,s,t,u,p,q,r,v,w,x,y,z,A,B)
+//   + 4×(i16 au + u8 av + u8 aw) + u8 ay + u8 az + i16 C
+// 之后是 bz 外观表：u8 0（空表即可，客户端 bi.a(vector) 保护 null）。
+export function monsterDefsSegment(defs = []) {
+  const parts = [u8(Math.min(defs.length, 255))];
+  for (const d of defs) {
+    const look = d.look ?? 0;   // bx.h(byte)：只取低 2 位造型变体
+    parts.push(
+      i16(d.id ?? 0),
+      utf(d.name ?? 'Monster'),
+      i32(d.bz ?? 20),          // 战斗模型 id（/ani/<id>，JAR 内 0..37/60..63/99）
+      i32(d.bA ?? 0),
+      u8(look), u8(d.bt ?? 0), u8(d.bv ?? 1), u8(d.level ?? 1),
+      u8(d.ax ?? 0),
+      i32(d.hp ?? 100),
+      i16(d.mp ?? 0), i16(d.i ?? 0), u8(d.j ?? 0),
+    );
+    // 15 个 short（战斗属性）：顺序 k,l,s,t,u,p,q,r,v,w,x,y,z,A,B
+    // ★ k=伤害下限(75)、l=伤害上限(76)。客户端 cr.a(int,int) 会做
+    //   `n + rand(n2-n+1)`；若 k == l+1，随机区间长度 n2-n+1 == 0 → 客户端
+    //   ArithmeticException: / by zero → 整个游戏线程停住（选「攻击」时崩溃）。
+    //   这里强制保证 k <= l，配置写反也不会崩客户端。
+    const shorts = (d.shorts || []).slice(0, 15);
+    while (shorts.length < 15) shorts.push(0);
+    if (shorts[0] > shorts[1]) [shorts[0], shorts[1]] = [shorts[1], shorts[0]];
+    for (let k = 0; k < 15; k++) parts.push(i16(shorts[k] ?? 0));
+    // 4 组动作/效果
+    const acts = d.acts || [];
+    for (let k = 0; k < 4; k++) {
+      const a = acts[k] || {};
+      parts.push(i16(a.au ?? 0), u8(a.av ?? 0), u8(a.aw ?? 0));
+    }
+    parts.push(u8(d.ay ?? 0), u8(d.az ?? 0), i16(d.C ?? 0));
+  }
+  parts.push(u8(0));   // bz 外观表：空
+  return Buffer.concat(parts);
+}
+
+// ── 地图 tick（响应头 15）：客户端原生“服务器驱动移动/战斗”通道 ──
+// 证据：bi.b case 15/106 → ai.a(byte[],Vector,StringBuffer) @ ai.java:4476
+//   [u8 15][i16 status][i16 记录数] + 记录×12 字节 +
+//   ai.c(dis) 背包(u8 0) + ai.a(dis,true) 外观表(u8 0) +
+//   ai.a(dis,true,true) 宠物(i32 0) + u8 聊天条数
+// 记录 = ce.b(byte[]) @ ce.java:2184 的 12 字节格式。
+//
+// type 50（ce.java:2240）：[50][i32 l=实体id][i32 m][u8 e][i16 i]
+//   ce.e() case 50 @ ce.java:1665：e==2 时 ai.az=i(怪物组id)，返回事件位 8；
+//   随后 ai.a 里 `(n3&8)!=0 && ai.C(az)==0` → return 27 → 客户端进入本地战斗（状态 27）。
+// 空地图 tick：0 条事件。用于「战斗结束后客户端 r=35&tid=-1 的收尾轮询」
+// （bi.y(int) @ bi.java:10340 状态 45 → ai.b(-1,null)）。不返回空 tick 的话，
+// 客户端会把它当成新的战斗开始包（head=35）而反复重进战斗。
+export function mapTickEmptyResponse() {
+  return Buffer.concat([
+    u8(15), i16(0), i16(0),
+    u8(0), u8(0), i32(0), u8(0),
+  ]);
+}
+
+export function mapTickBattleResponse(playerId = 1, groupId = 1) {
+  const rec = Buffer.alloc(12);
+  rec[0] = 50;
+  rec.writeInt32BE(playerId >>> 0, 1);   // l：发起实体（玩家）
+  rec.writeInt32BE(0, 5);                // m
+  rec[9] = 2;                            // e=2 → 战斗事件（ce.b: e=byArray[9]）
+  rec.writeInt16BE(groupId, 10);         // i：怪物组 id（ai.az；bytes10-11）
+  return Buffer.concat([
+    u8(15), i16(0), i16(1),
+    rec,
+    u8(0),       // 背包
+    u8(0),       // 外观表
+    i32(0),      // 宠物
+    u8(0),       // 聊天
+  ]);
 }

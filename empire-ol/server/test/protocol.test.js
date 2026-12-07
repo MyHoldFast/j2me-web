@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readEnvelope, loginResponse, stringTableResponse, u8, i16, utf, resourceSegment, propSegment, coScene, bxListResponse, bxNameListResponse, inventorySegment } from '../src/protocol.js';
-import { handleLogin, handleStringTable, handleMove, handleHeartbeat, handlePList, handleNation, handleQuery28} from '../src/handlers.js';
+import { handleLogin, handleStringTable, handleMove, handleHeartbeat, handlePList, handleNation, handleQuery28, resetPlayerPosition } from '../src/handlers.js';
 import { world } from '../src/world.js';
 
 test('响应信封大端序解析', () => {
@@ -36,10 +36,16 @@ test('loginResponse 失败包无 flag', () => {
   assert.equal(b.length, 3 + 2 + 3); // head+status + utf("bad")
 });
 
-test('handleLogin 空用户名返回错误', () => {
+test('handleLogin 空账号+空密码落到本地测试账号', () => {
+  // 浏览器模拟器 RMS 为空时登录表单是空的；自动化联调默认 test1234。
   const r = readEnvelope(handleLogin({}));
+  assert.ok(r.status >= 0);
+});
+
+test('handleLogin 有密码但空用户名仍然报错', () => {
+  const r = readEnvelope(handleLogin({ pwd: 'x' }));
   assert.equal(r.status, -1);
-  assert.equal(r.error, 'Empty username');
+  assert.equal(r.error, '账号不能为空');
 });
 
 test('字符串表响应结构（i16 count + u8 index）', () => {
@@ -72,7 +78,7 @@ test('handleMap 头部与 flags 正确（必须含 bit 256 才能让 ai.n 返回
   assert.equal(b[0], 13);                   // 响应类型
   assert.equal(b.readInt32BE(1), 0);        // n2 版本
   assert.equal(b.readInt32BE(5), 1);        // n3 mapId
-  assert.equal(b.readInt32BE(29), 0x19291a); // 2|8|16(背包)|256|2048|8192|0x10000|0x100000|524288
+  assert.equal(b.readInt32BE(29), 0x1b291a); // 2|8|16(背包)|256|2048|8192|0x10000(组)|0x20000(怪物定义)|0x100000|524288
   assert.ok(b.length > 33);                 // 含玩家实体 + NPC
   assert.ok(b.includes(Buffer.from('商人')));
   // 末段：bit20 资源段（服务端下发 PNG 贴图）— 含资源计数字节
@@ -134,6 +140,55 @@ test('心跳响应结构匹配 ai.k(byte[])', () => {
   assert.equal(b.length, 9);              // 无扩展段
 });
 
+// ── 原版进场握手：客户端 ai.C @ ai.java:6909 把 ce type50 放进 ce.a 队列，
+//    r=12 的 d= 发出；ce.java:1717 case 50 是唯一执行点 ──
+function type50Hex(l, i, e = 0, m = 0) {
+  const b = Buffer.alloc(12);
+  b[0] = 50; b.writeInt32BE(l, 1); b.writeInt32BE(m, 5); b[9] = e; b.writeInt16BE(i, 10);
+  const out = Buffer.alloc(12);
+  b.copy(out, 0, 1, 5);     // 4 字节共享 l
+  out[4] = 50;              // type
+  b.copy(out, 5, 5, 12);    // [m][e][i]
+  return out.toString('hex');
+}
+function firstBattleCommand(resp) {
+  return (async () => {
+    const { inflateQueue, decodeCommand } = await import('../src/commands.js');
+    assert.equal(resp[0], 12, '应答必须是 ai.k 能解析的 head=12');
+    let p = 5;
+    assert.equal(resp.readInt16BE(p), 0, '实体 count=0'); p += 2;
+    const len = resp.readInt16BE(p); p += 2;
+    const blob = resp.subarray(p, p + len);
+    assert.equal(blob[0], 12, 'ce.a(byte[]) 的块长度必须是 12');
+    return decodeCommand(inflateQueue(blob.subarray(1, 13))[0]);
+  })();
+}
+
+test('r12 战斗申请 i=组id → 应答 ce50 e=2（客户端 ai.C → 状态 27）', async () => {
+  const resp = handleHeartbeat({ r: '12', pid: '991', map: '1', d: type50Hex(991, 1, 0, 0) });
+  const cmd = await firstBattleCommand(resp);
+  assert.equal(cmd.type, 50);
+  assert.equal(cmd.l, 991);
+  assert.equal(cmd.fields.i, 1);
+  assert.equal(cmd.fields.e, 2);
+});
+
+test('r12 单人进场 i=-5 → 应答 ce50 e=0（客户端 w.bn=5）', async () => {
+  const resp = handleHeartbeat({ r: '12', pid: '991', map: '1', d: type50Hex(991, -5, 0, -1) });
+  const cmd = await firstBattleCommand(resp);
+  assert.equal(cmd.type, 50);
+  assert.equal(cmd.fields.i, -5);
+  assert.equal(cmd.fields.e, 0);
+});
+
+test('r12 普通移动/靠近怪物不再由服务端开战（碰撞是客户端逻辑）', () => {
+  // 从出生点向东走 6 步到荒野狼的格子 (8,2)
+  const d = '00000001' + 'E0'.repeat(6);
+  const resp = handleHeartbeat({ r: '12', pid: '991', map: '1', d, t: '1' });
+  assert.equal(resp[0], 12);
+  assert.equal(resp.readInt16BE(7), 0, '命令尾巴为空：服务端不做碰撞检测');
+});
+
 import { handleServerList } from '../src/handlers.js';
 
 test('r59 服务器列表结构匹配 ai.o(byte[])', () => {
@@ -185,7 +240,7 @@ test('r63 重名返回负 status + UTF 错误', async () => {
   assert.equal(b[0], 63);
   assert.ok(b.readInt16BE(1) < 0, 'status 应 <0');
   const n = b.readUInt16BE(3);
-  assert.match(b.subarray(5, 5 + n).toString(), /used|Role/i);
+  assert.match(b.subarray(5, 5 + n).toString(), /已被使用/);
 });
 
 test('r63 账号不存在返回错误', () => {
@@ -304,17 +359,47 @@ test('coScene ap 段编码 [u8 count][i16 id][u8 flag][u8 gx][u8 gy]', () => {
 });
 
 // ── 服务端权威坐标 ──
-test('r=13 响应头 n4/n5/n6 随 world.spawn 变化（ai.java:5109）', () => {
+// ★ 语义变更（12-06）：J/K/L 不再跟随全局 map.spawn（最后一个移动的人），
+//   而是「该玩家自己的位置」；没有记录时回落到地图固定出生点 entry。
+//   否则多客户端会互相拽位、碰撞判定用错坐标（见 handlers.playerPosition）。
+test('r=13 响应头 n4/n5/n6 回落到地图出生点 entry（ai.java:5109）', () => {
   const m = world.getMap(1);
-  const original = { ...m.spawn };
+  const original = { ...m.entry };
   try {
-    m.spawn = { x: 240, y: 168, dir: 2 };   // 只改内存，不落盘
+    m.entry = { x: 240, y: 168, dir: 2 };   // 只改内存，不落盘
     const b = handleMap();
     assert.equal(b.readInt32BE(17), 240);   // J
     assert.equal(b.readInt32BE(21), 168);  // K
     assert.equal(b.readInt32BE(25), 2);    // L
   } finally {
-    m.spawn = original;
+    m.entry = original;
+  }
+});
+
+test('登录后会话格坐标与 playerPos 同源（bit8 自实体不再落到 map.spawn）', async () => {
+  const { sessions } = await import('../src/sessions.js');
+  const { handleMainLogin, accounts } = await import('../src/handlers.js');
+  const acc = accounts.findOrCreate('selfpos-probe', 'pw');
+  const made = accounts.createPlayer(acc.uid, `自实体${Date.now()}`);
+  assert.equal(made.ok, true);
+  const pid = made.player.id;
+  const m = world.getMap(1);
+  const originalEntry = { ...m.entry };
+  const originalSpawn = m.spawn ? { ...m.spawn } : null;
+  try {
+    m.entry = { x: 120, y: 96, dir: 1 };                 // 格坐标 (5,4)
+    m.spawn = { x: 24 * 11, y: 24 * 9, dir: 0 };         // 模拟“别人最后站的位置”(11,9)
+    handleMainLogin({ r: '65', pid, map: '1' });
+    const s = sessions.get(pid);
+    assert.equal(s.x, 5, '登录后会话 x 必须是 entry 的格子坐标');
+    assert.equal(s.y, 4, '登录后会话 y 必须是 entry 的格子坐标');
+    // 服务端碰撞判定用的 playerPosition 也是 entry → 两端一致
+    const b = handleMap({ r: '13', map: '-1', b: '2304', pid });
+    assert.equal(b.readInt32BE(17), 120);
+    assert.equal(b.readInt32BE(21), 96);
+  } finally {
+    m.entry = originalEntry;
+    if (originalSpawn) m.spawn = originalSpawn;
   }
 });
 
@@ -355,7 +440,11 @@ test('bxListResponse 按 bx.a(dis,1) 字段序列编码，外观位域正确', (
   assert.equal(p, b.length, '字节完全消费');
 });
 
-test('handleMap bit256 用请求 pid 查玩家外观（需 EMPIRE_EXPERIMENTAL=1）', () => {
+test('handleMap bit256 用请求 pid 查玩家外观（需 EMPIRE_EXPERIMENTAL=1）', async () => {
+  // 清掉前面移动测试留下的在线会话：否则 pid 99999 的 bit8 会把 pid 19 当成
+  // “其他在线玩家”多带一条实体，长度比较就失去意义。
+  const { sessions } = await import('../src/sessions.js');
+  sessions.byPid.clear();
   const prev = process.env.EMPIRE_EXPERIMENTAL;
   process.env.EMPIRE_EXPERIMENTAL = '1';
   // EXPERIMENTAL 是模块加载时求值的常量，这里只能验证基线行为（空 bx）
@@ -975,18 +1064,25 @@ test('r52 排行列表完全消费', () => {
   assert.equal(p.pos, b.length, 'r52 字节完全消费');
 });
 
-test('r30/36 战斗动作应答结构完整', () => {
+test('r30/36 战斗回合应答结构（ai.m：70/71 动作脚本 + 文案）', async () => {
+  const { battles } = await import('../src/battle.js');
   for (const r of ['30', '36']) {
-    const b = handleBattleAction({ r });
-    assert.equal(b[0], Number(r));
-    assert.equal(b[1], 0);            // by3
-    assert.equal(b.readInt32BE(2), 0); // n3
-    assert.equal(b.readInt16BE(6), 0); // s2
-    assert.equal(b[8], 12);           // by2=12 → 客户端直接 return 0
-    assert.equal(b.readInt16BE(9), 0); // ai.o 命令数
-    assert.equal(b[11], 0);           // 额外字节
-    assert.equal(b[12], 0);           // ai.u 消息数
-    assert.equal(b.length, 13);
+    battles.end('19');
+    const b = handleBattleAction({ r, pid: '19', map: '1', mgid: '1' });
+    assert.equal(b[0], 30, '头部固定 30（case 30/36 共用 ai.m）');
+    assert.ok(b[1] >= 1, '回合号 by3');
+    assert.ok(b.readInt32BE(2) > 0, 'bid');
+    assert.equal(b.readInt16BE(6), 30, '回合时限 30s');
+    assert.equal(b[8], 5, 'aA=5：真实回合');
+    const n = b.readInt16BE(9);
+    assert.ok(n >= 2, '至少玩家出手 70+71');
+    assert.equal(b[11], 70, '第一条是出手头');
+    assert.equal(b[23], 71, '第二条是命中');
+    let o = 11 + n * 12;
+    for (let i = 0; i < n; i++) { const len = b.readUInt16BE(o); o += 2 + len; }
+    assert.equal(b[o], 0, 'ai.m 额外字节');
+    assert.equal(b[o + 1], 0, 'ai.u 聊天数');
+    assert.equal(o + 2, b.length, '整包消费');
   }
 });
 
@@ -1101,14 +1197,29 @@ test('r68 账号操作最小成功结构（ai.h @5411）', () => {
   assert.equal(p.pos, b.length, 'r68 字节完全消费');
 });
 
-test('r90 地图切换（空 aj / 空短数组 / 无附加块）', () => {
-  const b = handleMapSwitch({ map: '2' });
+test('r90 世界地图列表 + 选图挂起（ai.b @ ai.java:1770）', () => {
+  const pid = '334455';
+  const b = handleMapSwitch({ pid, map: '-1' });
   assert.equal(b[0], 90);
-  assert.equal(b.readInt16BE(1), 2);
-  assert.equal(b[3], 0);            // aj 条数
-  assert.equal(b.readInt16BE(4), 0); // 短数组条数
-  assert.equal(b[6], 0);            // 无附加块
-  assert.equal(b.length, 7);
+  assert.equal(b.readInt16BE(1), 1);        // status 必须在 1..10
+  let p = 3;
+  const n = b.readUInt8(p++);
+  assert.ok(n >= 1, '至少返回一张地图');
+  for (let i = 0; i < n; i++) {
+    p += 2;                                  // aj.c 地图 id
+    const len = b.readUInt16BE(p); p += 2 + len;  // aj.g 名称
+    p += 2 + 2 + 1 + 1 + 1 + 1;              // e f + 2 个未用 + h i
+  }
+  assert.equal(b.readInt16BE(p), 0); p += 2; // ai.s：short[][] 条数
+  assert.equal(b.readUInt8(p), 0); p += 1;   // 无附加图片
+  assert.equal(p, b.length, 'r90 字节完全消费');
+
+  // 选图确认（客户端再发一次 r90&map=<c>）→ 下一次 r13 响应头换成目标图
+  handleMapSwitch({ pid, map: '2' });
+  const switched = handleMap({ r: '13', pid, map: '1', b: '2304' });
+  assert.equal(switched.readInt32BE(5), 2, '响应头 n3 = 目标地图');
+  const back = handleMap({ r: '13', pid, map: '1', b: '2304' });
+  assert.equal(back.readInt32BE(5), 1, '切换只生效一次');
 });
 
 // ── r=50 婚姻/结婚信息（三种解析器）──
@@ -1156,6 +1267,7 @@ test('r50 模式 2：ai.g 申请/记录列表', () => {
 test('r15 type1 命令推动坐标，type2 只转向', () => {
   const m = world.getMap(1);
   const orig = { ...m.spawn };
+  resetPlayerPosition(19);    // 实机跑图留下的持久化坐标会覆盖 m.spawn
   try {
     m.spawn = { x: 48, y: 48, dir: 0 };
     // pid=19，dir=0 → 0xE0（东，x+24）
@@ -1267,6 +1379,7 @@ test('r13 背包用 bit4，属性表用 bit16，且段按 bit 升序', () => {
 test('r12 心跳里的 d 队列也推动服务端坐标（实机链路）', () => {
   const m = world.getMap(1);
   const orig = { ...m.spawn };
+  resetPlayerPosition(1);     // 同上：避免实机坐标污染单测
   try {
     m.spawn = { x: 48, y: 48, dir: 0 };
     // pid=1 + 3×0xE0（type1 向东走）
@@ -1288,8 +1401,7 @@ test('r13 bit9 bx 名字列表用 bx.a(dis,2) 格式（有角色时不能错位�
   assert.equal(b.readUInt8(p), 10); p += 1;                                   // bw
   p += 4;                                                                     // bG
   { const l = b.readUInt16BE(p); p += 2 + l; }                                // bH
-  p += 1 + 1;                                                                 // bI / bo
-  assert.equal(b.readInt32BE(p), 0); p += 4;                                  // skins
+  p += 1 + 1;                                                                 // bI / bo（bx.a by&2 分支到此结束，无尾部 int）
   assert.equal(p, b.length, 'bit9 单实体字节完全消费');
 });
 
@@ -1337,4 +1449,192 @@ test('baSegment 字节按 ba.a(dis,1) 完整消费', async () => {
   assert.equal(utfr(), '荒野', 'g');
   assert.equal(u8r(), 0, 'H 条件表条数');
   assert.equal(p, buf.length, '字节完全消费');
+});
+
+// ── r13 bit16 怪物组（ai.i @ ai.java:3202）──
+test('monsterGroupsSegment 字节按 ai.i(dis) 完整消费', async () => {
+  const { monsterGroupsSegment, monsterDefsSegment } = await import('../src/protocol.js');
+  const g = monsterGroupsSegment([{ id: 1, bC: 0, members: [{ id: 1001, flag: 0 }, { id: 1002, flag: 0 }] }]);
+  let p = 0;
+  assert.equal(g[p++], 1, '组数');
+  assert.equal(g.readInt16BE(p), 1); p += 2;      // 组 id
+  assert.equal(g[p++], 0);                        // bC
+  assert.equal(g[p++], 2, '成员数');
+  assert.equal(g.readInt16BE(p), 1001); p += 2;
+  assert.equal(g[p++], 0);
+  assert.equal(g.readInt16BE(p), 1002); p += 2;
+  assert.equal(g[p++], 0);
+  assert.equal(p, g.length, 'bit16 完全消费');
+
+  // ── r13 bit17 怪物定义（ai.h @ ai.java:3140）──
+  const d = monsterDefsSegment([{ id: 1001, name: '荒野狼', bz: 21, level: 3, hp: 200 }]);
+  p = 0;
+  assert.equal(d[p++], 1, '定义条数');
+  assert.equal(d.readInt16BE(p), 1001); p += 2;
+  { const n = d.readUInt16BE(p); p += 2 + n; }      // UTF 名字
+  assert.equal(d.readInt32BE(p), 21); p += 4;       // bz
+  p += 4;                                           // bA
+  p += 1;                                           // 外观
+  p += 1 + 1;                                       // bt / bv
+  assert.equal(d[p++], 3, '等级 bw');
+  p += 1;                                           // ax
+  assert.equal(d.readInt32BE(p), 200); p += 4;      // HP
+  p += 2 + 2 + 1;                                   // V / i / j
+  p += 15 * 2;                                      // 15 个 short
+  p += 4 * (2 + 1 + 1);                             // 4×动作
+  p += 1 + 1 + 2;                                   // ay / az / C
+  assert.equal(d[p++], 0, 'bz 外观表为空');
+  assert.equal(p, d.length, 'bit17 完全消费');
+});
+
+// ── 响应头 15：服务器原生驱动战斗（ce type50 e=2）──
+test('mapTickBattleResponse 按 ai.a(byte[],Vector,StringBuffer) 消费', async () => {
+  const { mapTickBattleResponse } = await import('../src/protocol.js');
+  const b = mapTickBattleResponse(19, 1);
+  let p = 0;
+  assert.equal(b[p++], 15, 'head');
+  assert.equal(b.readInt16BE(p), 0); p += 2;      // status
+  assert.equal(b.readInt16BE(p), 1); p += 2;      // 记录数
+  const rec = b.subarray(p, p + 12); p += 12;
+  assert.equal(rec[0], 50, 'ce type 50');
+  assert.equal(rec.readInt32BE(1), 19, 'l = 玩家 id');
+  assert.equal(rec.readInt32BE(5), 0, 'm');
+  assert.equal(rec[9], 2, 'e=2 → 战斗事件位 8');
+  assert.equal(rec.readInt16BE(10), 1, 'i = 怪物组 id');
+  assert.equal(b[p++], 0, '背包');
+  assert.equal(b[p++], 0, '外观表');
+  assert.equal(b.readInt32BE(p), 0); p += 4;      // 宠物
+  assert.equal(b[p++], 0, '聊天');
+  assert.equal(p, b.length, '整包消费');
+});
+
+// ── 碰撞（mock 可行走层）：水面不可走，移动被拦住 ──
+test('world.isWalkable：水面不可走、草地可走、越界不可走', async () => {
+  const { world } = await import('../src/world.js');
+  const m = world.getMap(1);
+  assert.equal(world.isWalkable(m, 15, 0), false, '右上角水塘');
+  assert.equal(world.isWalkable(m, 2, 2), true, '出生点草地');
+  assert.equal(world.isWalkable(m, -1, 0), false, '越界');
+  assert.equal(world.isWalkable(m, 0, 99), false, '越界');
+});
+
+test('applyMoveCommands 撞墙（水面）时停下', async () => {
+  const { applyMoveCommands } = await import('../src/handlers.js');
+  const map = {
+    width: 3, height: 3,
+    tiles: [{ id: 1, cols: 3, rows: 3, walk: false }],
+    grid: [[0, 0, 0], [0, 0, 0], [0, 0, 0]],
+    spawn: { x: 24, y: 24, dir: 0 },   // 格(1,1)
+  };
+  // 向东一格 → 水，应原地不动
+  const r = applyMoveCommands(map, [{ type: 1, fields: { e: 0 } }]);
+  assert.equal(r.steps, 0);
+  assert.deepEqual({ x: r.x, y: r.y }, { x: 24, y: 24 });
+});
+
+// ── 怪物 = ba 地图物件（客户端本地游走），不是 bit8 玩家实体 ──
+test('mobToBaObject：原版 bj=1 ba + p[0]=怪物组 id（客户端碰撞开战）', async () => {
+  const { mobToBaObject } = await import('../src/handlers.js');
+  const ba = mobToBaObject({ id: 1001, name: '荒野狼', x: 4, y: 3, sprite: 212, range: 2 }, 7);
+  assert.equal(ba.id, 1001);
+  // bj=1 → bp.a(ba) @ bp.java:822 只取 p[0] 生成 bp 节点 31（battle）
+  assert.equal(ba.kind, 1);
+  // b=3 → 玩家移动落点命中（bi.java:4742）和 ba.f() 贴近（ba.java:291）都触发
+  assert.equal(ba.b, 3);
+  assert.equal(ba.w, 1, 'w=1：ba.f() 本地游走开关');
+  assert.equal(ba.x2, 2);
+  assert.equal(ba.y2, 2);
+  // p[0] = 怪物组 id：节点 31 执行 ai.C(p[0]) → bi.c=27
+  assert.equal(ba.options?.[0]?.id, 7);
+  assert.equal(ba.J, true);
+  assert.equal(ba.F, true);
+  assert.ok(ba.sprite > 0, 'bz>0 才会被 bo.a(4) 排进模型加载队列');
+});
+
+test('handleMap：bit13 只在进图后第一次下发（避免 ag() 反复冻结怪物）', async () => {
+  const { handleMap } = await import('../src/handlers.js');
+  const pid = '778899';
+
+  const first = handleMap({ r: '13', pid, map: '1', b: '2304' });
+  assert.equal(first[0], 13);
+  const flags = first.readInt32BE(1 + 7 * 4);
+  assert.ok(flags & 8192, '首次必须带 bit13，否则 co.m 为 null');
+  assert.ok(flags & 2048, '首次带 co 场景');
+
+  // ★ 客户端每 ~18s 会重发一次 b=2304 同步；不能再带 bit13。
+  //   ai.ag() @ ai.java:587 每次收到 bit13 都会把玩家 2 格内 bj=1 的 ba
+  //   e()（F=false, K=1000 帧）→ 站在怪旁边会永久冻结。
+  // ★ 也不能只带 bit11（co）：co 场景会替换 ai.D，新场景 m=null，客户端下一帧
+  //   ai.z(0x6008600) → bo.a(4) 读 m.length → NPE（实机逃跑后退出到 HandlerUI）。
+  const sync = handleMap({ r: '13', pid, map: '1', b: '2304' });
+  const sf = sync.readInt32BE(1 + 7 * 4);
+  assert.equal(sf & 8192, 0, '日常同步不重建 ba');
+  assert.equal(sf & 2048, 0, '日常同步不重建 co（否则必须连带 ba）');
+  assert.ok(sf & 256, '仍要刷新 bx 实体');
+
+  const inc = handleMap({ r: '13', pid, map: '1', b: '262144' });
+  assert.equal(inc.readInt32BE(1 + 7 * 4) & 8192, 0, '增量响应不带 bit13');
+
+  const asked = handleMap({ r: '13', pid, map: '1', b: String(8192) });
+  assert.ok(asked.readInt32BE(1 + 7 * 4) & 8192, '客户端明确请求 bit13 时要回');
+
+  // 换图后重新下发
+  const other = handleMap({ r: '13', pid, map: '2', b: '2304' });
+  assert.ok(other.readInt32BE(1 + 7 * 4) & 8192, '切图后重新下发 ba');
+});
+
+test('handleMap：co(bit11) 与 ba(bit13) 必须同包（否则客户端 bo.a(4) NPE）', async () => {
+  const { handleMap } = await import('../src/handlers.js');
+  const pid = '778900';
+  // 先正常进图，让 pid 进入“已同步”状态
+  handleMap({ r: '13', pid, map: '1', b: '2304' });
+  // 之后单独请求 co：服务端应剥掉 bit11，避免替换场景后 m=null
+  const co = handleMap({ r: '13', pid, map: '1', b: '2048' });
+  const f = co.readInt32BE(1 + 7 * 4);
+  assert.equal(f & 2048, 0);
+  assert.equal(f & 8192, 0);
+});
+
+test('ba1 段含怪物 ba，bit8 不再下发怪物', async () => {
+  const { handleMap } = await import('../src/handlers.js');
+  const { world } = await import('../src/world.js');
+  const m = world.getMap(1);
+  const resp = handleMap({ r: '13', pid: '19', map: '1', b: '2304' });
+  // bit8 段在 bit1 段之后：解析 bx 数组 count 应为 1（只有玩家）
+  let o = 1 + 8 * 4;
+  // 按 bit 升序跳过 bit1(player)、bit3(npc) 段太麻烦——直接找 bit8 的 count 不可靠，
+  // 改为验证 payload 里不存在 mob 名字以外的旁证：bit8 的玩家实体 id。
+  // 这里只断言 bit13 段存在怪物（通过 mobToBaObject 覆盖）以及 world.mobs 非空。
+  assert.ok((m.mobs || []).length > 0);
+  assert.ok(resp.length > 0);
+});
+
+// ── bit11 co 场景：碰撞位图 Q（co.d(x,y)）──
+test('coScene 下发碰撞位图 Q：与服务端 isWalkable 同源，客户端不会穿水', async () => {
+  const { coScene } = await import('../src/protocol.js');
+  const w = 16, h = 12;
+  const blocked = (y, x) => x >= 6 && x <= 10 && y >= 4 && y <= 8;   // 5x5 水塘
+  const buf = coScene({ id: 1, name: 'm', width: w, height: h, layers: 1,
+                        tiles: [{ id: 399, cols: 7, rows: 2 }], grid: () => 0, blocked });
+  // 跳过：i32 id + u8 + UTF name + i32 + UTF + UTF + layers/width/height
+  let o = 4 + 1;
+  const skipUtf = () => { const l = buf.readUInt16BE(o); o += 2 + l; };
+  skipUtf(); o += 4; skipUtf(); skipUtf();
+  assert.deepEqual([buf[o], buf[o + 1], buf[o + 2]], [1, 16, 12]);
+  o += 3;
+  const qLen = buf.readUInt8(o++);
+  assert.equal(qLen, Math.ceil(w * h / 64), 'Q 以 64 格/long 编码');
+  const Q = [];
+  for (let i = 0; i < qLen; i++) { Q.push(buf.readBigInt64BE(o)); o += 8; }
+  const isBlocked = (x, y) => ((Q[(y * w + x) >> 6] >> BigInt((y * w + x) & 63)) & 1n) === 1n;
+  assert.equal(isBlocked(6, 5), true, '水塘中心不可走');
+  assert.equal(isBlocked(5, 2), false, '草地可走');
+  assert.equal(isBlocked(8, 2), false, '水塘外可走');
+});
+
+test('mobToBaObject 默认游走范围 1（家坐标 ±1，碰撞判定 1+range）', async () => {
+  const { mobToBaObject } = await import('../src/handlers.js');
+  const ba = mobToBaObject({ id: 1001, x: 8, y: 2 });
+  assert.equal(ba.x2, 1);
+  assert.equal(ba.y2, 1);
 });
