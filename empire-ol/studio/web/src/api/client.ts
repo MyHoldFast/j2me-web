@@ -91,8 +91,8 @@ export const api = {
     request<PreviewR90>(`preview/r90?map=${map}&pid=${pid}`),
 
   resources: () => request<ResourceListResponse>('resources'),
-  importResourcesPath: (apkPath: string, name?: string) =>
-    post<ResourceImportResponse>('resources/import', { path: apkPath, name }),
+  importResourcesPath: (apkPath: string, name?: string, all = false) =>
+    post<ResourceImportResponse>('resources/import', { path: apkPath, name, all }),
   deleteResourcePack: (id: string) =>
     request<{ deleted: boolean; packs: ResourcePack[] }>(`resources/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   reuseResourceProp: (packId: string, file: string) =>
@@ -100,12 +100,13 @@ export const api = {
   reuseResourceTile: (packId: string, file: string, tileId: number) =>
     post<{ resource: ReusedTileResource }>('resources/tile', { packId, file, tileId }),
 
-  async uploadApk(file: File): Promise<ResourceImportResponse> {
+  async uploadApk(file: File, all = false): Promise<ResourceImportResponse> {
     const res = await fetch(`${BASE}/resources/import-upload`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/octet-stream',
         'x-apk-name': encodeURIComponent(file.name),
+        ...(all ? { 'x-apk-all': '1' } : {}),
       },
       body: file,
     });

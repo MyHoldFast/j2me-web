@@ -21,9 +21,9 @@ const execFileAsync = promisify(execFile);
 
 const IMAGE_EXT = /\.(png|jpe?g|webp|gif)$/i;
 const AUDIO_EXT = /\.(mp3|wav|ogg|mid|midi)$/i;
-const MAX_FILES = 4000;
-const MAX_FILE_BYTES = 16 * 1024 * 1024;
-const MAX_TOTAL_BYTES = 250 * 1024 * 1024;
+const MAX_FILES = 10000;
+const MAX_FILE_BYTES = 64 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 1024 * 1024 * 1024;
 
 interface ManifestFile extends ResourcePack {
   files: string[];
@@ -67,7 +67,7 @@ function stripFiles(p: ManifestFile): ResourcePack {
   return rest;
 }
 
-export async function importApkPath(apkPath: string, displayName?: string): Promise<ResourcePack> {
+export async function importApkPath(apkPath: string, displayName?: string, all = false): Promise<ResourcePack> {
   // 兼容 Finder/他人传来的带尾部空格文件名：原样与 trim 各试一次
   const candidates = [path.resolve(apkPath), path.resolve(apkPath.trim())];
   const abs = candidates.find(p => fs.existsSync(p) && fs.statSync(p).isFile()) || candidates[0];
@@ -75,26 +75,27 @@ export async function importApkPath(apkPath: string, displayName?: string): Prom
     throw new Error(`APK 不存在：${abs}`);
   }
   if (!/\.(apk|zip)(\.\d+)?$/i.test(abs.trim())) throw new Error('只支持 .apk / .zip 文件');
-  return importFromPath(abs, (displayName || path.basename(abs)).trim());
+  return importFromPath(abs, (displayName || path.basename(abs)).trim(), all);
 }
 
-export async function importApkBuffer(buf: Buffer, filename: string): Promise<ResourcePack> {
+export async function importApkBuffer(buf: Buffer, filename: string, all = false): Promise<ResourcePack> {
   if (!/\.(apk|zip)(\.\d+)?$/i.test(filename)) throw new Error('只支持 .apk / .zip 文件');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-apk-'));
   const tmp = path.join(tmpDir, 'upload.apk');
   try {
     fs.writeFileSync(tmp, buf);
-    return await importFromPath(tmp, filename);
+    return await importFromPath(tmp, filename, all);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 }
 
-async function importFromPath(apkPath: string, displayName: string): Promise<ResourcePack> {
+async function importFromPath(apkPath: string, displayName: string, all = false): Promise<ResourcePack> {
   const { stdout } = await execFileAsync('unzip', ['-Z1', apkPath], { maxBuffer: 64 * 1024 * 1024 });
-  const names = String(stdout).split('\n').map(s => s.trim()).filter(Boolean);
-  // assets/ani/<数字> 没有扩展名，但官方/助手包里常常是裸 PNG/JPEG（也可能是 CFB 容器，后面按魔数过滤）
-  const selected = names.filter(n => IMAGE_EXT.test(n) || AUDIO_EXT.test(n) || /^assets\/ani\/\d+$/.test(n)).slice(0, MAX_FILES);
+  const names = String(stdout).split('\n').map(s => s.trim()).filter(n => n && !n.endsWith('/'));
+  // 默认只抽图片/音频；all=true 时导入 APK 内全部文件（dex/so/xml/配置等）
+  const selected = (all ? names : names.filter(n =>
+    IMAGE_EXT.test(n) || AUDIO_EXT.test(n) || /^assets\/ani\/\d+$/.test(n))).slice(0, MAX_FILES);
   if (selected.length === 0) {
     throw new Error('包里没有可导入的图片/音频资源');
   }
@@ -121,8 +122,8 @@ async function importFromPath(apkPath: string, displayName: string): Promise<Res
     if (!Buffer.isBuffer(data) || data.length === 0 || data.length > MAX_FILE_BYTES) continue;
     const kind = sniffKind(data);
     const isAni = /^assets\/ani\/\d+$/.test(entry);
-    if (isAni && !kind) continue;   // CFB/未知格式留给「动画帧」解包工具
-    const safeExt = kind ?? path.posix.extname(entry).replace('.', '') ?? 'bin';
+    if (!all && isAni && !kind) continue;   // 仅媒体模式：CFB/未知格式留给动画帧工具
+    const safeExt = kind ?? (path.posix.extname(entry).replace('.', '') || 'bin');
     const baseName = isAni ? `ani-${path.posix.basename(entry)}.${safeExt}` : path.posix.basename(entry);
     const flat = `${String(i).padStart(4, '0')}-${sanitizeName(baseName)}`;
     fs.writeFileSync(path.join(filesDir, flat), data);
@@ -131,7 +132,7 @@ async function importFromPath(apkPath: string, displayName: string): Promise<Res
     entries.push({
       file: flat,
       path: entry,
-      category: isAni ? 'sprite' : categorize(entry),
+      category: isAni && kind ? 'sprite' : categorize(entry, kind),
       bytes: data.length,
       ...(dims ? { width: dims.width, height: dims.height } : {}),
     });
@@ -254,17 +255,27 @@ function sanitizeName(name: string): string {
   return name.replace(/[^a-zA-Z0-9._-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 80);
 }
 
-function categorize(p: string): ResourceCategory {
+function categorize(p: string, sniffed?: string | null): ResourceCategory {
   const s = p.toLowerCase();
+  const ext = path.posix.extname(s);
+  const isImage = !!sniffed || IMAGE_EXT.test(s);
   if (AUDIO_EXT.test(s)) return 'audio';
-  if (/(^|\/)(mipmap|drawable|res\/color|res\/anim)/.test(s)) return 'ui';
-  if (/(^|\/)(ani|spr|frames?|animation)/.test(s)) return 'sprite';
-  if (/(tile|terrain|ground)/.test(s)) return 'tile';
-  if (/(monster|mob|enemy|boss)/.test(s)) return 'monster';
-  if (/(character|role|player|npc|char)/.test(s)) return 'character';
-  if (/(item|icon|equip|weapon|armor)/.test(s)) return 'item';
-  if (/(map|world|scene|background|bg)/.test(s)) return 'map';
-  return 'misc';
+  if (isImage) {
+    if (/(^|\/)(mipmap|drawable|res\/color|res\/anim)/.test(s)) return 'ui';
+    if (/(^|\/)(ani|spr|frames?|animation)/.test(s)) return 'sprite';
+    if (/(tile|terrain|ground)/.test(s)) return 'tile';
+    if (/(monster|mob|enemy|boss)/.test(s)) return 'monster';
+    if (/(character|role|player|npc|char)/.test(s)) return 'character';
+    if (/(item|icon|equip|weapon|armor)/.test(s)) return 'item';
+    if (/(map|world|scene|background|bg)/.test(s)) return 'map';
+    return 'misc';
+  }
+  if (['.xml', '.html', '.txt', '.json', '.properties', '.ini', '.conf', '.md', '.csv', '.yml', '.yaml'].includes(ext)) return 'text';
+  if (['.dex', '.jar', '.class', '.smali', '.kotlin_module'].includes(ext)) return 'code';
+  if (['.so', '.a', '.odex', '.oat', '.vdex'].includes(ext)) return 'lib';
+  if (['.zip', '.apk', '.7z', '.gz', '.tar', '.br', '.xz'].includes(ext)) return 'archive';
+  if (['.dat', '.bin', '.arsc', '.img', '.pak', '.res'].includes(ext)) return 'binary';
+  return 'binary';
 }
 
 /** 读取 PNG / JPEG / GIF / WebP 的像素尺寸；失败返回 null。 */

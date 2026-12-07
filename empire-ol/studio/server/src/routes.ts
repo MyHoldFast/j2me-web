@@ -187,11 +187,11 @@ export async function registerRoutes(app: FastifyInstance, store: WorldStore): P
     resourcesDir: config.resourcesDir,
   }));
 
-  app.post<{ Body: { path?: string; name?: string } }>('/studio/api/resources/import', async (req, reply) => {
+  app.post<{ Body: { path?: string; name?: string; all?: boolean } }>('/studio/api/resources/import', async (req, reply) => {
     try {
       const apkPath = String(req.body?.path ?? '');
       if (!apkPath) return reply.code(400).send({ error: '缺少 APK 路径' });
-      const pack = await importApkPath(apkPath, req.body?.name);
+      const pack = await importApkPath(apkPath, req.body?.name, !!req.body?.all);
       return { pack, packs: listPacks() };
     } catch (e) {
       return reply.code(400).send({ error: (e as Error).message });
@@ -202,7 +202,7 @@ export async function registerRoutes(app: FastifyInstance, store: WorldStore): P
     try {
       const name = decodeURIComponent(String(req.headers['x-apk-name'] ?? 'upload.apk'));
       if (!Buffer.isBuffer(req.body)) return reply.code(415).send({ error: '需要 application/octet-stream 请求体' });
-      const pack = await importApkBuffer(req.body, name);
+      const pack = await importApkBuffer(req.body, name, req.headers['x-apk-all'] === '1');
       return { pack, packs: listPacks() };
     } catch (e) {
       return reply.code(400).send({ error: (e as Error).message });

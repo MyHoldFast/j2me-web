@@ -83,7 +83,7 @@ export function useResourcesQuery() {
 export function useImportResourcesMutation() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ path, name }: { path: string; name?: string }) => api.importResourcesPath(path, name),
+    mutationFn: ({ path, name, all }: { path: string; name?: string; all?: boolean }) => api.importResourcesPath(path, name, all),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['studio', 'resources'] }); },
   });
 }
@@ -91,7 +91,7 @@ export function useImportResourcesMutation() {
 export function useUploadApkMutation() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (file: File) => api.uploadApk(file),
+    mutationFn: ({ file, all }: { file: File; all?: boolean }) => api.uploadApk(file, all),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['studio', 'resources'] }); },
   });
 }

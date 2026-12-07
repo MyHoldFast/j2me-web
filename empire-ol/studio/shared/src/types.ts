@@ -247,7 +247,8 @@ export interface PreviewR90 {
 }
 
 export type ResourceCategory =
-  | 'tile' | 'sprite' | 'monster' | 'character' | 'item' | 'map' | 'ui' | 'audio' | 'misc';
+  | 'tile' | 'sprite' | 'monster' | 'character' | 'item' | 'map' | 'ui' | 'audio'
+  | 'text' | 'code' | 'lib' | 'archive' | 'binary' | 'misc';
 
 export interface ResourceEntry {
   /** 包内扁平文件名（也是 URL 的一段） */

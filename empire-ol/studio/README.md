@@ -106,16 +106,18 @@ V1 把怪物、背包、商店全部内嵌在每张地图里，导致重复定�
 
 「静态资源 → APK 资源包」支持按路径或上传导入任意 APK：
 
-- 只抽取图片/音频，按 APK 路径分类（tile/sprite/monster/character/item/map/ui/audio/misc）；
+- 默认只抽取图片/音频；打开「全部文件」会连同 dex/so/xml/配置一起导入
+  （只保存不执行），并分类为 text/code/lib/archive/binary；
+- 文本/XML 可在线预览，二进制可下载或复制 APK 内路径；
 - 输出到 `studio/resources/<packId>/`（可删除、可再生）；
 - **设为装饰**：复制到 `server/assets`，登记到 `server/.data/props.json`，游戏端启动时合并进装饰目录；
 - **设为地面贴图**：复制到 `server/assets`，写入当前地图 `resources`（r13 bit20）覆盖指定 tile 资源；
 - **动画帧**：官方游戏 APK 的 ani 容器帧仍由 `tools/extract-apk-frames.py` 解包后展示。
 
 > 已核实：
-> - `base.apk`（带尾部空格）是**帝国 OL 助手 3.1.0**：2967 个图片资源，其中 17 个是
->   `assets/ani` 里的裸 PNG 精灵，其余多为 Android UI；仍**没有技能表**（dex 被 Jiagu 加固，
->   数据库不随包）。
+> - `base.apk`（带尾部空格）是**帝国 OL 助手 3.1.0**：已用「全部文件」导入 **3347 个文件**
+>   （2950 UI 图、17 个 `assets/ani` 裸 PNG 精灵、326 个 XML/文本、13 个 .so、dex 等）；仍
+>   **没有技能表**（dex 被 Jiagu 加固，数据库不随包）。
 > - `base.apk.1` 是 **VMOS Pro 2.3.4**（`com.vmos.pro`），670 张 Android UI 图，不是游戏包。
 > - 真正可复用的游戏素材来自官方 DGWZGLGW APK（`ani/spr`、`m/6k`、435 帧），此前已接到
 >   `server/assets` 与 `apk/frames`。
