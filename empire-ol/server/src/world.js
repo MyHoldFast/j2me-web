@@ -139,12 +139,24 @@ function defaultMap() {
     //   所以怪物定义 id 必须避开 9000-9999，并让 bz = mobs[].sprite，
     //   战斗里才会长得和地图上一样。
     monsterDefs: [
+      // drops：万分比概率（10000 = 必掉）。字段说明见 CONTENT.md §4.2
       { id: 5001, name: '荒野狼', bz: 401, bA: 0, level: 2, hp: 30, mp: 0,
-        bt: 0, bv: 3, ax: 0, shorts: [2, 5, 0, 10, 0, 2, 2, 2, 0, 5, 0, 0, 0, 0, 0] },
+        bt: 0, bv: 3, ax: 0, shorts: [2, 5, 0, 10, 0, 2, 2, 2, 0, 5, 0, 0, 0, 0, 0],
+        drops: [
+          { defId: 20001, chance: 3000, min: 1, max: 2 },   // 金创药 30%
+          { defId: 20010, chance: 500, min: 1, max: 1 },    // 布衣 5%
+        ] },
       { id: 5002, name: '荒野狼', bz: 401, bA: 0, level: 2, hp: 24, mp: 0,
-        bt: 0, bv: 3, ax: 0, shorts: [2, 4, 0, 10, 0, 2, 2, 2, 0, 4, 0, 0, 0, 0, 0] },
+        bt: 0, bv: 3, ax: 0, shorts: [2, 4, 0, 10, 0, 2, 2, 2, 0, 4, 0, 0, 0, 0, 0],
+        drops: [
+          { defId: 20001, chance: 2500, min: 1, max: 1 },
+        ] },
       { id: 5101, name: '山贼', bz: 212, bA: 0, level: 4, hp: 60, mp: 0,
-        bt: 0, bv: 3, ax: 0, shorts: [3, 7, 0, 12, 0, 3, 3, 3, 0, 7, 0, 0, 0, 0, 0] },
+        bt: 0, bv: 3, ax: 0, shorts: [3, 7, 0, 12, 0, 3, 3, 3, 0, 7, 0, 0, 0, 0, 0],
+        drops: [
+          { defId: 10090, chance: 800, min: 1, max: 1 },    // 短剑 8%
+          { defId: 20002, chance: 2000, min: 1, max: 1 },
+        ] },
     ],
     // ap 段装饰对象（co.a(dis) @ co.java:563）：id 对应 PROP_CATALOG / co.w，
     // frame 对应 co.w[id] 的帧号(1..10)，gx/gy 是格坐标（须 < width/height）
@@ -656,6 +668,21 @@ export class WorldStore {
       });
       return frames.length ? [{ id, frames }] : [];
     });
+  }
+
+  /** 用 PG 里的地图数据替换内存地图（启动时调用；行可直接是对象或 JSON 字符串） */
+  applyDbMaps(rows = []) {
+    const list = (Array.isArray(rows) ? rows : [])
+      .map(r => (typeof r === 'string' ? JSON.parse(r) : r))
+      .filter(m => m && Number(m.id) > 0);
+    if (!list.length) return 0;
+    this.state.maps = list;
+    return this.state.maps.length;
+  }
+
+  /** 导出当前地图（给 PG 播种用） */
+  snapshotMaps() {
+    return this.state.maps.map(m => JSON.parse(JSON.stringify(m)));
   }
 
   stats() {

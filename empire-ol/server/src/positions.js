@@ -57,6 +57,15 @@ export const positions = {
     };
     schedule();
   },
+  /** 全量快照（tick 落 PG 用） */
+  snapshot(mapIdOf = null) {
+    const now = Date.now();
+    return Object.entries(state).map(([pid, pos]) => ({
+      pid,
+      mapId: mapIdOf ? mapIdOf(pid) : (pos.mapId ?? 1),
+      x: pos.x, y: pos.y, dir: pos.dir, lastSeen: now,
+    }));
+  },
   // 测试隔离用：清掉某个 pid 的持久化坐标，回落到 map.spawn/entry。
   clear(pid) {
     delete state[String(pid ?? '0')];

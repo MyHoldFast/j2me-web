@@ -1,0 +1,8 @@
+# 依赖目录
+node_modules/
+
+# 工作记忆（代理数据，不是源码）
+.workbuddy/
+
+# 同仓库里的其他独立项目，不属于 empire-ol 交付
+qqyujian/

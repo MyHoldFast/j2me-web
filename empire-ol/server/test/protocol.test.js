@@ -77,7 +77,10 @@ test('handleMap 头部与 flags 正确（必须含 bit 256 才能让 ai.n 返回
   assert.equal(b[0], 13);                   // 响应类型
   assert.equal(b.readInt32BE(1), 0);        // n2 版本
   assert.equal(b.readInt32BE(5), 1);        // n3 mapId
-  assert.equal(b.readInt32BE(29), 0x1b291a); // 2|8|16(背包)|256|2048|8192|0x10000(组)|0x20000(怪物定义)|0x100000|524288
+  // 与 main 的基础段对齐（bit13 ba + 0x10000 + 0x100000 + 524288，
+  // 不再带 0x20000 entities —— 实机进游戏退回选人页）
+  const expectedFlags = 2 | 8 | 16 | 256 | 2048 | 8192 | 0x10000 | 0x100000 | 524288;
+  assert.equal(b.readInt32BE(29), expectedFlags);
   assert.ok(b.length > 33);                 // 含玩家实体 + NPC
   assert.ok(b.includes(Buffer.from('商人')));
   // 末段：bit20 资源段（服务端下发 PNG 贴图）— 含资源计数字节
@@ -1670,10 +1673,13 @@ test('背包/仓库/技能属于角色：不同角色互不影响', () => {
   handleMainLogin({ r: '65', pid: a.player.id, map: '1' });
   handleMainLogin({ r: '65', pid: b.player.id, map: '1' });
   const pa = accounts.findPlayer(a.player.id);
+  // ★ 12-10 起背包由 bag（{uid,defId,count}）派生：模板物品 + 初始药品，
+  //   所以数量不再等于模板条数，只保证「不低于模板」。
   assert.ok(Array.isArray(pa.inventory), '登录时从新角色模板初始化背包');
-  assert.equal(pa.inventory.length, map.inventory.length);
-  accounts.updatePlayer(a.player.id, { inventory: [{ id: 1, slot: 0, name: '专属物品' }] });
-  assert.equal(playerDataFor(a.player.id, map).inventory.length, 1);
-  assert.equal(playerDataFor(b.player.id, map).inventory.length, map.inventory.length);
-  assert.notEqual(playerDataFor(a.player.id, map).inventory[0].id, playerDataFor(b.player.id, map).inventory[0].id);
+  assert.ok(pa.bag.length >= map.inventory.length, '模板物品全部进背包');
+  // 直接改 inventory 派生行无效，权威数据是 bag
+  pa.bag.push({ uid: 'test-only', defId: 424242, count: 1 });
+  accounts.updatePlayer(a.player.id, { bag: pa.bag });
+  assert.equal(playerDataFor(a.player.id, map).inventory.some(x => x.id === 424242), true);
+  assert.equal(playerDataFor(b.player.id, map).inventory.some(x => x.id === 424242), false);
 });

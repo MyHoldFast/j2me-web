@@ -1,0 +1,24 @@
+# Empire OL 本地依赖：PostgreSQL 16
+#   docker compose up -d pg
+#   然后 EMPIRE_PG_URL=postgres://empire:empire@127.0.0.1:55432/empire npm run dev
+services:
+  pg:
+    image: postgres:16-alpine
+    container_name: empire-pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: empire
+      POSTGRES_PASSWORD: empire
+      POSTGRES_DB: empire
+    ports:
+      - "55432:5432"          # 避开本机 5432
+    volumes:
+      - empire-pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U empire"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  empire-pg-data:

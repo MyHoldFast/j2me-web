@@ -38,6 +38,12 @@ export function err(code, message) {
   return Buffer.concat([u8(0), i16(code), utf(message)]);
 }
 
+// 带响应类型码的错误包：中间件拒包时用，客户端 bi.b 按 head 分发，
+// 若 head=0 会被当成「无类型」忽略，所以必须回真实 r 号。
+export function errorResponse(r, code = -1, message = '') {
+  return Buffer.concat([u8(Number(r) & 0xff), i16(code), utf(String(message ?? ''))]);
+}
+
 // 初始化字符串表响应（ai.e(byte[]): ai.java:4129-4148）
 // 客户端读法：readByte(type) → readShort(count) → count × (readByte(idx), readUTF(val))
 // 所以 count 就在 status 位置，payload 直接是 entries，不能再带一层 count

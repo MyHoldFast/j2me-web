@@ -136,3 +136,62 @@ export function decodeCommandQueue(hex) {
     return { valid: false, count: 0, pid: null, commands: [], raw: text, error: String(e.message || e) };
   }
 }
+
+// ── 战斗指令包（r=30/36 的 p 参数）─────────────────────────────────
+//
+// 证据：ce.b(Vector) @ ce.java:290 —— 每条命令**只取前 4 字节**
+//   [type][e][f][g]，N 条就是 N×4 字节，再 av.d() 成 hex。
+//   ★ 和 d 参数（心跳队列）不是一个格式：d 走 ce.a(Vector,true) 的压缩流，
+//     p 走 ce.b(Vector) 的定长 4 字节。之前把它当"加密队列"是错的。
+//
+// 4 字节里各 type 的含义（ce.i() @ ce.java:2570+ 与 cr.java 的处理分支）：
+//   51 普通攻击  e=出手槽位 f=目标槽位
+//   53 防御      e=出手槽位
+//   54 逃跑      e=出手槽位 f=?
+//   55 使用技能  e=出手槽位 f=? g=技能槽位（bv2.e(g) 取技能）
+//   56 使用道具  e=出手槽位 f=目标槽位 g=物品槽位（am.c(g) 取 bu）
+//   58 跳过      e=出手槽位（定身/无法行动时客户端自己填的）
+export const ORDER_TYPE = {
+  ATTACK: 51, DEFEND: 53, ESCAPE: 54, SKILL: 55, ITEM: 56, SKIP: 58,
+};
+
+/**
+ * 解析 r=30/36 的 p（hex，每条 4 字节）。
+ * @returns {{valid:boolean, orders:Array<{type:number,actor:number,target:number,slot:number}>}}
+ */
+export function decodeBattleOrders(hex) {
+  const text = String(hex ?? '').trim();
+  if (!text) return { valid: true, orders: [] };
+  if (!/^[0-9a-fA-F]+$/.test(text) || text.length % 8 !== 0) {
+    return { valid: false, orders: [], raw: text };
+  }
+  const buf = Buffer.from(text, 'hex');
+  const orders = [];
+  for (let i = 0; i < buf.length; i += 4) {
+    orders.push({
+      type: buf[i],
+      actor: buf[i + 1],
+      target: buf[i + 2],
+      slot: buf[i + 3],
+    });
+  }
+  return { valid: true, orders };
+}
+
+/** 把一组指令归约成「我方这一回合做什么」（取第一条属于 actorSlot 的） */
+export function primaryOrderFor(orders = [], actorSlot = 15) {
+  const list = Array.isArray(orders) ? orders : [];
+  // 优先取自己槽位的指令；客户端只会给自己发指令，兜底取第一条
+  const mine = list.find(o => Number(o.actor) === Number(actorSlot));
+  const pick = mine || list[0] || null;
+  if (!pick) return null;
+  switch (Number(pick.type)) {
+    case ORDER_TYPE.ATTACK: return { kind: 'attack', targetSlot: pick.target };
+    case ORDER_TYPE.DEFEND: return { kind: 'defend' };
+    case ORDER_TYPE.ESCAPE: return { kind: 'escape' };
+    case ORDER_TYPE.SKILL: return { kind: 'skill', slot: Number(pick.slot), targetSlot: pick.target };
+    case ORDER_TYPE.ITEM: return { kind: 'item', slot: Number(pick.slot), targetSlot: pick.target };
+    case ORDER_TYPE.SKIP: return { kind: 'skip' };
+    default: return { kind: 'unknown', type: Number(pick.type) };
+  }
+}

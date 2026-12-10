@@ -1,0 +1,158 @@
+// 客户端战斗重放（cr.java 的掷骰顺序）。
+//
+// 这不是"再写一套伤害公式"——公式本体已经和 helper 的 GameBattle 对齐（formulas.js）。
+// 这里只解决**服务端能不能按同一个 seed、按同样的顺序掷骰**：
+//
+// cr.java:1703 的 a(bv,bv,bz) 是伤害主流程，RNG 消耗顺序严格如下：
+//
+//   ① b(100)                             命中判定（cr.b(n) = abs(nextInt()) % n）
+//   ② 若攻击类型 3/4 且魔法穿透命中：b(100)   穿透判定（bv.c(74)/10）
+//   ③ 基础伤害：
+//        63/64 近战/远程 → a(66/67 抵抗)【无随机】 + a(68/69 AP) 里的 a(min,max)【1 次】
+//                        + a(95,105) 抖动【1 次】
+//        65    魔法      → NPC 时 a(min,max)【1 次】 + a(95,105)【1 次】
+//   ④ a(57) 取暴击率【无随机】
+//   ⑤ b(100) 暴击判定【1 次】
+//   ⑥ 暴击且暴击率 > 100 时，再 b(100) 决定 1.7 倍还是 1.5 倍【1 次】
+//
+// 未命中时只消耗 ①；这是重放最容易错的地方（少掷一次，后面全错）。
+//
+// cr.java 里暴击的第二次判定写成 `super.b(100)`（类没有 extends，是 CFR 的产物），
+// 按同一 Random 处理；这点需要真实客户端样本最终确认。
+import { JavaRandom } from './rng.js';
+import { ATTACK_TYPE } from './powers.js';
+import { STATUS } from './status.js';
+
+const MAX_DMG = 32767;
+const idiv = (a, b) => Math.trunc(a / b);
+const A = (f, id) => Number(f?.[id]) || 0;
+
+/** 近战/远程抵抗：((护甲 + 对应防御) - 破甲) * 150/100 / (等级+12)，夹 0..75 */
+export function resistOf(def, attacker, ranged = false) {
+  const defPart = A(def, ranged ? 53 : 52);
+  const raw = idiv(((A(def, 41) + defPart) - A(attacker, 124)) * 150, 100);
+  const denom = A(def, 10) + 12 || 1;
+  const v = idiv(raw, denom);
+  return Math.min(75, Math.max(0, v));
+}
+
+/** 元素命中：元素命中 + 技能 - 元素抗性，下限 10（cr.a(72,...)） */
+export function elemHitChance(attacker, defender, skillHit = 0) {
+  return Math.max(10, A(attacker, 72) + Number(skillHit || 0) - A(defender, 58));
+}
+
+/**
+ * 按客户端顺序结算一次攻击（只掷该掷的骰）。
+ * @returns {{hit:boolean, damage:number, crit:boolean, rngCalls:number, parsedPierce:boolean}}
+ */
+export function replayHit({
+  attacker = {}, defender = {}, rng = null,
+  type = ATTACK_TYPE.MELEE, skillDamage = 0, skillHit = 0,
+} = {}) {
+  const r = (rng && typeof rng.absMod === 'function') ? rng : new JavaRandom(rng ?? 0);
+  let calls = 0;
+  const roll = (n) => { calls += 1; return r.absMod(n); };
+
+  // ① 命中
+  const hitPct = type === ATTACK_TYPE.MAGIC ? elemHitChance(attacker, defender, skillHit)
+    : Math.max(30, A(attacker, 56) + Number(skillHit || 0) - A(defender, 55));
+  if (roll(100) > hitPct) {
+    return { hit: false, damage: 0, crit: false, rngCalls: calls, pierced: false };
+  }
+
+  // ② 魔法穿透（只在有穿透属性时掷骰；cr.java 无条件 b(100)，这里保留）
+  let pierced = false;
+  const pen = idiv(A(attacker, 125), 10);
+  if (type === ATTACK_TYPE.MAGIC) {
+    pierced = roll(100) <= pen;
+  }
+
+  // ③ 基础伤害
+  let dmg;
+  if (type === ATTACK_TYPE.MAGIC) {
+    const wpn = attacker.npc ? A(attacker, 75) + roll(Math.max(1, A(attacker, 76) - A(attacker, 75) + 1)) : 0;
+    const mult = elemHitChance(attacker, defender, skillHit);
+    dmg = idiv((A(attacker, 51) + Number(skillDamage || 0) + wpn) * mult * (95 + roll(11)), 10000);
+    if (pierced) {
+      const raw = A(attacker, 51) - A(defender, 54);
+      dmg = idiv((raw <= 0 ? 1 : raw) * (pen + 50), 100);
+    }
+  } else {
+    const ranged = type === ATTACK_TYPE.RANGED;
+    const resist = resistOf(defender, attacker, ranged);
+    const base = A(attacker, ranged ? 50 : 49);
+    const wpnMin = A(attacker, 75);
+    const wpn = wpnMin + roll(Math.max(1, A(attacker, 76) - wpnMin + 1));
+    const ap = base + Number(skillDamage || 0) + wpn;
+    dmg = idiv((100 - resist) * ap * (95 + roll(11)), 10000);
+  }
+  if (dmg <= 0) dmg = 1;
+
+  // ④⑤ 暴击
+  const critPct = A(attacker, 57) + Number(skillCritOf(skillDamage));
+  const crit = roll(100) < critPct;
+  if (crit) {
+    const over = Math.max(0, critPct - 100);
+    const mult = roll(100) < over ? 17 : 15;
+    dmg = idiv(dmg * mult, 10);
+  }
+
+  // ⑥ 韧性（无随机）
+  dmg = idiv(dmg * (1000 - A(defender, 123)), 1000);
+  if (dmg <= 0) dmg = 1;
+  if (dmg > MAX_DMG) dmg = MAX_DMG;
+  return { hit: true, damage: dmg, crit, rngCalls: calls, pierced };
+}
+
+/** 兼容旧调用：暴击加成单独传时用这个包装 */
+function skillCritOf() { return 0; }
+
+/**
+ * 回放一条动作日志。
+ * @param {{seed:number, orders:Array, sides:Map<number,object>, skills:Map<number,object>}} opt
+ * @returns {{hp:Map<number,number>, rngCalls:number, hits:Array}}
+ */
+export function replayBattle({ seed = 0, orders = [], sides = new Map(), skills = new Map() } = {}) {
+  const rng = new JavaRandom(seed);
+  const hp = new Map();
+  for (const [slot, unit] of sides) hp.set(slot, Number(unit.hp ?? A(unit, 0)) || 0);
+  const hits = [];
+
+  for (const order of orders || []) {
+    const type = Number(order.type);
+    if (type === 53 || type === 54 || type === 58) continue;  // 防御/逃跑/跳过不掷骰
+    if (type !== 51 && type !== 55 && type !== 56) continue;
+    const actorSlot = Number(order.actor);
+    const targetSlot = Number(order.target);
+    const attacker = sides.get(actorSlot);
+    const defender = sides.get(targetSlot);
+    if (!attacker || !defender) continue;
+
+    const def = type === 55 ? skills.get(Number(order.slot)) : null;
+    const r = replayHit({
+      attacker, defender, rng,
+      type: def?.attackType ?? A(attacker, 77) ?? ATTACK_TYPE.MELEE,
+      skillDamage: def?.damage || 0,
+      skillHit: def?.hitrate || 0,
+    });
+    hp.set(targetSlot, Math.max(0, (hp.get(targetSlot) || 0) - (r.hit ? r.damage : 0)));
+    hits.push({ ...r, actor: actorSlot, target: targetSlot, type });
+  }
+
+  return { hp, rngCalls: hits.reduce((n, h) => n + h.rngCalls, 0), hits };
+}
+
+/**
+ * 与 r=33 上报的 ehp/emp 对照。
+ * @returns {{consistent:boolean, delta:number, reason?:string}}
+ */
+export function verifySettlement({ predictedHp = null, reportedHp = null, tolerance = 0 } = {}) {
+  if (predictedHp == null || reportedHp == null) {
+    return { consistent: false, delta: NaN, reason: 'missing_hp' };
+  }
+  const p = Number(predictedHp);
+  const r = Number(reportedHp);
+  if (!Number.isFinite(p) || !Number.isFinite(r)) return { consistent: false, delta: NaN, reason: 'missing_hp' };
+  const delta = p - r;
+  return { consistent: Math.abs(delta) <= Math.max(0, Number(tolerance) || 0), delta };
+}

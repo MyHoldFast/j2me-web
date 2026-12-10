@@ -4,11 +4,19 @@ import http from 'node:http';
 import { loadConfig } from './config.js';
 import { makeCapture } from './capture.js';
 import { parseParams, describeRequest } from './codec.js';
-import { handle, register, setFallback } from './router.js';
+import { handle, register, setFallback, setValidatorLogger } from './router.js';
 import { getPatchedJar } from './jar-service.js';
 import { world } from './world.js';
 import { sessions } from './sessions.js';
 import { battles } from './battle.js';
+import * as items from './items.js';
+import * as skills from './skills.js';
+import { setDeps, setGuardMode } from './middleware.js';
+import { createDb } from './db/pg.js';
+import { PlayerRepository } from './db/repository.js';
+import { startTick } from './tick.js';
+import { positions } from './positions.js';
+import { setValidationMode } from './validate.js';
 import {
   handleStringTable, handleLogin, handleMainLogin,
   handleHeartbeat, handleMap, handleMerchant, handleNoticeText, handlePList, handleGeneric, handleServerList, handleCreatePlayer,
@@ -19,8 +27,40 @@ import {
   handleShopEnter, handleShopLeave, handleMapUpdate, handleItemUse, handleSkillOp,
   handleRank48, handleArenaInfo, handleArenaDetail, handleRank52, handleBattleAction,
   handleZoneLogin, handleRemovePlayer, handleCaptcha, handleSkillInfo, handleSessionCheck,
-  handleBattleStart, handleVersionCheck, handleAccountOp, handleMapSwitch, handleMarriage, handleBattleEnd} from './handlers.js';
+  handleBattleStart, handleVersionCheck, handleAccountOp, handleMapSwitch, handleMarriage, handleBattleEnd,
+  accounts } from './handlers.js';
 setFallback(handleGeneric);
+
+// ── 中间件/校验的依赖注入 ────────────────────────────────────────────
+// 守卫要查「角色是否存在」「是否在战斗里」，但这两个 store 在 handlers.js 里，
+// 直接 import 会形成 router ↔ handlers 的循环，所以这里显式注入。
+setDeps({ accounts, battles });
+// 灰度开关：EMPIRE_GUARD_MODE=warn 只记日志不拒包；EMPIRE_VALIDATE_MODE=strict
+// 让出包自校验直接替换非法包（默认 log，只诊断不改变线上行为）。
+setGuardMode(process.env.EMPIRE_GUARD_MODE || 'strict');
+setValidationMode(process.env.EMPIRE_VALIDATE_MODE || 'log');
+// 出包非法/抛异常时落一条诊断，便于事后定位是哪个 r 出的坏包
+setValidatorLogger((diag) => {
+  console.warn('[bad-packet]', JSON.stringify(diag));
+});
+
+// ── 内容 → 物品/技能目录 ─────────────────────────────────────────────
+// 物品数值、技能配方归内容管（创作台可改），运行时由 items/skills 声明式注入，
+// 避免这两个模块反向依赖 world.js。
+function bootstrapContent() {
+  const maps = world.allMaps() || [];
+  const defs = [];
+  if (Array.isArray(world.content?.catalogs?.items)) defs.push(...world.content.catalogs.items);
+  for (const m of maps) {
+    for (const list of [m.inventory, m.equipment, m.shopItems, m.warehouse]) {
+      if (Array.isArray(list)) defs.push(...list);
+    }
+  }
+  items.setCatalog(defs);
+  skills.setSkillDefs(maps.flatMap(m => (Array.isArray(m.skills) ? m.skills : [])));
+}
+bootstrapContent();
+
 
 // 注册已实现的协议 handler（证据见 handlers.js 注释）
 register('r59', handleServerList);   // 网络配置/服务器列表（ai.o @ ai.java:5611）
@@ -206,6 +246,49 @@ register('__health__', () => Buffer.from('ok'));
 const isMain = process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href;
 if (isMain) {
   const config = loadConfig();
+
+  // ── 持久化：PostgreSQL（连不上自动回落 JSON，单机开发不断档）──────────
+  // EMPIRE_PG_URL 形如 postgres://user:pass@host:port/db
+  let db = null;
+  let ticker = null;
+  try {
+    db = await createDb({ connectionString: process.env.EMPIRE_PG_URL });
+  } catch (e) {
+    console.warn('[db] init failed:', String(e.message || e));
+    db = null;
+  }
+  if (db?.ok) {
+    const repo = new PlayerRepository(db);
+    await accounts.attachDatabase(repo);
+    console.log('[db] persisted players:', accounts.stats().players);
+
+    // 世界地图：PG 有数据就以 PG 为准（创作台写入），否则把本地 world.json 播种进去。
+    // 这样"进游戏没地图"不会再因为文件缺失/被重置而复现。
+    const dbMaps = await repo.loadWorldMaps();
+    if (dbMaps.length) {
+      const n = world.applyDbMaps(dbMaps);
+      console.log(`[db] world maps loaded: ${n}`);
+    } else {
+      const n = await repo.saveWorldMaps(world.snapshotMaps());
+      console.log(`[db] world maps seeded: ${n}`);
+    }
+    const graceful = async () => {
+      try { await accounts.flushNow(); await db.close(); } catch { /* ignore */ }
+      process.exit(0);
+    };
+    process.on('SIGINT', graceful);
+    process.on('SIGTERM', graceful);
+    process.on('beforeExit', () => { accounts.flushNow().catch(() => {}); });
+    // tick：战斗超时 / 会话清理 / 写后缓存刷盘 / 在线位置落库
+    ticker = startTick({
+      deps: { battles, sessions, accounts, positions, repo },
+      onError: e => console.warn('[tick]', String(e.message || e)),
+    });
+    console.log(`[tick] started, interval=${process.env.EMPIRE_TICK_MS || 1000}ms`);
+  } else {
+    console.warn('[db] 未连接 PostgreSQL，回落到 JSON 落盘（backend=json）');
+  }
+
   const server = createServer(config);
   server.listen(config.port, config.host, () => {
     console.log(`Empire OL local server listening on http://${config.host}:${config.port}`);

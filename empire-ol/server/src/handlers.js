@@ -6,11 +6,38 @@ import { AccountStore } from './accounts.js';
 import { battles } from './battle.js';
 import { sessions } from './sessions.js';
 import { world } from './world.js';
-import { decodeCommandQueue } from './commands.js';
+import { decodeCommandQueue, decodeBattleOrders, primaryOrderFor } from './commands.js';
 import { positions } from './positions.js';
-import { maxHpOf, maxMpOf } from './stats.js';
+import { maxHpOf, maxMpOf, derivedStatsOf, attributeRowsOf } from './stats.js';
+import * as items from './items.js';
+import { applyExp, expToNext } from './level.js';
+import { rollLoot } from './loot.js';
+import { unsealBytes } from './tea.js';
+import { battleSeed } from './rng.js';
+import { replayBattle, verifySettlement } from './clientReplay.js';
+import { fighterOf } from './stats.js';
+import * as skills from './skills.js';
 
 export const accounts = new AccountStore();
+
+/**
+ * 玩家当前的战斗随机种子（= 客户端里的 ai.aF）。
+ * 客户端 `new cr(ai.aF, units)` 用它初始化战斗 RNG（bi.java:10409），
+ * 并且结算时把同一个值回传成 `seed=`。所以服务端必须：
+ *   1. 每次 r13 下发**同一个值**（否则客户端缓存的 aF 与我们记的对不上）
+ *   2. 每场战斗结算后**轮换**（不然每场战斗的随机序列完全一样）
+ */
+export function seedOfPlayer(acc, pid) {
+  if (!acc) return 0;
+  if (Number.isFinite(Number(acc.battleSeed))) return Number(acc.battleSeed);
+  const seed = battleSeed();
+  accounts.updatePlayer(acc.id ?? pid, { battleSeed: seed });
+  return seed;
+}
+
+// 客户端登录串里的 &s=<bZ>（r=33 战斗日志 TEA 密钥的一半）。
+// 会话级数据，不落库：uid → s。
+const clientSecrets = new Map();
 
 // 完整字符串表：从 JAR 的 /t4 /t5 资源提取（tools/extract-strings.mjs）
 // 注意：av.d(n) 的 UI 文本来自本地 t4/t5（bs.a/bs.b，bi.java:6177），
@@ -37,6 +64,11 @@ export function handleLogin(params, ctx = {}) {
 
   // 真校验：首次登录即注册，已存在则必须密码正确
   const acc = accounts.findOrCreate(un, pwd);
+  // 客户端登录串里带 &s=<bZ>（ai.java:1674），它是 r=33 战斗日志 TEA 密钥的一半
+  // （key = "0" + seed + bZ）。这里记下来，结算时才能解 p。
+  if (acc.ok && params.s != null && String(params.s).length) {
+    clientSecrets.set(String(acc.uid ?? un), String(params.s));
+  }
   if (!acc.ok) {
     // status<0 时 ai.f() 只读 UTF 错误消息就返回，客户端会弹框
     const code = acc.code ?? -1;
@@ -62,6 +94,9 @@ export function handleLogin(params, ctx = {}) {
       bxList: players.map(p => ({
         id: Number(p.id), name: p.name,
         race: p.race ?? 0, gender: p.gender ?? 0, klass: p.klass ?? 0,
+        // ★ face（造型变体）必须和进图后 bit8 用同一份：选人页只看 r60 的 bx，
+        //   之前漏传 → 选人页是默认造型、进游戏变成另一套（12-10 实机反馈）。
+        face: p.face ?? 0,
         level: p.level ?? 1,          // ★ bw：选人页 "Lv"+bw / 等级:k 读它
         bz: p.bz ?? 0, bA: p.bA ?? 0, by: p.by ?? 0, bf: p.bf ?? 0,
         // ★ bB：客户端性能/显示位。0 会被 bx.a(dis) 改成默认 4524361，
@@ -86,8 +121,14 @@ export function handleLogin(params, ctx = {}) {
 export function handleMainLogin(params) {
   const pid = String(params.pid ?? '0');
   const acc = accounts.findPlayer(pid);
+  // ★ 新的一次登录 = 新客户端场景：必须清掉「已下发过 bit13」标记，
+  //   否则重登后 r13 只回增量段（bit1/bit8 共 ~198 字节），客户端拿不到
+  //   co/ba/地面贴图 → 进去是空白地图（12-10 实机反馈）。
+  baSyncedMap.delete(pid);
   const mapId = Number.parseInt(params.map ?? '1', 10) || 1;
   if (acc) {
+    // 登录时初始化物品模型（首次从新角色模板迁移，并发初始药品）
+    playerFor(pid, world.getMap(mapId));
     ensurePlayerData(pid, world.getMap(mapId));
     // ★ 每次登录都重置到地图固定出生点 entry：
     //   - 首次登录不能继承 map.spawn（最后一个移动者的位置）；
@@ -204,15 +245,57 @@ export function resetPlayerPosition(pid) {
 }
 // 每角色数据：背包/仓库/装备/技能属于账号，不属于地图。
 // 地图上的同名字段只是「新角色初始模板」（来自创作台 playerDefaults）。
+//
+// 12-10 起：背包/装备不再直接读模板数组，而是由 items 模块的
+// bag（{uid,defId,count}）+ worn（槽位→uid）派生——
+// 客户端拿到的 bu/bx 行格式不变，但数据源换成了这个角色自己的物品，
+// 「用药品、穿装备、卸装备」才会真正生效并持久化。
 const PLAYER_DATA_KEYS = ['inventory', 'warehouse', 'equipment', 'skills'];
-export function playerDataFor(pid, map) {
+
+/**
+ * 取角色，并把物品模型准备好（首次访问从地图模板迁移一次）。
+ * 返回的 acc 上 bag/worn/inventory/equipment 都是最新派生行。
+ */
+export function playerFor(pid, map) {
   const acc = accounts.findPlayer(pid);
+  if (!acc) return null;
+  const before = JSON.stringify([acc.bag || [], acc.worn || {}]);
+  items.ensurePlayerItems(acc, {
+    inventory: map?.inventory || acc.inventory || [],
+    equipment: map?.equipment || acc.equipment || [],
+  });
+  const after = JSON.stringify([acc.bag || [], acc.worn || {}]);
+  items.syncPlayerRows(acc);
+  if (before !== after) {
+    accounts.updatePlayer(acc.id, {
+      bag: acc.bag, worn: acc.worn,
+      inventory: acc.inventory, equipment: acc.equipment,
+    });
+  }
+  return acc;
+}
+
+/** 物品变更后统一落库（bag/worn + 派生行）。 */
+export function persistItems(acc) {
+  if (!acc) return acc;
+  items.syncPlayerRows(acc);
+  accounts.updatePlayer(acc.id, {
+    bag: acc.bag, worn: acc.worn,
+    inventory: acc.inventory, equipment: acc.equipment,
+    hp: acc.hp, mp: acc.mp,
+  });
+  return acc;
+}
+
+export function playerDataFor(pid, map) {
+  const acc = playerFor(pid, map);
   const out = {};
   for (const key of PLAYER_DATA_KEYS) {
     out[key] = Array.isArray(acc?.[key]) ? acc[key] : (map?.[key] || []);
   }
   return out;
 }
+
 
 function ensurePlayerData(pid, map) {
   const acc = accounts.findPlayer(pid);
@@ -420,8 +503,10 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
         //   避免历史结算把残血写成“上限”后一进战斗就被秒（见 stats.js）。
         hp: pc.hp ?? maxHpOf(acc), mp: pc.mp ?? maxMpOf(acc),
         level: pc.level ?? acc.level ?? 1,
-        // 每帧地图同步都给新种子：客户端 cr 用 ai.aF 当随机数种子（bi.java:10409）
-        seed: (Date.now() + Number(acc.id ?? pid ?? 1) * 7919) & 0x7fffffff,
+        // ★ 战斗随机种子（ai.aF）：必须**稳定**下发，结算后由服务端轮换。
+        //   之前用 `Date.now()+id*7919` 每帧一变，导致客户端缓存的 aF
+        //   与我们记录的值对不上，结算校验必然失败（12-10 修正）。
+        seed: seedOfPlayer(acc, pid),
         exp: pc.exp ?? acc.exp ?? 0, expMax: pc.expMax ?? acc.expMax ?? 100,
         str: pc.str ?? acc.str ?? 10, vit: pc.vit ?? acc.vit ?? 10,
         intel: pc.intel ?? acc.intel ?? 10,
@@ -601,7 +686,11 @@ export function handleMap(params = {}) {
   // ★ bit16(0x10000) 怪物组表 + bit17(0x20000) 怪物定义表必须一起到：
   //   客户端战斗入口 ai.A(组id) @ ai.java:6212 同时读 bD/bE(组) 和 bF(定义)，
   //   缺 bit17 → bF 为空 → ai.A 返回 null → 状态 27 直接退出（撞怪没战斗）。
-  const BASE = 2 | 8 | 16 | 256 | 2048 | 0x10000 | 0x20000 | 0x100000 | 524288;
+  // ★ 12-10 对齐 main 的基础段（main 是已知可用版本）：
+  //   2|8|16|256|2048|8192|0x10000|0x100000|524288
+  //   当前分支之前把 8192(bit13 ba) 换成 0x20000(bit17 entities)，
+  //   实机出现「进游戏立刻退回选人页」。先恢复 main 的组合。
+  const BASE = 2 | 8 | 16 | 256 | 2048 | 8192 | 0x10000 | 0x100000 | 524288;
   // ★ 恒定带 bit1(玩家实体,值2)：缺 → v.s=ai.g 为 null → co.a(s).br NPE。
   // 首次判定：map=-1 / b=0 / 该 pid 还没进过这张图（记录在 baSyncedMap）。
   //   ★ 不能把 b=2304 当成“首次”：客户端每 ~18 秒会重发一次 b=2304 地图同步，
@@ -842,9 +931,46 @@ export function handleInventory(params) {
 
 // r=22 物品操作（解析器 ai.f(byte[],StringBuffer) @ ai.java:4670）
 // ★ 不是空包：客户端要读 i32 q、u8 动作、i16 命令数、可选 bu。
-// 默认回「动作 0 + 0 条命令 + 无物品」，长度 12 字节，客户端按 default 分支不动作。
+// 请求：pid、op(by2 动作)、id(n2 物品 id)  —— PROTOCOL §1
+//
+// 动作码：原版 op 枚举未逆向完整，这里只认四种确定语义，
+// 其余一律按「无动作」回（action=0），保证客户端不卡死也不误操作：
+//   1 = 穿装备   2 = 卸下   3 = 使用（药品）   4 = 丢弃
 export function handleItemOp(params) {
-  return itemOpResponse({});
+  const pid = String(params.pid ?? '0');
+  const map = mapOf(params);
+  const acc = playerFor(pid, map);
+  if (!acc) return itemOpResponse({});
+  const op = Number.parseInt(params.op ?? '0', 10) || 0;
+  const defId = Number.parseInt(params.id ?? '0', 10) || 0;
+
+  // 客户端只带物品 id，不带 uid；按 defId 找到背包里那一行
+  const bagRow = items.findInBagByDefId(acc, defId);
+  if (!bagRow) return itemOpResponse({ action: 0 });
+
+  if (op === 1) {
+    const r = items.equip(acc, bagRow.uid);
+    persistItems(acc);
+    // 动作 2 = 客户端提示「已装备」（av.d(501)），附带该物品行
+    return itemOpResponse({ action: r.ok ? 2 : 0, item: r.ok ? items.bagRowsOf(acc).find(x => x.uid === bagRow.uid) : null });
+  }
+  if (op === 2) {
+    const r = items.unequip(acc, { uid: bagRow.uid });
+    persistItems(acc);
+    return itemOpResponse({ action: r.ok ? 3 : 0 });
+  }
+  if (op === 3) {
+    const res = items.useItem(acc, bagRow.uid, { maxHp: maxHpOf(acc), maxMp: maxMpOf(acc) });
+    persistItems(acc);
+    const row = items.bagRowsOf(acc).find(x => x.uid === bagRow.uid) || null;
+    return itemOpResponse({ action: res.ok ? 4 : 0, item: row });
+  }
+  if (op === 4) {
+    items.removeItem(acc, bagRow.uid, Number.parseInt(params.cnt ?? '1', 10) || 1);
+    persistItems(acc);
+    return itemOpResponse({ action: 3 });
+  }
+  return itemOpResponse({ action: 0 });
 }
 
 // r=21 攻击指令（解析器 ai.e(byte[],StringBuffer) @ ai.java:4638）
@@ -864,11 +990,28 @@ export function handleList23(params) {
   return list23Response(m?.list23 || [], m?.list23Type ?? 0, m?.list23Head || [0, 0, 0]);
 }
 
+// 最近一次解码出的战斗日志（pid → {at, count, orders}），排障/校验用
+const lastBattleLog = new Map();
+export function battleLogOf(pid) {
+  return lastBattleLog.get(String(pid)) || null;
+}
+
+// 最近一次战斗的战利品（pid → {at, rows}），供 r=27 战报回显
+const lastLoot = new Map();
+
 // r=27 战报（ai.r() @ ai.java:3961）
 export function handleBattleReport(params) {
   // r=27 战斗报告（ai.r @ ai.java:3961）：[u8 27][i16 status][u8 mode][i16 n] + 条目
+  // 条目结构（mode=1）：i32 a, UTF b, i16 c, i16 i —— 这里把「上一场掉了什么」
+  // 追加进去，客户端结算界面才能回显战利品（原来只回内容里配的静态战报）。
   const m = world.getMap(1);
-  return battleReportResponse(m?.battleReports || [], 1);
+  const rows = [...(m?.battleReports || [])];
+  const pid = String(params.pid ?? '0');
+  const recent = lastLoot.get(pid);
+  if (recent && Date.now() - recent.at < 10 * 60 * 1000) {
+    rows.push(...recent.rows);
+  }
+  return battleReportResponse(rows, 1);
 }
 
 // r=28 分类查询（ai.h() @ ai.java:5411）
@@ -967,13 +1110,55 @@ export function handleMapUpdate(params = {}) {
 }
 
 // r=81 物品使用结果（ai.u(byte[],Vector) @4185，count 在 status 位置）
+// 请求：pid、item（av.b(nArray) → 物品 id 列表，兼容 , | : 空格 分隔）
+// 语义：真正消耗背包里的药品并回血/回蓝，再把剩余物品行回给客户端刷新面板。
 export function handleItemUse(params = {}) {
-  return itemUseResponse(mapOf(params)?.itemUseResults || []);
+  const pid = String(params.pid ?? '0');
+  const acc = playerFor(pid, mapOf(params));
+  if (!acc) return itemUseResponse([]);
+
+  const ids = String(params.item ?? params.items ?? '')
+    .split(/[^0-9]+/)
+    .map(x => Number.parseInt(x, 10))
+    .filter(n => Number.isFinite(n) && n > 0);
+
+  const used = [];
+  for (const defId of ids) {
+    const row = items.findInBagByDefId(acc, defId);
+    if (!row) continue;
+    const res = items.useItem(acc, row.uid, { maxHp: maxHpOf(acc), maxMp: maxMpOf(acc) });
+    if (!res.ok) continue;
+    const after = items.bagRowsOf(acc).find(x => x.uid === row.uid);
+    if (after) used.push(after);
+  }
+  if (used.length) persistItems(acc);
+  return itemUseResponse(used);
 }
 
 // r=92 技能操作结果（ai.k(byte[],StringBuffer) @6333）
+// 请求：pid、sl/type/itemid —— 这里只处理「学会/升级技能」：
+//   type=1 学会（未学则加入 skills），type=2 升级（等级 +1）。
+// 其它 type 原样回空，避免误改玩家数据。
 export function handleSkillOp(params = {}) {
-  return skillOpResponse('', 0, []);
+  const pid = String(params.pid ?? '0');
+  const acc = accounts.findPlayer(pid);
+  if (!acc) return skillOpResponse('', 0, []);
+  const type = Number.parseInt(params.type ?? '0', 10) || 0;
+  const skillId = Number.parseInt(params.itemid ?? params.sid ?? params.id ?? '0', 10) || 0;
+  if (!skillId || !skills.skillDef(skillId)) return skillOpResponse('', 0, []);
+
+  if (!Array.isArray(acc.skills)) acc.skills = [];
+  const owned = acc.skills.find(s => Number(s.id) === skillId);
+  if (type === 1) {
+    if (!owned) acc.skills.push({ id: skillId, name: skills.skillDef(skillId).name, value: 1 });
+  } else if (type === 2) {
+    if (owned) owned.value = Math.min(9, (Number(owned.value) || 1) + 1);
+  } else {
+    return skillOpResponse('', 0, []);
+  }
+  accounts.updatePlayer(pid, { skills: acc.skills });
+  const def = skills.skillDef(skillId);
+  return skillOpResponse(def?.name ?? '', 1, []);
 }
 
 // r=48 排行对列表（ai.i(byte[],Vector) @2433）
@@ -1003,6 +1188,14 @@ export function handleBattleEnd(params = {}) {
   const pid = String(params.pid ?? '0');
   const result = battles.end(pid);
   const acc = accounts.findPlayer(pid);
+
+  // ── 结算幂等（12-10）─────────────────────────────────────────────
+  // r=33 可能被重发（网络重传 / 客户端重试 / 玩家狂点）。同一条结算只发一次奖，
+  // 否则经验和掉落都能刷。认领失败直接回「空结算包」，一不改血、二不发物品。
+  const bid = params.bid ?? result?.bid ?? null;
+  if (!battles.claimSettlement(pid, bid)) {
+    return battleEndResponse({ status: 1, by2: 1, exp: 0, gold: 0, inventory: [] });
+  }
   // ★ PvE 战斗由客户端本地模拟（i() 存指令 → cr.a() 播脚本），服务端会话可能
   //   一轮都没跑。真实结果以 r=33 请求里的 bs 为准（cr.c：1=我方全灭 2=敌方全灭
   //   3=同归于尽 4=30回合 5=继续），经验/金币按怪物组定义计算。
@@ -1022,44 +1215,268 @@ export function handleBattleEnd(params = {}) {
       gold += 3 + lv * 2;
     }
   }
+
+  // ── 掉落（12-10）───────────────────────────────────────────────
+  // 只看胜利才 roll；物品直接进 bag，并把「本场获得的物品行」塞进 r=33 的
+  // inventory 段（protocol.battleEndResponse 早就有这个参数，原版就是这么下发的）。
+  let lootRows = [];
+  if (victory && acc) {
+    const map = mapOf(params);
+    const gid = Number.parseInt(params.mgid ?? '0', 10);
+    const group = (map?.monsterGroups || []).find(g => Number(g.id) === gid)
+      || (map?.monsterGroups || [])[0];
+    const rolled = rollLoot({
+      defs: map?.monsterDefs || [],
+      members: group?.members || [],
+      group,
+    });
+    if (rolled.items.length) {
+      const me = playerFor(pid, map);
+      const rows = items.bagRowsOf(me);
+      const touched = [];
+      for (const it of rolled.items) {
+        items.addItem(me, it.defId, it.count);
+        touched.push(it.defId);
+      }
+      items.syncPlayerRows(me);
+      persistItems(me);
+      // 回包只带本次新增的物品行（客户端据此弹"获得物品"）
+      lootRows = items.bagRowsOf(me).filter(r => touched.includes(Number(r.id)));
+      // 记一份给 r=27 战报回显（10 分钟有效）
+      lastLoot.set(String(pid), {
+        at: Date.now(),
+        rows: rolled.items.map(it => ({
+          a: Math.floor(Date.now() / 1000),
+          b: `${items.catalogDef(it.defId).name || it.defId} ×${it.count}`,
+          c: 1,
+          i: Number(it.defId) & 0xffff,
+        })),
+      });
+    }
+  }
+
+  // ── 战斗种子校验（ai.aF）──────────────────────────────────────────
+  // 客户端结算时把 `seed=` 回传（ai.java:2085），它必须等于我们下发的 aF。
+  // 不一致说明：a) 客户端用了别的种子（改包/别的战斗）b) 我们 r13 下发漂移。
+  // 只记录不惩罚（默认），EMPIRE_VERIFY_BATTLE=1 时降级为警告日志。
+  let seedMismatch = false;
+  const expectedSeed = Number(seedOfPlayer(acc, pid)) || 0;
+  const reportedSeed = Number(params.seed);
+  if (Number.isFinite(reportedSeed) && expectedSeed && reportedSeed !== expectedSeed) {
+    seedMismatch = true;
+    if (process.env.EMPIRE_VERIFY_BATTLE === '1') {
+      console.warn('[battle] seed mismatch:', pid, `expected=${expectedSeed} got=${reportedSeed}`);
+    }
+  }
+  // 结算后轮换种子：下一场战斗换一套随机序列
+  if (acc) accounts.updatePlayer(acc.id ?? pid, { battleSeed: battleSeed() });
+
+  // ── 客户端战斗日志（r=33 的 p，TEA 打包）──────────────────────────
+  // 证据：ai.java:2050-2095 —— p = an(("0"+seed+bZ).getBytes()) 混淆后的
+  //      ce.b(Vector)（每条 4 字节 [type][e][f][g]）。
+  // 解出来的东西就是**整场战斗的动作序列**，配上 seed 可以重放。
+  // 默认只记录不判定（真实客户端样本还没采到），EMPIRE_VERIFY_BATTLE=1 时做基础校验。
+  let battleLog = null;
+  if (params.p) {
+    const seed = params.seed ?? result?.seed ?? '0';
+    const bZ = clientSecrets.get(String(acc?.uid ?? '')) ?? params.s ?? '0';
+    const open = unsealBytes(params.p, seed, bZ);
+    if (open.valid) {
+      const decoded = decodeBattleOrders(open.bytes.toString('hex'));
+      battleLog = {
+        bytes: open.declaredLength,
+        orders: decoded.orders,
+        count: decoded.orders.length,
+      };
+
+      if (process.env.EMPIRE_VERIFY_BATTLE === '1') {
+        // 基础校验：报胜却没有攻击/技能动作，视为可疑（只记日志，不惩罚）
+        const acted = decoded.orders.some(o => o.type === 51 || o.type === 55 || o.type === 56);
+        if (bs === 2 && !acted) {
+          console.warn('[battle] suspicious victory without action:', pid, JSON.stringify(battleLog.orders));
+        }
+      }
+    } else {
+      battleLog = { decodeFailed: true, reason: open.reason };
+      if (process.env.EMPIRE_VERIFY_BATTLE === '1') {
+        console.warn('[battle] p decode failed:', pid, open.reason);
+      }
+    }
+  }
+
+  // 有 p 或种子不符时都留一份可观测记录（排障/校验用）
+  if (battleLog || seedMismatch) {
+    const entry = {
+      at: Date.now(), seedMismatch, seed: { expected: expectedSeed, reported: reportedSeed }, ...(battleLog || {}),
+    };
+    // 逐回合重放（默认关）：需要把怪物属性按客户端语义还原，当前内容表只是近似值，
+    // 所以只在显式打开 EMPIRE_VERIFY_BATTLE=1 时对照 ehp，不当作硬判定。
+    if (battleLog?.orders?.length && process.env.EMPIRE_VERIFY_BATTLE === '1' && !seedMismatch) {
+      try {
+        const map = mapOf(params);
+        const gid = Number.parseInt(params.mgid ?? '0', 10);
+        const group = (map?.monsterGroups || []).find(g => Number(g.id) === gid)
+          || (map?.monsterGroups || [])[0];
+        const sides = new Map([[15, fighterOf(acc || {})]]);
+        for (const [i, mem] of (group?.members || []).entries()) {
+          const def = (map?.monsterDefs || []).find(d => Number(d.id) === Number(mem.id)) || {};
+          const lv = Number(def.level ?? 1) || 1;
+          sides.set(i * 2, {
+            [ID.HP]: Number(def.hp ?? lv * 10) || lv * 10,
+            [ID.MAX_HP]: Number(def.hp ?? lv * 10) || lv * 10,
+            [ID.LEVEL]: lv,
+            [ID.MELEE_ATK]: 4 + lv * 2,
+            [ID.MELEE_DEF]: Math.floor(lv / 2),
+            [ID.HIT]: 80 + lv,
+            [ID.DODGE]: 3 + Math.floor(lv / 3),
+            npc: true,
+          });
+        }
+        const rp = replayBattle({ seed: expectedSeed, orders: battleLog.orders, sides });
+        const target = sides.get(0);
+        const v = verifySettlement({
+          predictedHp: rp.hp.get(0),
+          reportedHp: params.ehp,
+          tolerance: target ? Math.floor(Number(target[ID.MAX_HP]) * 0.05) : 0,
+        });
+        entry.replay = { consistent: v.consistent, delta: v.delta, calls: rp.rngCalls };
+        if (!v.consistent) console.warn('[battle] replay mismatch:', pid, JSON.stringify(entry.replay));
+      } catch (e) {
+        entry.replay = { error: String(e.message || e) };
+      }
+    }
+    lastBattleLog.set(String(pid), entry);
+  }
+
+  // PvP：服务端权威，双方都要落库（客户端 r=33 只报自己的结果码）
+  if (result?.kind === 'pvp') {
+    settlePvp(acc, pid, result);
+    return battleEndResponse({ status: 1, by2: 1, exp, gold, inventory: lootRows });
+  }
+
   if (acc) {
     const level = Number(acc.level ?? 1) || 1;
     const maxHp = maxHpOf(acc);
     const maxMp = maxMpOf(acc);
-    const totalExp = (Number(acc.exp) || 0) + exp;
-    const expMax = Number(acc.expMax) || (100 + level * 50);
-    // ★ 不再用客户端上报的残血写账号（params.hp 是本地模拟的剩余血量，
-    //   一旦被当作上限存下来，下次登录/战斗就只有几滴血，见 stats.js）。
-    //   本地服没有药品/休息系统，结算后统一回满。
+    // 经验曲线用官方资料库的表（level.js），支持一次连升多级
+    const lv = applyExp(acc, exp);
+    // ★ 残血持久化（12-10）：药品系统上线后，战斗后不再无条件回满。
+    //   hp 只作「当前值」写入，上限由 stats.maxHpOf（等级+装备）决定，
+    //   所以历史上那个「残血被当成上限」的 bug 不会再复现。
+    const reportedHp = Number(params.hp);
+    const reportedMp = Number(params.mp);
+    const hp = Number.isFinite(reportedHp) && reportedHp > 0
+      ? Math.min(maxHp, Math.floor(reportedHp))
+      : (result?.hp > 0 ? Math.min(maxHp, Math.floor(result.hp)) : maxHp);
+    const mp = Number.isFinite(reportedMp) && reportedMp >= 0
+      ? Math.min(maxMp, Math.floor(reportedMp))
+      : (result?.mp >= 0 ? Math.min(maxMp, Math.floor(result.mp)) : maxMp);
+
     const patch = {
-      hp: maxHp,
-      mp: maxMp,
+      hp: Math.max(1, hp),
+      mp: Math.max(0, mp),
       gold: (Number(acc.gold) || 0) + gold,
     };
-    if (totalExp >= expMax) {
-      patch.level = level + 1;
-      patch.exp = totalExp - expMax;
-      patch.expMax = 100 + (level + 1) * 50;
-      patch.maxHp = maxHp + 20;
-      patch.hp = patch.maxHp;
-    } else {
-      patch.exp = totalExp;
+    patch.level = lv.level;
+    patch.exp = lv.exp;
+    patch.expMax = lv.expMax;
+    if (lv.levelUps > 0) {
+      // 升级后上限按等级重算（装备加成在 maxHpOf 里另算，这里只刷新基准值）
+      patch.maxHp = 100 + (lv.level - 1) * 20;
+      patch.hp = Math.max(1, patch.maxHp);
     }
     accounts.updatePlayer(pid, patch);
   }
-  return battleEndResponse({ status: 1, by2: 1, exp, gold });
+  return battleEndResponse({ status: 1, by2: 1, exp, gold, inventory: lootRows });
+}
+
+/** PvP 结算：胜者拿经验金币，双方按服务端权威血线落库（残血保留，最低 1）。 */
+function settlePvp(acc, pid, result) {
+  if (acc) {
+    const maxHp = maxHpOf(acc);
+    const maxMp = maxMpOf(acc);
+    const level = Number(acc.level ?? 1) || 1;
+    const lv = applyExp(acc, result.exp || 0);
+    const patch = {
+      hp: Math.max(1, Math.min(maxHp, Math.floor(result.me?.hp ?? maxHp))),
+      mp: Math.max(0, Math.min(maxMp, Math.floor(result.me?.mp ?? maxMp))),
+      gold: (Number(acc.gold) || 0) + (result.gold || 0),
+    };
+    patch.level = lv.level;
+    patch.exp = lv.exp;
+    patch.expMax = lv.expMax;
+    accounts.updatePlayer(pid, patch);
+  }
+  const foeId = result.foe?.pid;
+  const foe = foeId ? accounts.findPlayer(foeId) : null;
+  if (foe) {
+    const fMax = maxHpOf(foe);
+    const fMaxMp = maxMpOf(foe);
+    accounts.updatePlayer(foeId, {
+      hp: Math.max(1, Math.min(fMax, Math.floor(result.foe?.hp ?? fMax))),
+      mp: Math.max(0, Math.min(fMaxMp, Math.floor(result.foe?.mp ?? fMaxMp))),
+    });
+  }
 }
 
 // r=30/36 战斗回合（ai.m(byte[]) @ ai.java:4835）
 export function handleBattleAction(params = {}) {
   const pid = String(params.pid ?? '0');
-  let resp = battles.round(pid);
+  const map = mapOf(params);
+
+  // 药品：客户端在战斗里用物品时可能只上报 item id，这里先落账再算回合，
+  // 保证「用药 → 回血 → 服务端权威血量」是同一份数据。
+  let heal = null;
+  const potionDefId = Number.parseInt(params.item ?? params.potion ?? '0', 10) || 0;
+  if (potionDefId) {
+    const acc = playerFor(pid, map);
+    const row = acc ? items.findInBagByDefId(acc, potionDefId) : null;
+    if (row) {
+      const res = items.useItem(acc, row.uid, { maxHp: maxHpOf(acc), maxMp: maxMpOf(acc) });
+      if (res.ok) {
+        heal = { hp: res.healed, mp: res.healedMp };
+        persistItems(acc);
+      }
+    }
+  }
+
+  // ── 玩家指令（12-10 逆向完成）──────────────────────────────────
+  // r=30 的 `p` 不是加密队列：走的是 ce.b(Vector) @ ce.java:290，
+  // 每条只序列化前 4 字节 [type][e][f][g]，hex 直传。
+  //   51 普攻 / 53 防御 / 54 逃跑 / 55 技能(g=技能槽) / 56 道具(g=物品槽) / 58 跳过
+  const decodedOrders = decodeBattleOrders(params.p);
+  const order = primaryOrderFor(decodedOrders.orders, 15);
+
+  // 技能：优先用客户端的技能槽，其次 `sk=` 调试参数，最后自动挑最优
+  let skillId = Number.parseInt(params.sk ?? params.skill ?? '0', 10) || 0;
+  if (!skillId && order?.kind === 'skill') {
+    const acc2 = accounts.findPlayer(pid);
+    const learned = skills.learnedOf(acc2 || {});
+    const slot = Number(order.slot) || 0;
+    const picked = learned[slot] || learned[slot - 1] || null;
+    if (picked) skillId = picked.id;
+  }
+
+  // 道具：g=物品槽 → 背包里对应那一行（槽位语义未完全确定，按「第 n 件」取，取不到就用 id）
+  if (!potionDefId && order?.kind === 'item') {
+    const acc3 = playerFor(pid, map);
+    const slot = Number(order.slot) || 0;
+    const row = (acc3?.bag || [])[slot] || (acc3?.bag || [])[slot - 1] || null;
+    if (row) {
+      const res = items.useItem(acc3, row.uid, { maxHp: maxHpOf(acc3), maxMp: maxMpOf(acc3) });
+      if (res.ok) {
+        heal = { hp: res.healed, mp: res.healedMp };
+        persistItems(acc3);
+      }
+    }
+  }
+
+  let resp = battles.round(pid, { skillId, heal, order });
   if (!resp) {
     // 没有会话（重连/直接进战斗）：用当前地图的怪物组补开一场
-    const map = mapOf(params);
     const gid = Number(params.mgid ?? (map?.monsterGroups?.[0]?.id ?? 1)) || 1;
     battles.start({ pid, map, player: accounts.findPlayer(pid) || {}, groupId: gid });
-    resp = battles.round(pid);
+    resp = battles.round(pid, { skillId, heal, order });
   }
   if (!resp) {
     const r = Number.parseInt(params.r ?? '30', 10) === 36 ? 36 : 30;
@@ -1124,21 +1541,62 @@ export function handleBattleStart(params = {}) {
     const pid = String(params.pid ?? '0');
     const info = battles.end(pid);
     if (info) {
-      const p = accounts.findPlayer(pid) || {};
-      // ★ 不要把 0 血写进账号：否则下次登录/下一场战斗直接判死。
-      //   本地服没有药品/休息，胜负都回满血（见 stats.js）。
-      const patch = {
-        hp: maxHpOf(p),
-        mp: maxMpOf(p),
-      };
-      if (info.victory) {
-        patch.exp = Number(p.exp ?? 0) + (info.exp || 0);
-        patch.gold = Number(p.gold ?? 0) + (info.gold || 0);
+      if (info.kind === 'pvp') {
+        // PvP 结算：双方都按服务端权威血线落库
+        settlePvp(accounts.findPlayer(pid), pid, info);
+      } else {
+        const p = accounts.findPlayer(pid) || {};
+        // ★ 残血持久化：最低留 1 血，上限由 等级+装备 决定（stats.maxHpOf）。
+        const maxHp = maxHpOf(p);
+        const patch = {
+          hp: Math.max(1, Math.min(maxHp, Math.floor(info.hp ?? maxHp))),
+          mp: Math.max(0, Math.min(maxMpOf(p), Math.floor(info.mp ?? maxMpOf(p)))),
+        };
+        if (info.victory) {
+          const lv = applyExp(p, info.exp || 0);
+          patch.level = lv.level;
+          patch.exp = lv.exp;
+          patch.expMax = lv.expMax;
+          patch.gold = Number(p.gold ?? 0) + (info.gold || 0);
+        }
+        accounts.updatePlayer(pid, patch);
       }
-      accounts.updatePlayer(pid, patch);
     }
     return mapTickEmptyResponse();
   }
+
+  // ── PvP 开局：r=35&tid=<对手角色 id> ───────────────────────────────
+  // 原版 PvP 走 r35 开局 + r30/r36 回合（PROTOCOL §9.3），由服务端权威判定。
+  // 这里把会话建起来，并把对手当成一个战斗实体回给客户端（mode=2 表示人对人）。
+  const selfPid = String(params.pid ?? '0');
+  const selfAcc = accounts.findPlayer(selfPid);
+  const opponent = accounts.findPlayer(tid);
+  if (selfPid && String(tid) !== selfPid && selfAcc && opponent) {
+    const s = battles.startPvp({
+      pid: selfPid,
+      player: selfAcc,
+      opponentPid: String(tid),
+      opponent,
+    });
+    const foe = s.foe;
+    return battleStartResponse({
+      rows: [{
+        id: Number(opponent.id) || 1,
+        name: opponent.name ?? 'Opponent',
+        level: foe.level,
+        hp: foe.hp,
+        maxHp: foe.maxHp,
+        mp: foe.mp,
+        maxMp: foe.maxMp,
+        bj: 2,
+      }],
+      battleId: s.bid,
+      mode: 2,
+      aA: 5,
+      seconds: 60,
+    });
+  }
+
   const m = mapOf(params);
   const cfg = m?.battleStart || {};
   return battleStartResponse({
@@ -1282,7 +1740,13 @@ export function handleNationInfo(params = {}) {
 
 // r=87 属性/键值列表（ai.D(byte[],Vector) @ ai.java:5587）
 export function handleAttributes(params = {}) {
-  return attributeListResponse(mapOf(params)?.attributes || []);
+  // 内容里显式配了 attributes 就用内容；否则按角色实际属性（装备+等级）下发，
+  // 这样穿上装备后客户端属性面板能立刻看到变化。
+  const configured = mapOf(params)?.attributes;
+  if (Array.isArray(configured) && configured.length) return attributeListResponse(configured);
+  const acc = accounts.findPlayer(String(params.pid ?? '0'));
+  if (!acc) return attributeListResponse([]);
+  return attributeListResponse(attributeRowsOf(acc));
 }
 
 // r=88/89 文本消息（ai.b/ai.c(byte[],StringBuffer) @ ai.java:4155/4170）
