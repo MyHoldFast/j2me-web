@@ -577,11 +577,10 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
                : coScene({});
     }
     case 'ba1': {
-      // flag 8192（bit13）：ba.a(dis,1) → 地图物件（NPC + 怪物）
-      // 怪物以 ba 形式下发 → 进 co.m 与 h → 客户端本地游走（见 mobToBaObject）
+      // ★ 12-10 对齐已知可用的 main：bit13 只下发 map.bas，不把 mobs 塞进 ba。
+      //   分支里追加 mobToBaObject 后客户端 ai.n 解析 ba 失败 → 退回登录。
       const m = world.getMap(mapId);
-      const gid = (m?.monsterGroups || [])[0]?.id ?? 1;
-      const bas = [...(m?.bas || []), ...(m?.mobs || []).map(x => mobToBaObject(x, gid))];
+      const bas = m?.bas || [];
       return bas.length ? baSegment(bas) : i16(0);
     }
     case 'ba2': return i16(0);                         // bit14 对话表（暂空）
@@ -591,20 +590,21 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
       //   证据：ai.n @5243 `case 16: ai.c(dis) → am → ai.g.bN`。
       //   之前写成 bit16(65536)，客户端实际调用 ai.i(dis) 读属性表，
       //   把物品字节当数组长度 → NegativeArraySizeException → 退回登录（已实证堆栈）。
-      const items = playerDataFor(pid, world.getMap(mapId)).inventory;
+      // 对齐 main：bit4 走世界模板背包（客户端 ai.c 的已知可用样本），
+      // 玩家自己的背包稍后由 r20/r40 等专用命令同步。
+      const items = world.getMap(mapId)?.inventory || [];
       return items.length ? inventorySegment(items) : u8(0);
     }
     case 'stats': {
-      // flag 65536（bit16）→ ai.i(dis) @3202：怪物组表（不是“属性表”）
-      const m = world.getMap(mapId);
-      const groups = m?.monsterGroups || [];
-      return groups.length ? monsterGroupsSegment(groups) : u8(0);
+      // ★ 12-10 对齐已验证可用的 main 版本：bit16(65536) 走 ai.i(dis)，
+      //   这里必须是**空表 u8(0)**。之前的分支把它改成怪物组表，
+      //   ai.i 按「int 数组」解析 → 错位/负长度 → ai.n 返回负值 → 退回登录。
+      //   怪物组/定义不从这两段下发，沿用 bit13 ba 的本地触发。
+      return u8(0);
     }
     case 'entities': {
-      // flag 131072（bit17）→ ai.h(dis) 怪物定义表 + ai.a(dis,false) 外观表
-      const m = world.getMap(mapId);
-      const defs = m?.monsterDefs || [];
-      return defs.length ? monsterDefsSegment(defs) : Buffer.concat([u8(0), u8(0)]);
+      // 同 stats：对齐 main，bit17 下发空的两张表（原分支下发怪物定义，客户端解析失败）
+      return Buffer.concat([u8(0), u8(0)]);
     }
     case 'spx': return u8(0);
     case 'fra': {
@@ -710,7 +710,14 @@ export function handleMap(params = {}) {
   //   站在怪旁边会不断重置冷却 → 怪物永远不动、位置也被拽回 home。
   const wantBa = firstForPid || (requested & 8192) !== 0;
   if (firstForPid) baSyncedMap.set(pidKey, map);
-  const flags = mask | 2 | (wantBa ? 8192 : 0);
+  let flags = mask | 2 | (wantBa ? 8192 : 0);
+  // 调试开关：按位覆盖下发段，用来二分定位"哪一包让客户端退回登录"。
+  // 例：EMPIRE_MAP_MASK_OVERRIDE=0x19291a
+  const maskOverride = process.env.EMPIRE_MAP_MASK_OVERRIDE;
+  if (maskOverride) {
+    const n = Number(maskOverride);
+    if (Number.isFinite(n) && n > 0) flags = n;
+  }
 
   // ★ 服务端权威坐标：ai.n(byte[]) case 256 @ ai.java:5109 把响应头的
   //   n4/n5/n6 直接赋给 ai.g.J / ai.g.K / ai.g.L（玩家坐标与朝向）。
