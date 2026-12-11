@@ -2,6 +2,7 @@
 // 原则：只返回源码证据支持的字节结构，不猜字段值。
 import { loginResponse, stringTableResponse, ok, i16, utf, u8, i32, playerEntity, pListResponse, loginFullResponse, npcEntity, heartbeatResponse, coScene, resourceSegment, propSegment, bxListResponse, bxNameListResponse, inventorySegment, taskListResponse, beListResponse, battleReportResponse, list23Response, list24Response, mailListResponse, mailDetailResponse, bvListResponse, simplePlayerListResponse, searchListResponse, playerDetailListResponse, nationMemberResponse, confirmResponse, equipmentListResponse, profileResponse, warehouseResponse, skillListResponse, combatCommandResponse, itemOpResponse, shopListResponse, shopFarmResponse, nationTextResponse, nationInfoResponse, attributeListResponse, textMessageResponse, moveAckResponse, merchantListResponse, petDetailResponse, skillDetailResponse, itemDetailResponse, commandResultResponse, auctionListResponse, gemListResponse, shopEnterResponse, shopLeaveResponse, mapUpdateResponse, itemUseResponse, skillOpResponse, rankPairListResponse, arenaInfoResponse, arenaDetailResponse, rankListResponse, battleActionResponse, zoneLoginResponse, removePlayerResponse, captchaResponse, skillInfoResponse, sessionCheckResponse, battleStartResponse, versionCheckResponse, accountOpResponse, mapSwitchResponse, marriageBriefResponse, marriageInfoResponse, marriageListResponse, cfListResponse, battleEndResponse, baSegment, monsterGroupsSegment, monsterDefsSegment, battleBvEntity, mapTickBattleResponse, mapTickEmptyResponse, heartbeatBattleResponse } from './protocol.js';
 import gameStrings from './game-strings.json' with { type: 'json' };
+import { branding, applyBrandText } from './branding.js';
 import { AccountStore } from './accounts.js';
 import { battles } from './battle.js';
 import { sessions } from './sessions.js';
@@ -43,7 +44,11 @@ const clientSecrets = new Map();
 // 注意：av.d(n) 的 UI 文本来自本地 t4/t5（bs.a/bs.b，bi.java:6177），
 // 而 r=25/26 响应填的是 ai.bs/ai.br（u8 索引，最多 256 条），是另一张表。
 // 这里下发 t4 的前 256 条作为 bs[]/br[] 的初始值。
-const STRINGS = gameStrings.filter(([i]) => i < 256);
+// 原版 t4/t5 里残留的厂商/商标文案（lakoo、Empire、©2009）在出口处统一替换，
+// 规则集中在 branding/branding.json → legacy.replacements。
+const STRINGS = gameStrings
+  .filter(([i]) => i < 256)
+  .map(([i, text]) => [i, applyBrandText(text)]);
 
 // 字符串表响应（r=56 → ai.z()，证据 bi.b() case 56 @ bi.java:8376，
 // 解析 ai.e(byte[]) @ ai.java:4129）
@@ -762,7 +767,7 @@ export function handleMap(params = {}) {
 export function handleServerList(params, ctx = {}) {
   const host = ctx.host || process.env.EMPIRE_SERVER_HOST_ADDR
     || `${process.env.EMPIRE_SERVER_HOST || '127.0.0.1'}:${process.env.EMPIRE_SERVER_PORT || 18790}`;
-  const entries = ctx.zones ?? [[`Local`, `${host}/m/h?`, '']];
+  const entries = ctx.zones ?? [[branding.product.serverName || 'Local', `${host}/m/h?`, '']];
   const parts = [u8(59), u8(entries.length)];
   for (const [name, addr, extra] of entries) {
     parts.push(utf(name), utf(addr), utf(extra));

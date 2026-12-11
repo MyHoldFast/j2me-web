@@ -1,0 +1,82 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Emberwild branding configuration",
+  "type": "object",
+  "required": ["schemaVersion", "id", "product", "studio", "legal", "theme", "assets", "client", "legacy"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "product": {
+      "type": "object",
+      "required": ["name", "nameEn", "fullName", "fullNameEn", "tagline", "serverName", "defaultPlayerName", "defaultMapName"],
+      "properties": {
+        "name": { "type": "string" },
+        "nameEn": { "type": "string" },
+        "fullName": { "type": "string" },
+        "fullNameEn": { "type": "string" },
+        "tagline": { "type": "string" },
+        "taglineEn": { "type": "string" },
+        "serverName": { "type": "string" },
+        "defaultPlayerName": { "type": "string" },
+        "defaultMapName": { "type": "string" },
+        "website": { "type": "string" },
+        "supportEmail": { "type": "string" }
+      }
+    },
+    "studio": {
+      "type": "object",
+      "required": ["name", "nameEn"],
+      "properties": {
+        "name": { "type": "string" },
+        "nameEn": { "type": "string" },
+        "description": { "type": "string" }
+      }
+    },
+    "legal": {
+      "type": "object",
+      "required": ["copyright", "company", "companyEn"],
+      "properties": {
+        "copyright": { "type": "string" },
+        "company": { "type": "string" },
+        "companyEn": { "type": "string" },
+        "license": { "type": "string" },
+        "disclaimer": { "type": "string" }
+      }
+    },
+    "theme": {
+      "type": "object",
+      "additionalProperties": { "type": "string", "pattern": "^#[0-9a-fA-F]{3,8}$" }
+    },
+    "assets": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "client": {
+      "type": "object",
+      "required": ["midletName", "vendor", "description"],
+      "properties": {
+        "midletName": { "type": "string" },
+        "vendor": { "type": "string" },
+        "description": { "type": "string" }
+      }
+    },
+    "legacy": {
+      "type": "object",
+      "required": ["replacements"],
+      "properties": {
+        "replacements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["find", "replace"],
+            "properties": {
+              "find": { "type": "string", "minLength": 1 },
+              "replace": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

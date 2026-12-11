@@ -36,6 +36,16 @@ export async function buildApp(): Promise<FastifyInstance> {
       maxAge: '1d',
     });
   }
+  // ── 品牌资源：logo / favicon / 客户端标题图 ──
+  if (fs.existsSync(config.brandingAssetsDir)) {
+    await app.register(fastifyStatic, {
+      root: config.brandingAssetsDir,
+      prefix: '/studio/branding/',
+      decorateReply: false,
+      maxAge: '1h',
+    });
+  }
+
   if (!fs.existsSync(config.resourcesDir)) fs.mkdirSync(config.resourcesDir, { recursive: true });
   await app.register(fastifyStatic, {
     root: config.resourcesDir,

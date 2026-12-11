@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="79" height="112" viewBox="0 0 79 112">
+  <defs>
+    <linearGradient id="ember" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#c93c17"/>
+      <stop offset="0.55" stop-color="#f0703a"/>
+      <stop offset="1" stop-color="#f6c453"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f6c453"/>
+      <stop offset="1" stop-color="#7a2a12"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(11 4) scale(0.111328)">
+    <path d="M256 26 455 141v230L256 486 57 371V141Z" fill="#14161b"/>
+    <path d="M256 26 455 141v230L256 486 57 371V141Z" fill="none" stroke="url(#rim)" stroke-width="16" stroke-linejoin="round"/>
+    <path d="M256 120c26 50 79 92 79 160 0 52-36 92-79 111-43-19-79-59-79-111 0-38 17-67 38-95 3 31 13 48 25 58 6-42 2-83 16-123Z" fill="url(#ember)"/>
+    <path d="M256 236c12 27 38 48 38 85 0 27-17 47-38 57-21-10-38-30-38-57 0-36 25-58 38-85Z" fill="#14161b" opacity="0.72"/>
+    <circle cx="256" cy="338" r="15" fill="#2a1409"/>
+  </g>
+  <text x="39.5" y="82" text-anchor="middle" fill="#f6c453" font-family="PingFang SC, Noto Sans SC, Hiragino Sans GB, sans-serif" font-size="24" font-weight="700" letter-spacing="3">烬野</text>
+  <text x="39.5" y="98" text-anchor="middle" fill="#f0703a" font-family="Helvetica Neue, Arial, sans-serif" font-size="7.4" font-weight="600" letter-spacing="2.2">EMBERWILD</text>
+</svg>

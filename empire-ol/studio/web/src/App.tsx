@@ -15,7 +15,7 @@ import { ItemPage } from '@/pages/ItemPage';
 import { SkillPage } from '@/pages/SkillPage';
 import { AssetPage } from '@/pages/AssetPage';
 import { PublishPage } from '@/pages/PublishPage';
-import { useMetaQuery, useSaveMutation, useStateQuery } from '@/hooks/queries';
+import { useBrandingQuery, useMetaQuery, useSaveMutation, useStateQuery } from '@/hooks/queries';
 import { useWorldStore } from '@/store/worldStore';
 import { PAGE_KEYS, PAGE_MENU, PAGE_TITLES, type PageKey } from '@/navigation';
 import { tokens } from '@/theme/tokens';
@@ -33,6 +33,8 @@ const PAGE_ICONS: Record<PageKey, React.ReactNode> = {
 export default function App() {
   const { message, notification } = AntApp.useApp();
   const stateQuery = useStateQuery();
+  const brandingQuery = useBrandingQuery();
+  const brand = brandingQuery.data;
   useMetaQuery();
   const world = useWorldStore(s => s.world);
   const dirty = useWorldStore(s => s.dirty);
@@ -68,6 +70,36 @@ export default function App() {
     window.addEventListener('beforeunload', handler);
     return () => window.removeEventListener('beforeunload', handler);
   }, [dirty]);
+
+  // 主题色以 CSS 变量下发，组件里的 var(--brand-*) 会即时跟随配置。
+  useEffect(() => {
+    if (!brand?.theme) return;
+    const root = document.documentElement;
+    const map: Record<string, string | undefined> = {
+      '--brand-primary': brand.theme.primary,
+      '--brand-accent': brand.theme.accent,
+      '--brand-bg': brand.theme.background,
+      '--brand-surface': brand.theme.surface,
+      '--brand-text': brand.theme.text,
+      '--brand-muted': brand.theme.muted,
+    };
+    for (const [key, value] of Object.entries(map)) if (value) root.style.setProperty(key, value);
+  }, [brand]);
+
+  // 浏览器标签页标题 / favicon 也由品牌配置驱动；API 不可用时保留 index.html 的中性标题。
+  useEffect(() => {
+    if (!brand) return;
+    document.title = `${brand.studio.name} · ${brand.product.fullName}`;
+    const href = brand.assets.favicon;
+    if (!href) return;
+    let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'icon';
+      document.head.appendChild(link);
+    }
+    link.href = href;
+  }, [brand]);
 
   const menuItems = useMemo(() => PAGE_KEYS.map(k => ({
     key: k,
@@ -133,9 +165,15 @@ export default function App() {
 
   return (
     <Layout className="studio-shell" style={{ minHeight: '100vh' }}>
-      <Layout.Sider width={tokens.layout.siderWidth} theme="dark">
+      <Layout.Sider width={tokens.layout.siderWidth} theme="dark" className="studio-sider">
         <div className="studio-sider-brand">
-          Empire OL <small>创作台</small>
+          <img
+            className="studio-sider-logo"
+            src={brand?.assets.logoMark ?? '/studio/branding/logo-mark.svg'}
+            alt=""
+          />
+          <span className="studio-sider-name">{brand?.product.name ?? '烬野'}</span>
+          <small>创作台</small>
         </div>
         <Menu
           mode="inline"
@@ -144,6 +182,14 @@ export default function App() {
           onClick={e => go(e.key as PageKey)}
           style={{ borderInlineEnd: 'none', paddingTop: 8 }}
         />
+        <div className="studio-sider-foot" title={brand?.legal.disclaimer}>
+          <div>{brand?.legal.copyright ?? '©2026 烬野工坊'}</div>
+          {brand?.product.website && (
+            <a href={brand.product.website} target="_blank" rel="noreferrer">
+              {brand.product.website.replace(/^https?:\/\//, '')}
+            </a>
+          )}
+        </div>
       </Layout.Sider>
       <Layout>
         <Layout.Header className="studio-header" style={{ height: tokens.layout.headerHeight, lineHeight: 'normal' }}>

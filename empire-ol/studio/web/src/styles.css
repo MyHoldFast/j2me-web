@@ -11,12 +11,22 @@ body {
 
 .studio-shell { min-height: 100%; }
 .studio-content { padding: 16px; }
+.studio-sider { position: sticky; top: 0; height: 100vh; }
+.studio-sider .ant-layout-sider-children { display: flex; flex-direction: column; }
 .studio-sider-brand {
   height: 56px; display: flex; align-items: center; gap: 8px;
   padding: 0 16px; font-weight: 600; letter-spacing: .02em;
   border-bottom: 1px solid #2a3140;
 }
+.studio-sider-logo { width: 24px; height: 24px; flex: none; }
+.studio-sider-name { white-space: nowrap; }
 .studio-sider-brand small { color: #8892a6; font-weight: 400; }
+.studio-sider-foot {
+  margin-top: auto; padding: 12px 16px; border-top: 1px solid #2a3140;
+  color: #697386; font-size: 11px; line-height: 1.6;
+}
+.studio-sider-foot a { color: var(--brand-primary, #f0703a); text-decoration: none; }
+.studio-sider-foot a:hover { text-decoration: underline; }
 .studio-header {
   display: flex; align-items: center; justify-content: space-between;
   padding: 0 16px; border-bottom: 1px solid #2a3140;

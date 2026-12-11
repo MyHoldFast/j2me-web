@@ -192,6 +192,7 @@ test('r12 普通移动/靠近怪物不再由服务端开战（碰撞是客户端
 });
 
 import { handleServerList } from '../src/handlers.js';
+import { branding } from '../src/branding.js';
 
 test('r59 服务器列表结构匹配 ai.o(byte[])', () => {
   const b = handleServerList({}, { host: '127.0.0.1:8090' });
@@ -199,7 +200,7 @@ test('r59 服务器列表结构匹配 ai.o(byte[])', () => {
   assert.equal(b[1], 1, 'b[1] 是 byte count，必须 >0');
   let p = 2;
   const readUtf = () => { const n = b.readUInt16BE(p); p += 2; const s = b.subarray(p, p + n).toString(); p += n; return s; };
-  assert.equal(readUtf(), 'Local');                    // 区服名
+  assert.equal(readUtf(), branding.product.serverName); // 区服名来自品牌配置
   assert.equal(readUtf(), '127.0.0.1:8090/m/h?');      // 地址（不带 http://）
   assert.equal(readUtf(), '');                         // 第三列
   assert.equal(p, b.length);

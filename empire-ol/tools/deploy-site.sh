@@ -55,7 +55,7 @@ verify() {
   echo "$hv"
 
   printf "%-22s " "站点 JAR:"
-  ls "$JAR_DIR"/帝国OL-local*.jar 2>/dev/null | xargs -n1 basename 2>/dev/null | tr '\n' ' ' || echo "无"
+  ls "$JAR_DIR"/emberwild-local*.jar 2>/dev/null | xargs -n1 basename 2>/dev/null | tr '\n' ' ' || echo "无"
   echo
 
   printf "%-22s " "后端 :$PORT:"

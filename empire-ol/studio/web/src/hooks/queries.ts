@@ -19,6 +19,15 @@ export function useMetaQuery() {
   });
 }
 
+export function useBrandingQuery() {
+  return useQuery({
+    queryKey: ['studio', 'branding'],
+    queryFn: api.branding,
+    staleTime: Infinity,
+    retry: 0,
+  });
+}
+
 export function useAssetsQuery(enabled = true) {
   return useQuery({
     queryKey: ['studio', 'assets'],

@@ -1,4 +1,10 @@
-# Empire OL 逆向工程工作目录
+# 烬野 / Emberwild 逆向工程与重制工作目录
+
+> **品牌**：交付产物统一使用 **烬野 / Emberwild**（烬野纪元 / Emberwild Chronicles），
+> 配置与原创 Logo 资源在 [`branding/`](branding/README.md)。
+> 下文出现的 `Empire Online`、`lakoo`、`帝国OL` 等名称只用于标识被研究的原作，
+> 已通过 `tools/apply-branding.mjs` 在客户端 / 服务端 / 创作台出口处替换。
+> 本项目与任何原作权利方无关联。
 
 两个源包：
 - `empireonli_fzakjph5.jar` — 2011 年 J2ME 游戏本体（lakoo.cn, Empire Online 6.56.63, CLDC-1.0/MIDP-1.0, 目标机 N73）

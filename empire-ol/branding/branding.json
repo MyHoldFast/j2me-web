@@ -1,0 +1,73 @@
+{
+  "$schema": "./schema.json",
+  "schemaVersion": 1,
+  "id": "emberwild",
+  "product": {
+    "name": "烬野",
+    "nameEn": "Emberwild",
+    "fullName": "烬野纪元",
+    "fullNameEn": "Emberwild Chronicles",
+    "tagline": "在灰烬之上，重燃远征",
+    "taglineEn": "Rise from the ashes",
+    "serverName": "烬野 · 起源",
+    "defaultPlayerName": "烬野旅人",
+    "defaultMapName": "烬野 · 荒原起点",
+    "website": "https://emberwild.example",
+    "supportEmail": "support@emberwild.example"
+  },
+  "studio": {
+    "name": "烬野创作台",
+    "nameEn": "Emberwild Studio",
+    "description": "地图 / 实体 / 战斗 / 物品 / 技能可视化编辑器"
+  },
+  "legal": {
+    "copyright": "©2026 烬野工坊",
+    "company": "烬野工坊",
+    "companyEn": "Emberwild Studio",
+    "license": "Independent fork. Original-game trademarks and assets remain the property of their respective owners.",
+    "disclaimer": "本作是基于独立重制工程的原创品牌版本，与任何原作权利方无关联。"
+  },
+  "theme": {
+    "primary": "#f0703a",
+    "accent": "#f6c453",
+    "background": "#0f1116",
+    "surface": "#161a22",
+    "surfaceElevated": "#1d222d",
+    "text": "#e2e6ee",
+    "muted": "#8892a6"
+  },
+  "assets": {
+    "logoMark": "branding/assets/logo-mark.svg",
+    "logoWordmark": "branding/assets/logo-wordmark.svg",
+    "favicon": "branding/assets/favicon.svg",
+    "titleScreen": "branding/assets/title-screen.png",
+    "clientIcon": "branding/assets/client-icon.png",
+    "clientLogo": "branding/assets/client-logo.png",
+    "clientWordmark": "branding/assets/client-wordmark.png"
+  },
+  "client": {
+    "midletName": "EmberwildHandlerUI",
+    "vendor": "Emberwild Studio",
+    "description": "Emberwild Chronicles - independent J2ME remake"
+  },
+  "legacy": {
+    "replacements": [
+      { "find": "©2009 拉阔游戏", "replace": "©2026 烬野工坊" },
+      { "find": "拉阔游戏", "replace": "烬野工坊" },
+      { "find": "dg.lakoo.cn", "replace": "emberwild.example/account" },
+      { "find": "lakoo.cn", "replace": "emberwild.example" },
+      { "find": "lakoo", "replace": "Emberwild" },
+      { "find": "拉阔", "replace": "烬野工坊" },
+      { "find": "Empire Online", "replace": "Emberwild Chronicles" },
+      { "find": "Empire OL", "replace": "Emberwild" },
+      { "find": "Empire656HandlerUI", "replace": "EmberwildHandlerUI" },
+      { "find": "Empire", "replace": "Emberwild" },
+      { "find": "帝国 Online", "replace": "烬野纪元" },
+      { "find": "帝国Online", "replace": "烬野纪元" },
+      { "find": "帝国OL", "replace": "烬野" },
+      { "find": "帝国", "replace": "烬野" },
+      { "find": "FooApp", "replace": "Emberwild" },
+      { "find": "fooapp", "replace": "emberwild" }
+    ]
+  }
+}

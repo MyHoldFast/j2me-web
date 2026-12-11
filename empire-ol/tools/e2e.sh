@@ -23,6 +23,8 @@ cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 HOST="${1:-host.docker.internal}"
 PORT="${EMPIRE_SERVER_PORT:-18790}"
+BRAND_ID="$(node -e "process.stdout.write(require('./branding/branding.json').id)" 2>/dev/null || echo emberwild)"
+BRAND_MIDLET="$(node -e "process.stdout.write(require('./branding/branding.json').client.midletName)" 2>/dev/null || echo EmberwildHandlerUI)"
 SITE_JAR_DIR="/Users/huangqinchao/work/project/xiaochao-bawang/games/jar"
 # 优先用汉化版 JAR（/t4 /t5 字符串表已是中文，见 build/empire-zh-local.jar）。
 # 早期这里用的是 Downloads 的英文版，t4/t5 是英文 → 主菜单/战斗菜单会显示英文。
@@ -76,11 +78,11 @@ TMP2="$TMP4"
 # 站点 sw.js 是 cache-first（只有 .json / navigate 走网络），
 # .jar 一旦被缓存就永远用旧的。所以用内容哈希做文件名，换名 ⟹ 换 URL ⟹ 必然重新下载。
 HASH="$(shasum -a 256 "$TMP2" | cut -c1-8)"
-OUT_JAR="$SITE_JAR_DIR/帝国OL-local-$HASH.jar"
+OUT_JAR="$SITE_JAR_DIR/${BRAND_ID}-local-$HASH.jar"
 cp "$TMP2" "$OUT_JAR"
 rm -f "$TMP2"
 # 清掉同系列的旧版本，避免 /__jars 里堆一长串
-find "$SITE_JAR_DIR" -maxdepth 1 -name '帝国OL-local*.jar' ! -name "帝国OL-local-$HASH.jar" -delete 2>/dev/null || true
+find "$SITE_JAR_DIR" -maxdepth 1 -name "${BRAND_ID}-local*.jar" ! -name "${BRAND_ID}-local-$HASH.jar" -delete 2>/dev/null || true
 echo "部署: $(basename "$OUT_JAR")  (sha256:$HASH)"
 
 echo
@@ -93,7 +95,7 @@ bash tools/verify-class.sh "$OUT_JAR"
 
 echo
 echo "=== 4. 站点索引检查 ==="
-if curl -sS -m 5 "http://127.0.0.1:8080/__jars" 2>/dev/null | grep -q '帝国OL-local-'; then
+if curl -sS -m 5 "http://127.0.0.1:8080/__jars" 2>/dev/null | grep -q "${BRAND_ID}-local-"; then
   echo "站点已索引 patched JAR ✓"
 else
   echo "⚠ 站点未索引到 JAR，检查 $SITE_JAR_DIR 和容器挂载"
@@ -103,7 +105,7 @@ echo
 echo "=== 操作指引 ==="
 cat <<EOF
 1. 浏览器打开 http://127.0.0.1:8080/#/library/j2me
-2. 找到 Empire656HandlerUI（文件名带哈希，如 帝国OL-local-<hash>.jar），点启动
+2. 找到 ${BRAND_MIDLET}（文件名带哈希，如 ${BRAND_ID}-local-<hash>.jar），点启动
 3. 过 HandlerUI 配置页（J2ME iframe 内控制台）：
      const C = window.__XIAOCHAO_INPUT_CONTROLLER__;
      C.press('u','choice'); C.release('u','choice');

@@ -1,6 +1,52 @@
 // 创作台与游戏服务端共享的数据结构。
 // 约定：GameMap 保留索引签名，避免逆向过程中新增的协议字段被 TS 丢弃。
 
+/** 品牌配置（branding/branding.json）的公开视图，供创作台前端渲染。 */
+export interface BrandingProduct {
+  name: string;
+  nameEn: string;
+  fullName: string;
+  fullNameEn: string;
+  tagline: string;
+  taglineEn: string;
+  serverName: string;
+  defaultPlayerName: string;
+  defaultMapName: string;
+  website: string;
+  supportEmail: string;
+}
+
+export interface BrandingStudio {
+  name: string;
+  nameEn: string;
+  description: string;
+}
+
+export interface BrandingLegal {
+  copyright: string;
+  company: string;
+  companyEn: string;
+  license: string;
+  disclaimer: string;
+}
+
+export interface BrandingClient {
+  midletName: string;
+  vendor: string;
+  description: string;
+}
+
+export interface BrandingView {
+  id: string;
+  product: BrandingProduct;
+  studio: BrandingStudio;
+  legal: BrandingLegal;
+  theme: Record<string, string>;
+  client: BrandingClient;
+  /** key → 可直接访问的 URL（由创作台后端托管）。 */
+  assets: Record<string, string>;
+}
+
 export interface Vec {
   x: number;
   y: number;

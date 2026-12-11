@@ -11,6 +11,8 @@
 // 所有多字节按 Java DataInputStream/DataOutputStream 的大端序。
 // UTF = modified UTF-8: [u16 byteLen][bytes]
 
+import { branding } from './branding.js';
+
 export function u8(v) {
   const b = Buffer.alloc(1); b.writeUInt8(v & 0xff, 0); return b;
 }
@@ -310,7 +312,7 @@ export function readEnvelope(buf) {
 //   491/492/516/517(4x2 石板路) 362(1x1 纯草)
 export function coScene(opts = {}) {
   const id = opts.id ?? 1;
-  const name = opts.name ?? ' Empire';
+  const name = opts.name ?? branding.product.defaultMapName;
   const layers = opts.layers ?? 1;
   const width = opts.width ?? 16;
   const height = opts.height ?? 12;

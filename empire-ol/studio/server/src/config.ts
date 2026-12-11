@@ -27,5 +27,8 @@ export const config = {
   resourcesDir: env.STUDIO_RESOURCES_DIR || path.join(STUDIO_ROOT, 'resources'),
   /** 创作台导入的装饰目录（游戏服务端启动时读取）。 */
   customPropsFile: env.EMPIRE_CUSTOM_PROPS || path.join(REPO_ROOT, 'server', '.data', 'props.json'),
+  /** 品牌配置与资源（默认 branding/branding.json；可用 BRAND_CONFIG / BRAND_ASSETS 覆盖）。 */
+  brandingFile: env.BRAND_CONFIG || path.join(REPO_ROOT, 'branding', 'branding.json'),
+  brandingAssetsDir: env.BRAND_ASSETS || path.join(REPO_ROOT, 'branding', 'assets'),
   opsEnabled: env.STUDIO_DISABLE_OPS !== '1',
 } as const;

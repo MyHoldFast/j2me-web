@@ -1,6 +1,7 @@
-// Empire OL 本地兼容服务端（逆向期）
+// 烬野 / Emberwild 本地兼容服务端（逆向期）
 // 监听 127.0.0.1:18790，接收被 patch 过的 J2ME 客户端请求。
 import http from 'node:http';
+import { branding } from './branding.js';
 import { loadConfig } from './config.js';
 import { makeCapture } from './capture.js';
 import { parseParams, describeRequest } from './codec.js';
@@ -291,7 +292,8 @@ if (isMain) {
 
   const server = createServer(config);
   server.listen(config.port, config.host, () => {
-    console.log(`Empire OL local server listening on http://${config.host}:${config.port}`);
+    console.log(`${branding.product.nameEn} (${branding.product.name}) local server listening on http://${config.host}:${config.port}`);
+    console.log(`brand -> ${branding.legal.copyright} · ${branding.legal.disclaimer}`);
     console.log(`captures -> ${config.captureDir}`);
     console.log(`unknownPolicy=${config.unknownPolicy}`);
   });

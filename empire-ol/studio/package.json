@@ -9,7 +9,8 @@
     "build": "npm run build -w @empire/studio-web",
     "start": "npm run start -w @empire/studio-server",
     "typecheck": "npm run typecheck -ws --if-present",
-    "test": "npm run test -w @empire/studio-server"
+    "test": "npm run test -w @empire/studio-server",
+    "branding:render": "node ../branding/render-assets.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

@@ -28,7 +28,7 @@ export const studioAntdTheme: ThemeConfig = {
     },
     Menu: {
       itemBg: 'transparent',
-      itemSelectedBg: '#243049',
+      itemSelectedBg: '#332218',
       itemSelectedColor: tokens.color.text,
     },
     Card: { headerBg: tokens.color.panel },

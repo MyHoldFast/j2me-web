@@ -7,7 +7,7 @@ export const tokens = {
     line: '#2a3140',
     text: '#e2e6ee',
     textMuted: '#8892a6',
-    accent: '#6ea8fe',
+    accent: '#f0703a',
     success: '#4cc38a',
     warning: '#e0b341',
     danger: '#ef6b6b',

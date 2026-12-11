@@ -1,4 +1,4 @@
-# Empire OL 逆向复活进度
+# 烬野 / Emberwild 逆向复活进度
 
 ## 最新进展（2026-12-10 RNG）：Java Random 精确移植 + 战斗种子契约
 

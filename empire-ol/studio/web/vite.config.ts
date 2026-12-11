@@ -33,6 +33,7 @@ export default defineConfig({
     proxy: {
       '/studio/api': { target: 'http://127.0.0.1:8920', changeOrigin: true },
       '/studio/assets': { target: 'http://127.0.0.1:8920', changeOrigin: true },
+      '/studio/branding': { target: 'http://127.0.0.1:8920', changeOrigin: true },
     },
   },
 });

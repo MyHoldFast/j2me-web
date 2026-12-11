@@ -1,5 +1,5 @@
 import type {
-  AssetListing, BackupEntry, PreviewR13, PreviewR90, PropCatalogEntry, ResourcePack,
+  AssetListing, BackupEntry, BrandingView, PreviewR13, PreviewR90, PropCatalogEntry, ResourcePack,
   ReusedProp, ReusedTileResource, StudioMeta, TestRunResult, ValidationResult, WorldV2,
 } from '@empire/studio-shared';
 
@@ -75,6 +75,7 @@ const post = <T>(path: string, body?: unknown): Promise<T> =>
 export const api = {
   state: () => request<StateResponse>('state'),
   meta: () => request<StudioMeta>('meta'),
+  branding: () => request<BrandingView>('branding'),
   assets: () => request<AssetListing>('assets'),
 
   validate: (state: WorldV2) => post<ValidationResult>('validate', { state }),

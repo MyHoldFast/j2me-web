@@ -8,6 +8,7 @@ import type {
   AssetListing, FramesManifest, StudioMeta, ValidationResult, WorldV2,
 } from '@empire/studio-shared';
 import { config } from './config.js';
+import { publicBranding } from './branding.js';
 import type { WorldStore } from './store.js';
 import { previewR13, previewR90 } from './preview.js';
 import { restartGameServer, runGameTests } from './ops.js';
@@ -91,6 +92,9 @@ export async function registerRoutes(app: FastifyInstance, store: WorldStore): P
   app.options('/studio/api/*', async (_req, reply) => reply.code(204).send());
 
   app.get('/studio/api/health', async () => ({ ok: true, dataFile: store.dataFile }));
+
+  // 品牌配置：前端启动时读取，换品牌只需改 branding/branding.json（+ 重启）。
+  app.get('/studio/api/branding', async () => publicBranding);
 
   app.get('/studio/api/state', async () => {
     const r = store.loadWithMigration();

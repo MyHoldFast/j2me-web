@@ -15,6 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { branding } from './branding.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_DIR = path.join(HERE, '..', '.data');
@@ -80,7 +81,7 @@ function defaultMap() {
   }
   return {
     id: 1,
-    name: ' Empire',
+    name: branding.product.defaultMapName,
     tiles,
     width: 16,
     height: 12,

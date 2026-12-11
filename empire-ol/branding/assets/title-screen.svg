@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="320" viewBox="0 0 240 320">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b0d12"/>
+      <stop offset="0.55" stop-color="#171a22"/>
+      <stop offset="1" stop-color="#24130c"/>
+    </linearGradient>
+    <radialGradient id="horizon" cx="50%" cy="78%" r="62%">
+      <stop offset="0" stop-color="#f0703a" stop-opacity="0.42"/>
+      <stop offset="0.55" stop-color="#a33a18" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#0b0d12" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ember" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#c93c17"/>
+      <stop offset="0.55" stop-color="#f0703a"/>
+      <stop offset="1" stop-color="#f6c453"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f6c453"/>
+      <stop offset="0.5" stop-color="#f0703a"/>
+      <stop offset="1" stop-color="#7a2a12"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="240" height="320" fill="url(#bg)"/>
+  <rect width="240" height="320" fill="url(#horizon)"/>
+
+  <g fill="#f6c453" opacity="0.55">
+    <circle cx="28" cy="44" r="1.4"/><circle cx="204" cy="62" r="1.1"/>
+    <circle cx="52" cy="108" r="0.9"/><circle cx="190" cy="132" r="1.5"/>
+    <circle cx="34" cy="176" r="1.1"/><circle cx="208" cy="198" r="0.9"/>
+    <circle cx="70" cy="70" r="0.8"/><circle cx="162" cy="36" r="0.9"/>
+  </g>
+  <g stroke="#f0703a" stroke-width="1" opacity="0.4">
+    <path d="M18 236h34M188 250h34M26 268h22M192 92h30"/>
+  </g>
+
+  <text x="120" y="34" text-anchor="middle" fill="#8892a6" font-family="Helvetica Neue, Arial, sans-serif" font-size="7" letter-spacing="3.4">EMBERWILD STUDIO PRESENTS</text>
+
+  <g transform="translate(60 50) scale(0.234375)">
+    <path d="M256 26 455 141v230L256 486 57 371V141Z" fill="#14161b"/>
+    <path d="M256 26 455 141v230L256 486 57 371V141Z" fill="none" stroke="url(#rim)" stroke-width="16" stroke-linejoin="round"/>
+    <path d="M256 120c26 50 79 92 79 160 0 52-36 92-79 111-43-19-79-59-79-111 0-38 17-67 38-95 3 31 13 48 25 58 6-42 2-83 16-123Z" fill="url(#ember)"/>
+    <path d="M256 236c12 27 38 48 38 85 0 27-17 47-38 57-21-10-38-30-38-57 0-36 25-58 38-85Z" fill="#14161b" opacity="0.72"/>
+    <circle cx="256" cy="338" r="15" fill="#2a1409"/>
+  </g>
+
+  <text x="120" y="236" text-anchor="middle" fill="#f2f5fa" font-family="PingFang SC, Noto Sans SC, Hiragino Sans GB, sans-serif" font-size="52" font-weight="700" letter-spacing="10">烬野</text>
+  <text x="120" y="262" text-anchor="middle" fill="#f6c453" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="600" letter-spacing="6.5">EMBERWILD</text>
+  <text x="120" y="284" text-anchor="middle" fill="#c8cede" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="10" letter-spacing="1.5">在灰烬之上，重燃远征</text>
+  <text x="120" y="306" text-anchor="middle" fill="#8892a6" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="7">独立重制版 · 烬野工坊</text>
+
+  <path d="M86 224h68" stroke="#f0703a" stroke-width="1" opacity="0.55"/>
+  <path d="M96 290h48" stroke="#f0703a" stroke-width="0.8" opacity="0.35"/>
+</svg>
