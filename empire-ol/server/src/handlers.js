@@ -1,6 +1,6 @@
 // 协议 handler 实现。每个 handler 的证据写在注释里，指向 decompiled/*.java 行号。
 // 原则：只返回源码证据支持的字节结构，不猜字段值。
-import { loginResponse, stringTableResponse, ok, i16, utf, u8, i32, playerEntity, pListResponse, loginFullResponse, npcEntity, heartbeatResponse, coScene, resourceSegment, propSegment, bxListResponse, bxNameListResponse, inventorySegment, taskListResponse, beListResponse, battleReportResponse, list23Response, list24Response, mailListResponse, mailDetailResponse, bvListResponse, simplePlayerListResponse, searchListResponse, playerDetailListResponse, nationMemberResponse, confirmResponse, equipmentListResponse, profileResponse, warehouseResponse, skillListResponse, combatCommandResponse, itemOpResponse, shopListResponse, shopFarmResponse, nationTextResponse, nationInfoResponse, attributeListResponse, textMessageResponse, moveAckResponse, merchantListResponse, petDetailResponse, skillDetailResponse, itemDetailResponse, commandResultResponse, auctionListResponse, gemListResponse, shopEnterResponse, shopLeaveResponse, mapUpdateResponse, itemUseResponse, skillOpResponse, rankPairListResponse, arenaInfoResponse, arenaDetailResponse, rankListResponse, battleActionResponse, zoneLoginResponse, removePlayerResponse, captchaResponse, skillInfoResponse, sessionCheckResponse, battleStartResponse, versionCheckResponse, accountOpResponse, mapSwitchResponse, marriageBriefResponse, marriageInfoResponse, marriageListResponse, cfListResponse, battleEndResponse, baSegment, monsterGroupsSegment, monsterDefsSegment, battleBvEntity, mapTickBattleResponse, mapTickEmptyResponse, heartbeatBattleResponse, packText, questFlagSegment, questListSegment, missionSegment, ceMissionCommand, ceMissionProgress, ceHandshakeCommand, heartbeatCommands } from './protocol.js';
+import { loginResponse, stringTableResponse, ok, i16, utf, u8, i32, playerEntity, pListResponse, loginFullResponse, npcEntity, heartbeatResponse, coScene, resourceSegment, propSegment, bxListResponse, bxNameListResponse, inventorySegment, taskListResponse, beListResponse, battleReportResponse, list23Response, list24Response, mailListResponse, mailDetailResponse, bvListResponse, simplePlayerListResponse, searchListResponse, playerDetailListResponse, nationMemberResponse, confirmResponse, equipmentListResponse, profileResponse, warehouseResponse, skillListResponse, combatCommandResponse, itemOpResponse, shopListResponse, shopFarmResponse, nationTextResponse, nationInfoResponse, attributeListResponse, textMessageResponse, moveAckResponse, merchantListResponse, petDetailResponse, skillDetailResponse, itemDetailResponse, commandResultResponse, auctionListResponse, gemListResponse, shopEnterResponse, shopLeaveResponse, mapUpdateResponse, itemUseResponse, skillOpResponse, rankPairListResponse, arenaInfoResponse, arenaDetailResponse, rankListResponse, battleActionResponse, zoneLoginResponse, removePlayerResponse, captchaResponse, skillInfoResponse, sessionCheckResponse, battleStartResponse, versionCheckResponse, accountOpResponse, mapSwitchResponse, marriageBriefResponse, marriageInfoResponse, marriageListResponse, cfListResponse, battleEndResponse, baSegment, monsterGroupsSegment, monsterDefsSegment, battleBvEntity, mapTickBattleResponse, mapTickEmptyResponse, heartbeatBattleResponse, packText, questFlagSegment, questListSegment, missionSegment, ceMissionCommand, ceMissionProgress, ceBagAdd, ceHandshakeCommand, heartbeatCommands } from './protocol.js';
 import gameStrings from './game-strings.json' with { type: 'json' };
 import { branding, applyBrandText } from './branding.js';
 import { AccountStore } from './accounts.js';
@@ -489,6 +489,15 @@ function missionChunks(pid) {
   const out = [];
   for (const x of push.drainMissions(pid)) out.push(ceMissionCommand(pid, x.questId, x.mask));
   for (const x of push.drainProgress(pid)) out.push(ceMissionProgress(pid, x.targetId, x.delta));
+  // 背包新增（ce type14/e=1）：f 是 i8，按 127 拆条
+  for (const x of push.drainBagAdds(pid)) {
+    let left = x.count;
+    while (left > 0) {
+      const step = Math.min(127, left);
+      out.push(ceBagAdd(pid, x.defId, step));
+      left -= step;
+    }
+  }
   return out;
 }
 
@@ -1377,7 +1386,12 @@ export function handleInventory(params) {
         e: def.desc ?? '',
         f: '',
         h: Number(it.count) || 1,
-        l: 0, m: 0, n: 0, o: 0, p: 0, q: 0, k: 0, s: 0,
+        // ★ s 是状态位：0=Unread、2=已接收、3=已删除、4=已拒收（bi.z() @9832 + 字符串 572-574）。
+        //   普通背包物品必须是 1（无后缀），传 0 会让每件都显示 "(Unread)"。
+        s: 1,
+        // r = 获得时间（ms），客户端渲染成 "月/日 时:分"（cf.r → new Date(...)）
+        r: Number(it.at) || 0,
+        l: 0, m: 0, n: 0, o: 0, p: 0, q: 0, k: 0,
       };
     });
     return cfListResponse(rows);

@@ -22,6 +22,12 @@ export function i16(v) {
 export function u16(v) {
   const b = Buffer.alloc(2); b.writeUInt16BE(v & 0xff, 0); return b;
 }
+export function big64(v) {
+  const b = Buffer.alloc(8);
+  b.writeBigInt64BE(BigInt(Math.trunc(Number(v) || 0)), 0);
+  return b;
+}
+
 export function i32(v) {
   const b = Buffer.alloc(4); b.writeInt32BE(v, 0); return b;
 }
@@ -395,6 +401,24 @@ export function questListSegment(rows = []) {
     );
   }
   return Buffer.concat(parts);
+}
+
+/**
+ * ce type14 / e=1：**服务端给客户端加物品**（增量，不用整段 bit4）。
+ * 证据：ce.java:1484-1560 `case 14` → 子命令 1/12：
+ *   `f > 0` → `am.a(itemDef, count)` 加物品；`f < 0` → `am.a(defId, -f)` 扣；
+ *   子命令 2 = 移除槽、3 = 清槽、9 = 改数量、15 = 用模板补全装备行。
+ * 12 字节（ce.b(byte[]) `case 14` @ ce.java:2219-2224）：
+ *   `[0]=14 [1..4]=l(i32 实体) [5..8]=m(i32 defId) [9]=e(u8 子命令) [10]=f(i8 数量) [11]=g(u8 槽位)`
+ * ★ `f` 是 **i8**：单条最多 ±127；加物品不需要槽位（g 被忽略），扣物品建议走
+ *   `xalter_bag_change`（按 defId，§16.5）。
+ */
+export function ceBagAdd(entityId, defId, count, e = 1) {
+  const n = Math.max(1, Math.min(127, Math.trunc(Number(count) || 1)));
+  return Buffer.concat([
+    u8(14), i32(Number(entityId) | 0), i32(Number(defId) | 0),
+    u8(e & 0xff), u8(n & 0xff), u8(0),
+  ]);
 }
 
 /**
@@ -1759,8 +1783,8 @@ export function cfListResponse(rows = []) {
       i32(r.l ?? 0), i32(r.m ?? 0), i32(r.n ?? 0), i32(r.o ?? 0),
       i32(r.p ?? 0), i32(r.q ?? 0), i32(r.h ?? 0),
       i16(r.k ?? 0), u8(r.s ?? 0),
-      Buffer.alloc(8),   // 读取后丢弃的 long
-      Buffer.alloc(8, 0),// r（long）
+      Buffer.alloc(8),                     // 读取后丢弃的 long
+      big64(r.r ?? 0),                     // r = 获得时间（ms，客户端按 月/日 时:分 渲染）
     );
     parts.push(u8(r.item ? 1 : 0));
     if (r.item) parts.push(buItem(r.item));
