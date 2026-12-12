@@ -733,15 +733,55 @@ u8 有物品? → 非 0 再跟一个 bu（ai.b(dis)）
 `a`=背包行 uid、`b`=defId、`c`=名字、`e`=描述、`h`=数量，其余 0。
 渲染层（`bi.d` @9929 / `bi.z()`）对 `l..q/k/s` 的用法未逐一核实，所以不给猜测值。
 
-## 十六、三币种：已知证据与缺口（未交付）
+## 十六、三币种：账本 / 兑换 / 增量回推（已实现）
 
-- 客户端三币种就是 `bv` 的 **attr 15/16/17**（`bv.J/K/L`），attr **109 → `bv.M`**
-  （`bv.a(byte attr, int delta)` @ bv.java:1168-1200，可见值按 `(byte)` 截断后回绕保护）。
-- 本地扣费发生在 type15 分支：`ce.java:1280-1299` 直接 `playerBv.a((byte)15/16/17/109, -cost*n)`，
-  即**客户端先扣**，服务端账本若不同步就必然回跳。
-- 缺口（必须先确认再动）：
-  1. 服务端 → 客户端的**货币增量通道**。`ce type12` 的 `e=99` 分支调用 `ai.a(entity, i, m)`
-     （ce.java:1160-1164），`ai.a(bx,int,int)` 的具体实现尚未定位，是否就是 `bv.a(attr,delta)` 待证。
-  2. 兑换命令 `xexchangemoney*` 的参数布局：客户端里没有字面量（来自 t4/t5 字符串表），
-     需要先 dump 字符串表或用抓包确认参数顺序。
-- 结论：**本轮不做三币种**，避免出现「服务端有账本、客户端显示对不上」的第三种状态。
+### 16.1 客户端模型
+
+- 三币种就是 `bv` 的 attr **15/16/17**（`bv.J/K/L`），attr **109 → `bv.M`**
+  （`bv.a(byte attr, int delta)` @ bv.java:1168-1200）。**增量语义**，且值按
+  `(byte)` 截断后用回绕保护（`n>0 && by<0 → MAX_VALUE`），所以单次增量别超过 127。
+- HUD/钱包显示读 `bv.c(15/16/17)`（bv.java:305-320）。
+- 客户端会先在本地扣（type15 分支，ce.java:1280-1299），所以服务端每次变动都必须回推增量，
+  否则显示与账本分叉。
+
+### 16.2 服务端 → 客户端：`xalter_money1/2/3`（走 r13 bit1024 控制段）
+
+字符串表 349/350/351 → `xalter_money1` / `xalter_money2` / `xalter_money3`
+（`analysis/i18n-zh.json`）。执行点 bi.java:19506-19525：
+
+```java
+if (av.d(349).equals(object[0])) { n = av.a(object[1], 0); ai.g.a((byte)15, n); }
+if (av.d(350).equals(object[0])) { n = av.a(object[1], 0); ai.g.a((byte)16, n); }
+if (av.d(351).equals(object[0])) { n = av.a(object[1], 0); ai.g.a((byte)17, n); }
+```
+
+即**一条命令一个币种、载荷是增量**。服务端实现 `push.moneyDelta()/drainMoney()`
+（同周期合并成一条），`economy.recordGold()` 里直接挂了金币增量回推。
+
+### 16.3 兑换：`xexchangemoney1to2 / 1to3 / 2to3 <金额>`
+
+bi.java:18908-18912（窗口 id 66/67/68）：
+
+```java
+if (av.d(54).equals(button)) {
+  if (s2.j == 66) bi.e(av.d(360) + " " + bI);   // xexchangemoney1to2 <amount>
+  if (s2.j == 67) bi.e(av.d(361) + " " + bI);   // xexchangemoney1to3
+  if (s2.j == 68) bi.e(av.d(362) + " " + bI);   // xexchangemoney2to3
+  bI = 0;
+}
+```
+
+**客户端只发金额、不参与汇率计算**——它等待 `xalter_money*` 把结果画出来。
+所以汇率是纯服务端策略：`economy.EXCHANGE_RATES = { '1to2':100, '1to3':10000, '2to3':100 }`
+（1 金 = 100 银 = 10000 铜）。
+
+### 16.4 登录同步
+
+客户端 `bv.J/K/L` 初始为 0，登录（r=65）时服务端把权威余额当**增量**推一遍；
+之后只推变动量。注意 r65 会 `baSyncedMap.delete(pid)`，下一次 r13 走 BASE（不含 bit1024），
+所以货币命令会在再下一次带 b=1024 的请求里下发（不丢，只是晚一拍）。
+
+### 16.5 `xalter_bag_change <slot> <delta>`（顺带核到，未接）
+
+同一个分发表里还有 bi.java:19526-19530：`ai.g.bN.a(slot, -delta)` 直接改背包某槽数量。
+服务端暂未使用（背包变更目前走 bit4 整段下发），留作后续增量同步的候选。

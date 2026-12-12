@@ -4,6 +4,8 @@
 //   - gold 仍是原协议的字段，客户端不用改；
 //   - goldLedger 是服务端审计/幂等用的明细，随角色 JSONB 持久化。
 // 企业级应换成独立双录账本表（account_id / delta / balance / reason / ref）。
+import * as push from './push.js';
+
 let seq = 0;
 
 /**
@@ -131,6 +133,9 @@ export function recordGold(player, delta, { reason = '', ref = null, meta = null
   const next = current + amount;
   if (next < 0) return null;
   player.gold = next;
+  // 客户端的三币种是本地值（bv.J/K/L），必须靠 `xalter_money1 <delta>` 增量镜像，
+  // 否则玩家花掉的/赚到的金币在客户端不会动（bi.java:19506-19525）。
+  try { push.moneyDelta(player.id, { gold: amount }); } catch { /* 推送失败不影响账本 */ }
   const entry = {
     id: nextId(), at, delta: amount, balance: next,
     reason: String(reason || ''), ref: ref == null ? null : String(ref), meta,
@@ -321,4 +326,70 @@ export function goldSources(player = {}, days = 7) {
 
 export function ledgerTail(player = {}, limit = 50) {
   return ledgerOf(player).slice(-Math.max(0, Math.min(200, Number(limit) || 50)));
+}
+
+// ── 三币种（12-13 收尾）──────────────────────────────────────────────
+// 客户端模型：`bv` 的 attr 15/16/17 = 金/银/铜（bv.J/K/L，bv.java:1168-1200），
+//   本地扣费发生在 type15 分支（ce.java:1280-1299），所以服务端每次变动都要
+//   把**增量**推回去（`xalter_money1/2/3 <delta>`，bi.java:19506-19525），
+//   否则客户端显示会和服务端账本分叉。
+export const MONEY_FIELDS = ['gold', 'silver', 'copper'];
+
+export function moneyOf(player = {}) {
+  const pick = v => Math.max(0, Math.trunc(Number(v) || 0));
+  return { gold: goldOf(player), silver: pick(player.silver), copper: pick(player.copper) };
+}
+
+/**
+ * 三币种记账：任一币种不足则**整体失败**（不做部分扣款），成功后推送增量。
+ * 金币仍走 recordGold（每日收支/风控/幂等 ref）；银/铜只落值（无独立账本）。
+ */
+export function recordMoney(player, deltas = {}, opts = {}) {
+  if (!player || typeof player !== 'object') return { ok: false, reason: 'bad_args' };
+  const cur = moneyOf(player);
+  const next = { ...cur };
+  for (const c of MONEY_FIELDS) {
+    const d = Math.trunc(Number(deltas[c]) || 0);
+    if (!d) continue;
+    next[c] = cur[c] + d;
+    if (next[c] < 0) return { ok: false, reason: `insufficient_${c}`, balance: cur };
+  }
+  if (deltas.gold) {
+    const e = recordGold(player, Math.trunc(Number(deltas.gold) || 0), opts);
+    if (!e) return { ok: false, reason: 'ledger_failed', balance: cur };
+  }
+  if (deltas.silver) player.silver = next.silver;
+  if (deltas.copper) player.copper = next.copper;
+  try {
+    push.moneyDelta(player.id, {
+      silver: Math.trunc(Number(deltas.silver) || 0),
+      copper: Math.trunc(Number(deltas.copper) || 0),
+    });
+  } catch { /* 忽略 */ }
+  return { ok: true, balance: moneyOf(player) };
+}
+
+/**
+ * 兑换：xexchangemoney1to2 / 1to3 / 2to3（bi.java:18908-18912，窗口 66/67/68）。
+ * ★ 汇率**完全由服务端决定**：客户端只发金额，然后等 `xalter_money*` 增量把结果画出来。
+ *   这里取 1 金 = 100 银 = 10000 铜（即 1 银 = 100 铜），三档口径一致。
+ */
+export const EXCHANGE_RATES = { '1to2': 100, '1to3': 10_000, '2to3': 100 };
+
+export function exchange(player, kind, amount) {
+  const key = String(kind);
+  const rate = EXCHANGE_RATES[key];
+  if (!rate) return { ok: false, reason: 'bad_kind' };
+  const n = Math.max(0, Math.trunc(Number(amount) || 0));
+  if (!n) return { ok: false, reason: 'bad_amount' };
+  const [from, to] = key === '1to2' ? ['gold', 'silver']
+    : key === '1to3' ? ['gold', 'copper']
+      : ['silver', 'copper'];
+  const cur = moneyOf(player);
+  if (cur[from] < n) return { ok: false, reason: `insufficient_${from}`, balance: cur };
+  const got = n * rate;
+  const res = recordMoney(player, { [from]: -n, [to]: got }, {
+    reason: `exchange_${key}`, ref: `exchange:${key}:${player.id}:${Date.now()}`,
+  });
+  return res.ok ? { ...res, kind: key, spent: n, got } : res;
 }

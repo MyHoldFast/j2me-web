@@ -71,6 +71,16 @@ export function dispatchXCommand(player, raw, deps = {}) {
   let result = { ok: false, reason: 'unknown_command' };
 
   switch (name) {
+    // ── 三币种兑换：360/361/362（bi.java:18908-18912，窗口 66/67/68）
+    //    客户端只发金额，汇率由服务端决定（见 economy.EXCHANGE_RATES），
+    //    结果通过 xalter_money1/2/3 增量回推（bi.java:19506-19525）。
+    case 'xexchangemoney1to2':
+    case 'xexchangemoney1to3':
+    case 'xexchangemoney2to3': {
+      const kind = name.slice('xexchangemoney'.length);
+      result = economy.exchange(player, kind, num(args[0]));
+      break;
+    }
     // ── 好友/关系：357 xrelationadd friend <pid> / 358 enemy / 359 xrelationdel <pid>
     case 'xrelationadd': {
       const kind = (args[0] || 'friend').toLowerCase();
