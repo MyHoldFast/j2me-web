@@ -288,9 +288,18 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - `test/heartbeat-commands.test.js`（6 项）：真机样本字段对拍、type5 保持 unmapped、type4 落点、
   移动+绝对坐标混合（0xE5 压缩）、pid 不一致丢弃、type12 不当移动。
 
+### 5.23 type15 子码 e=1/e=2 镜像（PROTOCOL.md §14.8）
+
+- 读通 ce.java:1251-1478 的全部子码：1=按物品 id 买、2=按背包槽位卖、
+  3=学技能、4=使用/装备、5=实体清理、6=按商店定义买。
+- 补上 e=1（`shop.buy`，限定「当前地图商店真的在卖」）与 e=2（**j 是槽位**，
+  先取 defId 再 `shop.sell`），两者仍在 `push.inSilence` 内，避免双扣双加。
+- `test/silent-local-actions.test.js` 增至 7 项：e=1 买/ e=2 卖 的静默镜像、
+  不在售 id 不凭空成交。
+
 ### 6. 验证
 
-- server：**522 单测（521 通过 + 1 条 PG 按需跳过）**，新增
+- server：**524 单测（523 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、

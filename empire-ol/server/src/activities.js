@@ -223,13 +223,33 @@ export function dispatchCommands(player, commands = [], deps = {}) {
       //   否则会双扣 + 双加一件。
       const code = Number(f.e);
       const id = Number(f.j ?? 0) || 0;
+      const amount = Math.max(1, Number(f.f) || 1);
       result = push.inSilence(player.id, () => {
-        if (code === 3) return learnSkill(player, id, Number(f.f) || 1);
+        // e=3 学/升级技能：客户端已按 bz 的 V/W/X/Y 成本本地扣费（ce.java:1300-1360）
+        if (code === 3) return learnSkill(player, id, amount);
+        // e=6 按商店定义买（ai.d(id) 的 as/at/au 三段价，ce.java:1416-1470）
         if (code === 6) {
           const map = deps.map || null;
-          return map
-            ? shop.buy(player, map, { defId: id, count: Math.max(1, Number(f.f) || 1) })
+          return map ? shop.buy(player, map, { defId: id, count: amount })
             : { ok: false, reason: 'no_map' };
+        }
+        // e=1 按物品 id 买（ai.c(id)：cost V/W/X/Y，ce.java:1250-1279）
+        // 只有当前地图商店真的卖这个 id 才镜像，避免凭空成交。
+        if (code === 1) {
+          const map = deps.map || null;
+          if (!map) return { ok: false, reason: 'no_map' };
+          const sold = Array.isArray(map.shopItems)
+            && map.shopItems.some(r => Number(r.id ?? r.defId) === Number(id));
+          if (!sold) return null;
+          return shop.buy(player, map, { defId: id, count: amount });
+        }
+        // e=2 卖背包物品（ce.java:1280-1294：j 是**背包槽位**，不是 defId，
+        // 卖出后按 bu.B × 数量加钱；客户端同样先本地记账再上报）
+        if (code === 2) {
+          const map = deps.map || null;
+          const row = (player.bag || [])[Number(f.j ?? 0) || 0];
+          if (!map || !row) return null;
+          return shop.sell(player, map, { defId: Number(row.defId), count: amount });
         }
         return null;
       });
