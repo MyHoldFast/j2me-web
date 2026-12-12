@@ -8,15 +8,60 @@
 //   key = token:<hex> → record（TTL），并加一次性的 revoke 广播。
 // 这不是最终形态，但足以把「只靠 IP 绑定」升级成真正的凭据校验。
 import crypto from 'node:crypto';
+import { liveops } from './liveopsStore.js';
 
 const DEFAULT_TTL_MS = 24 * 60 * 60 * 1000;
 
 export class SessionTokenStore {
-  constructor({ now = () => Date.now(), ttlMs = DEFAULT_TTL_MS } = {}) {
+  /**
+   * @param {{now?:Function, ttlMs?:number, persist?:boolean, state?:object,
+   *          save?:Function, saveIntervalMs?:number}} opts
+   *   persist=true 时把 token 记录快照到 state.sessionTokens，进程重启后
+   *   WS/HTTP 客户端用同一个 token 重连仍然有效。verify() 的滑动续期按
+   *   saveIntervalMs 节流，避免每个鉴权请求都写盘。
+   */
+  constructor({ now = () => Date.now(), ttlMs = DEFAULT_TTL_MS, persist = false, state = null, save = null, saveIntervalMs = 30_000 } = {}) {
     this.now = now;
     this.ttlMs = ttlMs;
+    this.persist = persist === true;
+    this.state = state || liveops.state;
+    this.saveFn = typeof save === 'function'
+      ? save
+      : () => { if (this.state === liveops.state) liveops.save(); };
+    this.saveIntervalMs = Math.max(0, Number(saveIntervalMs) || 0);
+    this.lastSaveAt = 0;
     this.byToken = new Map();   // token -> record
     this.byUid = new Map();     // uid(String) -> Set<token>
+    if (this.persist) this.#restore();
+  }
+
+  #restore() {
+    const saved = this.state.sessionTokens;
+    if (!saved || typeof saved !== 'object') return;
+    const now = this.now();
+    let dropped = false;
+    for (const [token, rec] of Object.entries(saved)) {
+      if (!rec || typeof rec !== 'object' || now > Number(rec.expiresAt || 0)) {
+        dropped = true;
+        continue;
+      }
+      this.byToken.set(token, rec);
+      const uid = String(rec.uid);
+      if (!this.byUid.has(uid)) this.byUid.set(uid, new Set());
+      this.byUid.get(uid).add(token);
+    }
+    if (dropped) this.#save(true);
+  }
+
+  #save(force = false) {
+    if (!this.persist) return;
+    const now = this.now();
+    if (!force && this.saveIntervalMs > 0 && now - this.lastSaveAt < this.saveIntervalMs) return;
+    const out = {};
+    for (const [token, rec] of this.byToken) out[token] = rec;
+    this.state.sessionTokens = out;
+    this.lastSaveAt = now;
+    this.saveFn();
   }
 
   #prune() {
@@ -60,6 +105,7 @@ export class SessionTokenStore {
     this.byToken.set(token, rec);
     if (!this.byUid.has(rec.uid)) this.byUid.set(rec.uid, new Set());
     this.byUid.get(rec.uid).add(token);
+    this.#save(true);
     return { ...rec };
   }
 
@@ -72,11 +118,13 @@ export class SessionTokenStore {
     const now = this.now();
     if (now > Number(rec.expiresAt || 0)) {
       this.#delete(t);
+      this.#save(true);
       return null;
     }
     rec.lastSeenAt = now;
     // 滑动续期，但不超过 TTL
     rec.expiresAt = Math.max(Number(rec.expiresAt), now + this.ttlMs);
+    this.#save();
     return { ...rec };
   }
 
@@ -86,12 +134,14 @@ export class SessionTokenStore {
     if (!rec) return null;
     rec.pid = pid == null ? null : String(pid);
     rec.lastSeenAt = this.now();
+    this.#save(true);
     return { ...rec };
   }
 
   revoke(token) {
     const t = String(token || '');
     this.#delete(t);
+    this.#save(true);
   }
 
   revokeUid(uid) {
@@ -102,6 +152,7 @@ export class SessionTokenStore {
       this.#delete(token);
       n += 1;
     }
+    this.#save(true);
     return n;
   }
 
@@ -141,7 +192,7 @@ export class SessionTokenStore {
   }
 }
 
-export const sessionTokens = new SessionTokenStore();
+export const sessionTokens = new SessionTokenStore({ persist: true });
 
 /** 环境变量：EMPIRE_TOKEN_TTL_MS，默认 24h。 */
 export function tokenTtlFromEnv(env = process.env) {
