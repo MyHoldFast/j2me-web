@@ -252,6 +252,16 @@ export function dispatchCommands(player, commands = [], deps = {}) {
           if (!sold) return null;
           return shop.buy(player, map, { defId: id, count: amount });
         }
+        // e=4 升级/加点（ce.java:1366-1404）：
+        //   `bv.e(j)` 取已学技能 bz → 校验 → `bz.c(entity)` 算花费（按等级三角：
+        //   (o/b)*(b+1)*b/2）→ 调整 attr 78（技能点）+ 三币。
+        //   客户端本地已扣，服务端用 skills.upgradeSkill 镜像一次（技能点模型见
+        //   skills.js；两者都是「扣技能点升一级」，具体倍率待真机 e=4 样本再对齐）。
+        if (code === 4) {
+          const id4 = Number(f.j ?? 0) || 0;
+          if (!id4) return null;
+          return skills.upgradeSkill(player, id4);
+        }
         // e=2 卖背包物品（ce.java:1280-1294：j 是**背包槽位**，不是 defId，
         // 卖出后按 bu.B × 数量加钱；客户端同样先本地记账再上报）
         if (code === 2) {
