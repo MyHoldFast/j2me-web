@@ -1543,7 +1543,28 @@ export function handleBattleReport(params) {
 
 // r=28 分类查询（ai.h() @ ai.java:5411）
 export function handleQuery28(params) {
-  // r=28 操作确认（ai.b @ ai.java:3901）：msg 无条件读，code=0 走 default 不动作
+  // r=28 二级（安全）密码（ai.a(byte,String) @ ai.java:1600；
+  // 客户端 bi.java:6863-6900 按 ai.b 返回的 code 分支）：
+  //   type=1 设置/修改 → code=1（客户端弹「保存到手机/不保存」菜单）
+  //   type=2 校验     → code=2（av.bs=true，解锁本次会话）
+  //   code=3/4 是客户端本地开关（bo |= 16 / &= ~16），服务端不参与。
+  // 响应格式 ai.b(byte[]) @ ai.java:3901：[u8 28][i16 status][UTF msg][u8 code]；
+  // msg 在 status 判断之前读取，所以错误包也必须带 UTF。
+  const pid = String(params.pid ?? '0');
+  const player = pid ? accounts.findPlayer(pid) : null;
+  const type = Number.parseInt(params.type ?? '0', 10) || 0;
+  const pwd = String(params.pwd ?? '');
+  if (!player) return confirmResponse('', 0, 0);   // 未登录：保持旧行为
+  if (type === 1) {
+    const r = accounts.setSecondaryPwd(player.uid, pwd);
+    if (!r.ok) return Buffer.concat([u8(28), i16(-1), utf(r.error || '设置失败')]);
+    return confirmResponse('', 1, 0);
+  }
+  if (type === 2) {
+    const r = accounts.verifySecondaryPwd(player.uid, pwd);
+    if (!r.ok) return Buffer.concat([u8(28), i16(-1), utf(r.error || '密码错误')]);
+    return confirmResponse('', 2, 0);
+  }
   return confirmResponse('', 0, 0);
 }
 

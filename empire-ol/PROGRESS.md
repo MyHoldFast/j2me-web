@@ -380,9 +380,19 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - r=95 kind=3（Demand order）：`ao(89)` 菜单只有查看/返回，没有成交入口；
   “卖给出价者”在 UI 上不存在，服务端列出 open 求购即为闭环。
 
+### 5.33 r=28 二级（安全）密码（PROTOCOL.md §22）
+
+- 请求 `r=28&pid=&type=1|2&pwd=`；响应 ai.b：[28][i16 status][UTF msg][u8 code]，
+  msg 在 status 判断前读取。
+- 客户端 code：1=设置成功（弹保存菜单）、2=校验通过（av.bs=true）、3/4=本地保护位。
+- 服务端：`accounts.setSecondaryPwd`（≥6 位，只存 sha256）、`verifySecondaryPwd`；
+  handleQuery28 按 type 回 1/2，错误回 status<0 + UTF；未知 type 保持 no-op。
+- `test/secondary-pwd.test.js`（3 项）：设置/校验/错误包逐字节对拍、长度与未设置分支、
+  未登录 no-op。
+
 ### 6. 验证
 
-- server：**538 单测（537 通过 + 1 条 PG 按需跳过）**，新增
+- server：**541 单测（540 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、

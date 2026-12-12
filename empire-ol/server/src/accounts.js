@@ -200,6 +200,41 @@ export class AccountStore {
   }
 
   /**
+   * r=28 type=1：设置/修改二级（安全）密码。
+   * 客户端流程见 bi.java:6863-6900：成功后 code=1 才弹出「保存到手机」菜单。
+   */
+  setSecondaryPwd(uid, pwd) {
+    const acc = this.findAccountByUid(uid);
+    if (!acc) return { ok: false, error: '账号不存在' };
+    const text = String(pwd ?? '');
+    if (text.length < 6) return { ok: false, error: '密码至少 6 位' };
+    acc.secondaryHash = AccountStore.#hash(text, acc.salt);
+    acc.secondaryAt = Date.now();
+    const un = this.#nameOfAccount(acc);
+    if (un) this.#markAccount(un);
+    this.#save();
+    return { ok: true };
+  }
+
+  /** r=28 type=2：校验二级密码（成功 code=2 → 客户端 av.bs=true 解锁本次会话）。 */
+  verifySecondaryPwd(uid, pwd) {
+    const acc = this.findAccountByUid(uid);
+    if (!acc) return { ok: false, error: '账号不存在' };
+    if (!acc.secondaryHash) return { ok: false, error: '未设置二级密码' };
+    const h = AccountStore.#hash(String(pwd ?? ''), acc.salt);
+    if (h !== acc.secondaryHash) return { ok: false, error: '二级密码错误' };
+    return { ok: true };
+  }
+
+  /** 账号对象 → 用户名（PG 增量落库需要 key）。 */
+  #nameOfAccount(acc) {
+    for (const [un, a] of Object.entries(this.state.accounts || {})) {
+      if (a === acc) return un;
+    }
+    return null;
+  }
+
+  /**
    * 账号角色：player / admin / cs（客服）。
    * 环境变量 EMPIRE_ADMIN_USERS=admin1,admin2 可作为临时超管白名单；
    * 数据库里的 account.role 优先。
