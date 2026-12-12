@@ -202,3 +202,46 @@ export function verifyBattleClaim({
 
   return { ok: true };
 }
+
+// ── 客户端口径的角色属性（bv.c(byte) 复刻，仅用于重放/校验）────────────
+//
+// 证据（bv.java）：
+//   c(52) 近战防御 = (2*c(5) + c(9)) * 5 + k(58)，再 × (k(28)+100)/100，最后 + 字段 p
+//   c(53) 远程防御 = (2*c(9) + c(7)) * 5 + k(59)，再 × (k(29)+100)/100，最后 + 字段 q
+//   c(41) 护甲     = bN.b(41) + c(40)（bN 是装备聚合器：am.b(41)=槽 0..19 的 attr41 之和）
+// 其中 c(5)=体质、c(7)=意志、c(9)=敏捷；k(powerId)=装备 power 合计；
+// 非出战状态（!D()）客户端直接取缓存字段 p/q，不做重算。
+//
+// ★ 这套属性**只给重放用**：服务端 PvP 的平衡仍走 stats.fighterOf，
+//   避免一次「对齐」把 PvP 伤害曲线也改掉（那需要真机样本回归，目前没有）。
+export function clientFighter(p = {}, { power = {}, equipped = {}, inBattle = true } = {}) {
+  const A_ = (id) => Number(p[String(id)] ?? p[id] ?? 0) || 0;   // 基础属性按 attr id 取
+  const K_ = (id) => Number(power[String(id)] ?? power[id] ?? 0) || 0;
+  const E_ = (id) => Number(equipped[String(id)] ?? equipped[id] ?? 0) || 0;
+  const vit = A_(5);
+  const wis = A_(7);
+  const agi = A_(9);
+
+  const pct = (v) => Math.trunc((Number(v) || 0)) / 100;
+
+  let meleeDef;
+  let rangedDef;
+  if (!inBattle) {
+    meleeDef = Number(p.cachedMeleeDef ?? p[52] ?? 0) || 0;
+    rangedDef = Number(p.cachedRangedDef ?? p[53] ?? 0) || 0;
+  } else {
+    meleeDef = (2 * vit + agi) * 5 + K_(58) + E_(58);
+    meleeDef = idiv(meleeDef * (100 + K_(28) + E_(28)), 100) + (Number(p.flatMeleeDef ?? 0) || 0);
+    rangedDef = (2 * agi + wis) * 5 + K_(59) + E_(59);
+    rangedDef = idiv(rangedDef * (100 + K_(29) + E_(29)), 100) + (Number(p.flatRangedDef ?? 0) || 0);
+  }
+  const armor = E_(41) + (Number(p.flatArmor ?? 0) || 0);
+
+  return {
+    ...p,
+    [41]: Math.max(0, armor),                    // 护甲
+    [52]: Math.max(0, meleeDef),                 // 近战防御
+    [53]: Math.max(0, rangedDef),                // 远程防御
+    [10]: Number(p.level ?? p[10] ?? 1) || 1,    // 等级（c(10) 直接返回 bw）
+  };
+}
