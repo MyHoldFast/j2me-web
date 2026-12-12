@@ -1084,7 +1084,9 @@ test('r30/36 战斗回合应答结构（ai.m：70/71 动作脚本 + 文案）', 
   for (const r of ['30', '36']) {
     battles.end('19');
     const b = handleBattleAction({ r, pid: '19', map: '1', mgid: '1' });
-    assert.equal(b[0], 30, '头部固定 30（case 30/36 共用 ai.m）');
+    // r=36 轮询回 head=36（bi.b 的 case 30/36 共用同一个 ai.m 解析器），
+    // 回显请求头便于网关/日志区分，不影响客户端解析。
+    assert.equal(b[0], Number(r), '头部回显请求的 r');
     assert.ok(b[1] >= 1, '回合号 by3');
     assert.ok(b.readInt32BE(2) > 0, 'bid');
     assert.equal(b.readInt16BE(6), 30, '回合时限 30s');

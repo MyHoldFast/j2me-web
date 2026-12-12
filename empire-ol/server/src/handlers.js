@@ -2617,9 +2617,24 @@ export function handleBattleAction(params = {}) {
     battles.start({ pid, map, player: accounts.findPlayer(pid) || {}, groupId: gid });
     resp = battles.round(pid, { skillId, heal, order });
   }
+  const reqHead = Number.parseInt(params.r ?? '30', 10) === 36 ? 36 : 30;
   if (!resp) {
-    const r = Number.parseInt(params.r ?? '30', 10) === 36 ? 36 : 30;
-    return battleActionResponse(r);
+    // 无会话兜底：回显 rnd/bid、相位 5（本轮继续）、30s 计时，避免客户端
+    // 回合数被清零/计时立刻超时（ai.m @ ai.java:4835-4877）。
+    return battleActionResponse({
+      head: reqHead,
+      round: Number.parseInt(params.rnd ?? '1', 10) || 1,
+      bid: Number.parseInt(params.bid ?? '0', 10) || 0,
+      seconds: 30,
+      phase: 5,
+    });
+  }
+  // 会话回合包默认 head=30；r=36 轮询时回 36（bi.b 的 case 30/36 共用 ai.m，
+  // 但回显请求头可避免日志/重放时混淆）。
+  if (reqHead === 36 && resp[0] === 30) {
+    const copy = Buffer.from(resp);
+    copy[0] = 36;
+    return copy;
   }
   return resp;
 }
