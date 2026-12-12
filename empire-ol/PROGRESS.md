@@ -362,9 +362,20 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - ★ 原版三角公式的具体倍率待真机 e=4 样本对齐（现有抓包没有 type15）；
   `test/silent-local-actions.test.js` 增至 9 项：升级成功扣点/未学技能不改数据。
 
+### 5.31 r=30/36 回合包相位/回显（PROTOCOL.md §21）
+
+- 读通 ai.m：head/round/bid/seconds/phase + ai.o 动作脚本 + ai.u 聊天；相位来自客户端
+  引擎 cr.a() 的 1..5（3=双方无可用单位、2/1=单方、4=回合≥30、5=继续）。
+- 12 不是相位，是「本次轮询无更新」哨兵；旧兜底包发 `round=0,seconds=0,phase=12`
+  会把回合数清零、计时立刻超时。
+- 修正：兜底包回显请求 `rnd`/`bid`、`seconds=30`、相位 5；r=36 响应头回 36
+  （case 30/36 共用 ai.m）。抓包 r=36 高频是 5 秒轮询，不是死循环。
+- `test/battle-round-wire.test.js`（3 项）：复刻 ai.m 逐字节对拍、r=36 头回显、
+  相位 1..5、兜底 round/bid/seconds。
+
 ### 6. 验证
 
-- server：**535 单测（534 通过 + 1 条 PG 按需跳过）**，新增
+- server：**538 单测（537 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、

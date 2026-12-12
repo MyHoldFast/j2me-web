@@ -1577,7 +1577,7 @@ export function battleRoundResponse(opts = {}) {
   const records = opts.records || [];
   const labels = opts.labels || [];
   const parts = [
-    u8(30), u8((opts.round ?? 1) & 0xff), i32(opts.bid ?? 0),
+    u8(opts.head ?? 30), u8((opts.round ?? 1) & 0xff), i32(opts.bid ?? 0),
     i16(opts.seconds ?? 30), u8(opts.aA ?? 5), i16(records.length),
   ];
   for (const r of records) parts.push(r);
@@ -1617,13 +1617,20 @@ export function ceHit({ actor = 0, target = 0, action = 11, crit = false, delta 
 }
 
 // 兼容旧调用：空回合
-export function battleActionResponse(r = 30) {
-  return Buffer.concat([
-    u8(r), u8(0), i32(0), i16(0), u8(12),
-    i16(0),        // ai.o：0 条命令
-    u8(0),         // 额外字节
-    u8(0),         // ai.u：0 条消息
-  ]);
+// r=30/36 的「无会话」兜底：字段序必须与 ai.m(byte[]) @ ai.java:4835 一致，
+// 且 round/bid 要**回显请求**：客户端 `bi.z.f = by3`（回合）从 0 开始会让
+// 回合制逻辑（技能冷却、30 回合上限）全部错位；`s2=0` 还会让战斗计时立刻超时。
+// 相位 aA 用引擎约定的 5=本轮继续（GameBattle.e()：1/2/3/4/5）。
+export function battleActionResponse(opts = {}) {
+  const o = typeof opts === 'number' ? { head: opts } : opts;
+  return battleRoundResponse({
+    head: o.head ?? o.r ?? 30,
+    round: o.round ?? 1,
+    bid: o.bid ?? 0,
+    seconds: o.seconds ?? 30,
+    aA: o.phase ?? o.aA ?? 5,
+    records: [],
+  });
 }
 
 // ── r=54 区服登录（ai.g(byte[]) @ ai.java:4280）──
