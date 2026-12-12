@@ -101,3 +101,15 @@ test('op=3 非法选项/未知活动：回「操作失败」且不写状态', ()
   assert.equal(unknown.status, 3);
   assert.equal(unknown.k, '操作失败');
 });
+test('op=1（id<10000）：只回 a + d 文本，字节恰好消费完', () => {
+  // bi.java:8163 case 91：mode 1 → 只读 a(i16)+d(UTF)，用于 cq.d() 刷新描述。
+  activities.setActivityDefs([{ id: 3001, name: '小活动', desc: '活动说明', open: true }]);
+  const p = newPlayer('r91op1');
+  const b = handleSkillInfo({ pid: String(p.id), op: '1', aid: '3001', map: '1' });
+  assert.equal(b[0], 91);
+  assert.equal(b.readInt16BE(1), 1, 'mode=1');
+  const r = reader(b, 3);
+  assert.equal(r.i16(), 3001);
+  assert.equal(r.utf(), '活动说明');
+  assert.equal(r.pos, b.length, 'mode1 字节完全消费');
+});
