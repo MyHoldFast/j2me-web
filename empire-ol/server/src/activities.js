@@ -16,6 +16,7 @@ import * as quests from './quests.js';
 import * as mailbox from './mail.js';
 import * as auction from './auction.js';
 import * as shop from './shop.js';
+import * as push from './push.js';
 import * as social from './social.js';
 import * as skills from './skills.js';
 
@@ -217,18 +218,24 @@ export function dispatchCommands(player, commands = [], deps = {}) {
         result = legacyAction(player, Number(f.e), Number(f.f ?? f.j ?? 0), deps);
       }
     } else if (type === 15) {
+      // ★ 客户端在发这条之前已经本地扣了三币、本地加了物品（ce.java:1446-1471），
+      //   所以整个处理放进静默作用域：只落服务端账本，不回推 xalter_money* / ce type14，
+      //   否则会双扣 + 双加一件。
       const code = Number(f.e);
       const id = Number(f.j ?? 0) || 0;
-      if (code === 3) {
-        result = learnSkill(player, id, Number(f.f) || 1);
-      } else if (code === 6) {
-        const map = deps.map || null;
-        result = map
-          ? shop.buy(player, map, { defId: id, count: Math.max(1, Number(f.f) || 1) })
-          : { ok: false, reason: 'no_map' };
-      }
+      result = push.inSilence(player.id, () => {
+        if (code === 3) return learnSkill(player, id, Number(f.f) || 1);
+        if (code === 6) {
+          const map = deps.map || null;
+          return map
+            ? shop.buy(player, map, { defId: id, count: Math.max(1, Number(f.f) || 1) })
+            : { ok: false, reason: 'no_map' };
+        }
+        return null;
+      });
     } else if (type === 14) {
-      result = syncItemCommand(player, f);
+      // 同理：type14 是客户端本地背包变更的事后上报
+      result = push.inSilence(player.id, () => syncItemCommand(player, f));
     }
 
     if (result) results.push({ type, ...result });

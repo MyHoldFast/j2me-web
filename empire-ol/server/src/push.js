@@ -37,6 +37,40 @@ const TTL_MS = 90_000;              // 过期即丢（客户端可能不在可�
 const queues = new Map();           // pid -> [{kind,name,text,channel,at,key}]
 
 const pidKey = pid => String(pid ?? '0');
+// ── 静默作用域（客户端已本地执行的变更不要再回推）────────────────────
+// 证据：ce type15 e=6（商店购买）里客户端已经
+//   `player.a((byte)15/16/17, -价)` 扣三币 + `bN.a(bu,1)` 本地加物品
+//   （ce.java:1446-1471），随后才把 ce 命令上报给服务端。
+// 若服务端这时再推 xalter_money* / ce type14，就会双扣、双加一件。
+// 所以「客户端发起的本地事务」整体包在静默作用域里，只落服务端账本、不回推。
+const mutes = new Map();                    // pid -> 嵌套层数
+
+export function silence(pid) {
+  const k = pidKey(pid);
+  mutes.set(k, (mutes.get(k) || 0) + 1);
+  return k;
+}
+
+export function unsilence(pid) {
+  const k = pidKey(pid);
+  const n = (mutes.get(k) || 0) - 1;
+  if (n > 0) mutes.set(k, n); else mutes.delete(k);
+  return Math.max(0, n);
+}
+
+export function isSilent(pid) {
+  return (mutes.get(pidKey(pid)) || 0) > 0;
+}
+
+/**
+ * 在静默作用域里执行（客户端已本地生效的变更），期间所有回推被丢弃。
+ * 即使 fn 抛错也会恢复计数。
+ */
+export function inSilence(pid, fn) {
+  silence(pid);
+  try { return fn(); } finally { unsilence(pid); }
+}
+
 
 function ensure(pid) {
   const k = pidKey(pid);
@@ -163,6 +197,7 @@ const progress = new Map();                 // pid -> Map(targetId -> delta)
 const PROGRESS_CAP = 16;
 
 export function questProgress(pid, targetId, delta) {
+  if (isSilent(pid)) return false;
   const k = pidKey(pid);
   const id = Number(targetId) | 0;
   const d = Math.trunc(Number(delta) || 0);
@@ -196,6 +231,7 @@ export function clearProgress(pid) {
 const bagAdds = new Map();                 // pid -> Map(defId -> 累计数量)
 
 export function bagAdd(pid, defId, count) {
+  if (isSilent(pid)) return false;
   const k = pidKey(pid);
   const id = Number(defId) | 0;
   const n = Math.max(0, Math.trunc(Number(count) || 0));
@@ -229,6 +265,7 @@ export function clearBagAdds(pid) {
 const bag = new Map();                     // pid -> Map(defId -> 负增量累计)
 
 export function bagDelta(pid, defId, delta) {
+  if (isSilent(pid)) return false;
   const k = pidKey(pid);
   const id = Number(defId) | 0;
   const d = Math.trunc(Number(delta) || 0);
@@ -265,6 +302,7 @@ const money = new Map();                    // pid -> { gold, silver, copper }
 const MONEY_ATTR = { gold: 1, silver: 2, copper: 3 };
 
 export function moneyDelta(pid, deltas = {}) {
+  if (isSilent(pid)) return false;
   const k = pidKey(pid);
   if (!k || k === '0') return false;
   const cur = money.get(k) || { gold: 0, silver: 0, copper: 0 };

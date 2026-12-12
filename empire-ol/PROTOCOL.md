@@ -881,3 +881,36 @@ bi.java:19526-19530：`if (delta < 0) ai.g.bN.a(defId, -delta)` → `am.a(int de
   新增物品仍走 bit4 整段（`ai.c(dis)` 会整体替换背包模型）。
 - 服务端：`items.removeItem()` 自动 `push.bagDelta(pid, defId, -count)`，
   同一 defId 按心跳周期合并成一条。
+
+
+## 十七、谁是权威：客户端本地事务 vs 服务端回推
+
+### 17.1 客户端会先做完本地事务再上报
+
+`ce type15 e=6`（商店购买）在 `ce.java:1418-1471` 是**完整本地事务**：
+
+```java
+if (c((byte)15) < 金) 失败;  if (c((byte)16) < 银) 失败;  if (c((byte)17) < 铜) 失败;
+if (金 > 0) player.a((byte)15, -金);
+if (银 > 0) player.a((byte)16, -银);
+if (铜 > 0) player.a((byte)17, -铜);
+... 材料模板 aj/am/ap 也按 al/ao/ar 扣 ...
+bN.a(bu, (short)1);          // 本地加物品
+```
+type14 同理（本地改背包 → 事后上报）。
+
+### 17.2 因此这两类命令必须「静默」
+
+服务端处理 type14/15 时只落账本、**不回推** `xalter_money*` / `ce type14`，
+否则客户端会**双扣三币 + 双加一件物品**（服务端回推会被再次应用）。
+
+实现：`push.inSilence(pid, fn)`（可嵌套、异常安全），`moneyDelta/bagAdd/bagDelta/questProgress`
+在静默期直接丢弃；`activities.dispatchCommands` 里 type14/15 整体包在里面。
+服务端/HTTP 发起的变更（`shop.buy`、GM 补发、拍卖结算…）照常回推——客户端那时没有本地扣。
+
+### 17.3 服务端与客户端的计价口径仍不一致（已知）
+
+客户端按 **金→银→铜三段**（`bu.V/W/X` 或行内 v1/v2/v3）拆分价格并扣减；
+我们服务端 `shop.buy` 仍是「单扣 gold」。静默之后不会再双扣，但**两端余额可能不同步**
+（客户端显示本地值，重登后服务端值才回来）。要彻底对齐，需要把服务端的商店计价
+改成同样的三段拆分——这是下一步，先记录清楚。
