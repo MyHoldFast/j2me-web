@@ -450,9 +450,21 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - `test/session-token-persistence.test.js`（5 项）：恢复、过期清理、撤销同步、
   续期节流、非持久化隔离。
 
+### 5.41 PG 启动加载后重新 hydrate + 真机式重启自检（PROTOCOL.md §30）
+
+- 真机重启自检发现：PG 模式下 `liveops.attachRepo` 直接换 state 对象，导致
+  import 时持有旧引用的 store（battlePermits/pvpPending/sessionBindings/
+  sessionTokens/battles）既不重新 restore、写快照也静默丢失 → 重启后 r33 -113。
+- 修复：`#replaceState` 原地替换保持引用稳定；新增 `liveops.onStateLoaded(fn)`；
+  5 个 store 增加 `reload()` 并在生产单例注册回调。
+- 新增 `tools/verify-reconnect.mjs`（`npm run verify:reconnect`）：spawn→SIGTERM→
+  同目录重启，验证 permit 结算、绑定不 unbound、二次结算不发奖；PG 与
+  `EMPIRE_RECONNECT_JSON=1` 两种后端全过。
+- `test/liveops-state-hydration.test.js`（1 项）：引用稳定 + 5 个 store 重新 hydrate。
+
 ### 6. 验证
 
-- server：**574 单测（573 通过 + 1 条 PG 按需跳过）**，新增
+- server：**575 单测（574 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、

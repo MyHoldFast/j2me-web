@@ -32,9 +32,33 @@ export class LiveOpsStore {
     this.dir = dataDir;
     this.file = path.join(dataDir, fileName);
     this.state = this.#load();
+    // 持久化子模块（战斗会话/凭证/配对/token/绑定）在 import 时就构造并 restore；
+    // PG 模式下 state 要到 attachRepo 才有内容，所以这里提供一个「状态已加载」回调，
+    // 让它们重新 hydrate。
+    this.stateListeners = new Set();
     this.repo = null;
     this.saveTimer = null;
     this.lastSaveAt = 0;
+  }
+
+  /**
+   * 原地替换 state 内容，**保持对象引用稳定**。
+   * battlePermit / pvpPending / sessionBindings / sessionTokens 这些持久化子模块
+   * 在 import 时就持有 liveops.state；如果这里直接 `this.state = next`，
+   * 它们的快照会写进旧对象、liveops.save() 却序列化新对象 → PG 模式下静默丢数据。
+   */
+  #replaceState(next) {
+    for (const k of Object.keys(this.state)) delete this.state[k];
+    Object.assign(this.state, next);
+    for (const fn of this.stateListeners) {
+      try { fn(this.state); } catch (e) { console.warn('[liveops] state listener failed:', String(e.message || e)); }
+    }
+  }
+
+  /** 注册「state 被整体替换后」的回调（PG 启动加载 / reset）。 */
+  onStateLoaded(fn) {
+    if (typeof fn === 'function') this.stateListeners.add(fn);
+    return () => this.stateListeners.delete(fn);
   }
 
   /** 注入 PG 仓储：启动读回，写操作防抖落库；失败自动退回 JSON。 */
@@ -43,7 +67,7 @@ export class LiveOpsStore {
     try {
       const data = await repo.loadLiveOpsState();
       if (data && typeof data === 'object') {
-        this.state = { ...emptyState(), ...data };
+        this.#replaceState({ ...emptyState(), ...data });
       } else {
         await repo.saveLiveOpsState(this.state);
       }
@@ -99,7 +123,7 @@ export class LiveOpsStore {
   }
 
   reset() {
-    this.state = emptyState();
+    this.#replaceState(emptyState());
     this.save();
   }
 
