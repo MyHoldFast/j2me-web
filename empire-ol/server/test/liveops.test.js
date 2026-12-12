@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { accounts, playerFor, handleShop, handleCommandResult, handleTaskList, handleQuestOp, handleMail, handleInventory, handlePetDetail, handleAuction, handleGem, handleRank52 } from '../src/handlers.js';
+import { accounts, playerFor, handleShop, handleCommandResult, handleTaskList, handleQuestOp, handleMail, handleInventory, handlePetDetail, handleAuction, handleGem, handleRank52, handleAuctionConfirm } from '../src/handlers.js';
 import { world } from '../src/world.js';
 import { setDeps, requirePlayer } from '../src/middleware.js';
 import * as shop from '../src/shop.js';
@@ -11,6 +11,7 @@ import * as pets from '../src/pets.js';
 import * as arena from '../src/arena.js';
 import * as auction from '../src/auction.js';
 import * as gems from '../src/gems.js';
+import * as items from '../src/items.js';
 import { goldOf, findLedgerByRef } from '../src/economy.js';
 
 const map = world.getMap(1);
@@ -54,7 +55,7 @@ test('商店：购买扣金币、同 ref 幂等、出售按 50% 回收', () => {
   assert.equal(r80.readInt32BE(1), 0);
 });
 
-test('r94：客户端购买/出售动作返回 1/2', () => {
+test('r94：op=1 商店购买；op=2 撤回寄售（不是卖店）', () => {
   const { pid, player } = newPlayer('r94');
   const price = shop.priceOf(map, 513);
   const buy = handleCommandResult({ pid, map: '1', op: '1', mid: '513', cnt: '1' });
@@ -63,9 +64,22 @@ test('r94：客户端购买/出售动作返回 1/2', () => {
   assert.equal(buy[7], 1, 'action=1 购买成功');
   assert.equal(goldOf(player), 1000 - price);
 
-  const sell = handleCommandResult({ pid, map: '1', op: '2', mid: '513', cnt: '1' });
-  assert.equal(sell[7], 2, 'action=2 出售成功');
-  assert.equal(goldOf(player), 1000 - price + Math.max(1, Math.floor(price * 0.5)));
+  // op=2 的客户端唯一来源是「Consignment withdrawn」(av.d(839))：
+  // bi.java:15735/15743，mid = au.a（挂单 id）。
+  const row = items.findInBagByDefId(player, 513);
+  assert.ok(row, '刚买的物品应在背包里');
+  const sl = Buffer.alloc(19);
+  sl.writeUInt16BE(1, 1); sl.writeInt32BE(50, 3); sl.writeInt32BE(0, 7);
+  sl.writeInt32BE(0, 11); sl.writeInt32BE(513, 15);
+  const bagBefore = items.findInBagByDefId(player, 513).count;
+  handleAuctionConfirm({ pid, type: '1', sl: sl.toString('hex') });
+  const listing = auction.list({ status: 'open' }).find(a => String(a.sellerPid) === pid);
+  assert.ok(listing, '应已上架');
+
+  const withdraw = handleCommandResult({ pid, map: '1', op: '2', mid: String(listing.id) });
+  assert.equal(withdraw[7], 2, 'action=2 撤单成功');
+  assert.equal(auction.list({ status: 'open' }).some(a => a.id === listing.id), false);
+  assert.equal(items.findInBagByDefId(player, 513).count, bagBefore, '物品退回背包');
 });
 
 test('任务：接取 → 击杀进度 → 完成 → 领奖幂等', () => {

@@ -17,7 +17,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as auction from '../src/auction.js';
-import { accounts, handleItemDetail, handleAuctionConfirm } from '../src/handlers.js';
+import { accounts, playerFor, handleItemDetail, handleAuctionConfirm, handleCommandResult, handleAuction } from '../src/handlers.js';
+import { world } from '../src/world.js';
 import * as items from '../src/items.js';
 
 const DEF_ID = 20001; // 金创药（内容目录里 type=27、可交易）
@@ -26,6 +27,9 @@ function makePlayer(tag, patch = {}) {
   const t = `${tag}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const made = accounts.createPlayer(`uid-${t}`, `寄${t.slice(-6)}`, {});
   assert.equal(made.ok, true);
+  Object.assign(made.player, patch);
+  // 初始化初始背包（否则 playerFor 在 handler 里才发初始物品，数量断言会错位）
+  playerFor(made.player.id, world.getMap(1));
   Object.assign(made.player, patch);
   return made.player;
 }
@@ -144,7 +148,8 @@ test('r=93 我的寄售：只列自己的挂单，status=1，字节恰好消费�
   assert.equal(got.rows[0].defId, DEF_ID);
   assert.equal(got.rows[0].aa, 3, '数量回显');
   assert.equal(got.rows[0].ab, 111, '金价回显');
-  assert.ok(got.rows[0].ae, 'ae 是挂单 id');
+  const mineListing = auction.list({ status: 'open' }).find(a => String(a.sellerPid) === String(me.id));
+  assert.equal(got.rows[0].ae, Number(mineListing.id), 'ae 是真实挂单 id（r=94 会拿它当 mid）');
 });
 
 test('r=93 搜索是服务端真实数据：其他玩家的挂单在我的列表里看不到', () => {
@@ -167,7 +172,7 @@ test('r=93 搜索是服务端真实数据：其他玩家的挂单在我的列表
 
 // ── r=92 确认：上架 + 购买闭环 ────────────────────────────────────
 
-test('r=92 type=1 上架：扣背包、建挂单；type=2 购买：扣金币、给物品、挂单成交', () => {
+test('r=92 type=1 上架扣物品；type=2 是「求购单」并托管金币（不是立即买）', () => {
   const seller = makePlayer('auc-s');
   const buyer = makePlayer('auc-b', { gold: 1000 });
   items.addItem(seller, DEF_ID, 5);
@@ -184,12 +189,36 @@ test('r=92 type=1 上架：扣背包、建挂单；type=2 购买：扣金币、�
   assert.equal(listing.count, 2);
   assert.equal(listing.price, 250);
 
-  const buyResp = handleAuctionConfirm({
-    pid: buyer.id, type: '2', sl: slHex({ count: 2, gold: 250, defId: DEF_ID }),
+  // 「Acquisition Agent」确认 = 发布求购（bi.java:2870，type=2）
+  const buyerOwnedBefore = Number(items.findInBagByDefId(buyer, DEF_ID)?.count || 0);
+  const orderResp = handleAuctionConfirm({
+    pid: buyer.id, type: '2', sl: slHex({ count: 2, gold: 200, defId: DEF_ID }),
   });
-  assert.equal(parseR92(buyResp).status, 0, '购买应成功');
+  assert.equal(parseR92(orderResp).status, 0, '求购应成功');
+  const mineOrders = auction.listOrders({ buyerPid: buyer.id });
+  assert.equal(mineOrders.length, 1);
+  assert.equal(mineOrders[0].count, 2);
+  assert.equal(mineOrders[0].price, 200);
+  assert.equal(Number(accounts.findPlayer(buyer.id).gold), 800, '求购托管 200 金');
+  assert.equal(Number(items.findInBagByDefId(buyer, DEF_ID)?.count || 0), buyerOwnedBefore, '求购不会立刻拿到物品');
+});
+
+test('买现有挂单走 r=94 op=3（mid=au.a），挂单成交、物品到手、金币转移', () => {
+  const seller = makePlayer('auc-buy-s');
+  const buyer = makePlayer('auc-buy-b', { gold: 1000 });
+  items.addItem(seller, DEF_ID, 4);
+  handleAuctionConfirm({ pid: seller.id, type: '1', sl: slHex({ count: 2, gold: 250, defId: DEF_ID }) });
+  const listing = auction.list({ status: 'open' }).find(a => String(a.sellerPid) === String(seller.id));
+  assert.ok(listing);
+
+  // 客户端：窗口 88（某物品的在售列表）确认 → ai.d(3, au.a, cnt) + &pos=（bi.java:2806）
+  const ownedBefore = Number(items.findInBagByDefId(buyer, DEF_ID)?.count || 0);
+  const buy = handleCommandResult({ pid: buyer.id, op: '3', mid: String(listing.id), cnt: '2', pos: '1' });
+  assert.equal(buy[0], 94);
+  assert.equal(buy.readInt16BE(1), 0);
+  assert.equal(buy[7], 3, 'action=3 拍卖购买成功');
   assert.equal(Number(accounts.findPlayer(buyer.id).gold), 750, '扣 250 金');
-  assert.equal(items.findInBagByDefId(buyer, DEF_ID).count, 2, '买家拿 2 个');
+  assert.equal(Number(items.findInBagByDefId(buyer, DEF_ID)?.count || 0), ownedBefore + 2);
   assert.equal(auction.list({ status: 'open' }).some(a => a.id === listing.id), false, '挂单不再 open');
 });
 
@@ -220,4 +249,72 @@ test('r=92 失败：背包不够 / 挂单不存在 / 格式错误都回 status<0
 
   const bad = handleAuctionConfirm({ pid: p.id, type: '1', sl: 'XYZ' });
   assert.ok(parseR92(bad).status < 0);
+});
+// ── r=95：kind 决定窗口与名字列 ───────────────────────────────────
+
+/** 复刻 ai.G(byte[],Vector) @ ai.java:6458 */
+function parseR95(buf) {
+  let p = 0;
+  const head = buf[p++];
+  const status = buf.readInt16BE(p); p += 2;
+  if (status < 0) {
+    const n = buf.readUInt16BE(p); p += 2;
+    const msg = buf.subarray(p, p + n).toString('utf8'); p += n;
+    return { head, status, msg, kind: null, rows: [], consumed: p };
+  }
+  const kind = buf[p++];
+  const count = buf[p++];
+  const pr = reader(buf, p);
+  const rows = [];
+  for (let i = 0; i < count; i++) {
+    const a = pr.i32(); const h = pr.i16(); const d = pr.i16();
+    const e = pr.i32(); const f = pr.i32(); const g = pr.i32();
+    let c = ''; let b = '';
+    if (kind === 1) c = pr.utf();
+    else if (kind === 2) b = pr.utf();
+    else { c = pr.utf(); b = pr.utf(); }
+    rows.push({ a, h, d, e, f, g, c, b });
+  }
+  return { head, status, kind, rows, consumed: pr.pos };
+}
+
+test('r=95：kind 原样回传；1=我的求购(c) 2=某物品在售(b) 3=最新成交(c+b)', () => {
+  const seller = makePlayer('k-s');
+  const buyer = makePlayer('k-b', { gold: 5000 });
+  items.addItem(seller, DEF_ID, 6);
+  // 上架两笔不同价格的同物品挂单
+  handleAuctionConfirm({ pid: seller.id, type: '1', sl: slHex({ count: 1, gold: 111, defId: DEF_ID }) });
+  handleAuctionConfirm({ pid: seller.id, type: '1', sl: slHex({ count: 1, gold: 222, defId: DEF_ID }) });
+  // 买家发求购
+  handleAuctionConfirm({ pid: buyer.id, type: '2', sl: slHex({ count: 1, gold: 333, defId: DEF_ID }) });
+
+  // kind=1：我的求购（只读 c）
+  const mine = parseR95(handleAuction({ pid: buyer.id, type: '1', page: '0' }));
+  assert.equal(mine.head, 95);
+  assert.equal(mine.kind, 1);
+  assert.equal(mine.consumed, handleAuction({ pid: buyer.id, type: '1', page: '0' }).length);
+  const myOrder = mine.rows.find(r => r.h === 333);
+  assert.ok(myOrder, '求购单出现在 kind=1');
+  assert.ok(myOrder.c.includes('金创药'), 'kind=1 的名字列 c 是物品名');
+
+  // kind=2：某物品在售（只读 b = 卖家名）
+  const listed = parseR95(handleAuction({ pid: buyer.id, type: '2', itemid: String(DEF_ID), page: '0' }));
+  assert.equal(listed.kind, 2);
+  assert.ok(listed.rows.some(r => r.h === 111));
+  assert.ok(listed.rows.some(r => r.h === 222));
+  assert.ok(listed.rows.every(r => r.e === DEF_ID));
+  const mine2 = listed.rows.filter(r => r.g === Number(seller.id));
+  assert.ok(mine2.some(r => r.h === 111) && mine2.some(r => r.h === 222));
+  assert.ok(mine2.every(r => r.b === seller.name), 'kind=2 的名字列 b 是卖家名');
+  // a 必须是数字挂单 id（r=94 的 mid）
+  assert.ok(listed.rows.every(r => Number.isInteger(r.a) && r.a > 0));
+
+  // 买掉 222 那笔 → kind=3 最新成交（c+b）
+  const buy = handleCommandResult({
+    pid: buyer.id, op: '3', mid: String(listed.rows.find(r => r.h === 222).a), cnt: '1',
+  });
+  assert.equal(buy[7], 3);
+  const sold = parseR95(handleAuction({ pid: buyer.id, type: '3', page: '0' }));
+  assert.equal(sold.kind, 3);
+  assert.ok(sold.rows.some(r => r.h === 222 && r.b === seller.name && r.c.includes('金创药')));
 });

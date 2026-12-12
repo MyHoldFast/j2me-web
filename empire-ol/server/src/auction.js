@@ -21,10 +21,14 @@ function announce(pid, text) {
 const TAX_RATE = 0.05;
 const DEFAULT_DURATION_MS = 24 * 60 * 60 * 1000;
 
-let seq = 0;
+// 挂单 id 必须是**能塞进 i32 的数字**：客户端 `au.a` 是 i32，
+// r=94 购买/撤单会把它当 `mid` 原样回传（ai.d(byte,int,int) @ ai.java:1935）。
+// 以前的 `auc_<base36>_<n>` 无法转数字，导致撤单/购买只能靠列表序号猜。
 function nextId() {
-  seq = (seq + 1) % 1_000_000;
-  return `auc_${Date.now().toString(36)}_${seq.toString(36)}`;
+  const st = liveops.state;
+  const n = Math.max(1, Math.trunc(Number(st.auctionSeq) || 0) + 1);
+  st.auctionSeq = n;
+  return String(n);
 }
 
 // 域名层不直接依赖 accounts：由调用方（HTTP/GM/测试）注入 pid → player 解析器。
@@ -412,4 +416,53 @@ export function bidHistory(listingId) {
   const a = findListing(listingId);
   if (!a) return [];
   return (Array.isArray(a.bids) ? a.bids : []).map(b => ({ ...b }));
+}
+
+// ── 求购单（r=92 type=2）─────────────────────────────────────────────
+//
+// 客户端的「Acquisition Agent」菜单（av.d(818)）打开 cg(47) 对话框，
+// 确认后发 `r=92&type=2&sl=<19B hex>`（bi.java:2870）——语义是**发布求购**，
+// 不是立刻买下某个挂单（买现有挂单走 r=94 op=1/3，mid=au.a）。
+// 这里只登记求购单并把金币**托管**，避免空头订单；撮合（有卖家上架时自动成交）
+// 尚未实现，所以 `matchable` 字段留 false，管理端/后续版本再用。
+export function placeOrder(player, { defId, count = 1, price = 0, now = Date.now() } = {}) {
+  const at = Number(now) || Date.now();
+  const id = Number(defId) || 0;
+  const n = Math.max(1, Math.min(99, Math.trunc(Number(count) || 1)));
+  const unit = Math.max(1, Math.trunc(Number(price) || 1));
+  if (!id) return { ok: false, reason: 'bad_item' };
+  const total = unit; // 客户端 19 字节里的三币种已经是**总价**
+  const paid = spendGold(player, total, { reason: 'auction_order', ref: `order:${id}:${at}` });
+  if (!paid.ok) return { ok: false, reason: paid.reason || 'insufficient_gold' };
+  if (!Array.isArray(liveops.state.auctionOrders)) liveops.state.auctionOrders = [];
+  const order = {
+    id: nextId(), buyerPid: String(player.id), buyerName: player.name ?? '',
+    defId: id, name: items.catalogDef(id)?.name ?? '', count: n,
+    price: unit, escrow: total, createdAt: at, status: 'open', matchable: false,
+  };
+  liveops.state.auctionOrders.push(order);
+  if (liveops.state.auctionOrders.length > 500) {
+    liveops.state.auctionOrders.splice(0, liveops.state.auctionOrders.length - 500);
+  }
+  liveops.audit({ actor: String(player.id), action: 'auction_order', pid: player.id, detail: { orderId: order.id, defId: id, price: unit } });
+  liveops.save();
+  return { ok: true, order };
+}
+
+/** 求购单列表；取消时把托管金币退回。 */
+export function listOrders({ buyerPid = null, status = 'open' } = {}) {
+  const list = Array.isArray(liveops.state.auctionOrders) ? liveops.state.auctionOrders : [];
+  return list.filter(o => (status === 'all' || o.status === status)
+    && (buyerPid == null || String(o.buyerPid) === String(buyerPid)));
+}
+
+export function cancelOrder(player, orderId) {
+  const list = Array.isArray(liveops.state.auctionOrders) ? liveops.state.auctionOrders : [];
+  const o = list.find(x => String(x.id) === String(orderId) && String(x.buyerPid) === String(player.id) && x.status === 'open');
+  if (!o) return { ok: false, reason: 'not_found' };
+  o.status = 'cancelled';
+  o.closedAt = Date.now();
+  grantGold(player, Number(o.escrow) || 0, { reason: 'auction_order_refund', ref: `order:${o.id}` });
+  liveops.save();
+  return { ok: true, order: { ...o } };
 }
