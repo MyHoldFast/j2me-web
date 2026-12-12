@@ -17,7 +17,13 @@ export function u8(v) {
   const b = Buffer.alloc(1); b.writeUInt8(v & 0xff, 0); return b;
 }
 export function i16(v) {
-  const b = Buffer.alloc(2); b.writeInt16BE(v, 0); return b;
+  // ★ 客户端侧物品 id / 数量常用 `av.c(short)` 读（av.java:1192-1197：负数 +65536 → 无符号 u16）。
+  //   所以写入时按 u16 截断再转成有符号，才能让 32768..65535 的 id 正确往返；
+  //   直接 writeInt16BE(41416) 在 Node 里会抛 RangeError。
+  const n = Math.trunc(Number(v) || 0) & 0xffff;
+  const b = Buffer.alloc(2);
+  b.writeInt16BE(n >= 0x8000 ? n - 0x10000 : n, 0);
+  return b;
 }
 export function u16(v) {
   const b = Buffer.alloc(2); b.writeUInt16BE(v & 0xff, 0); return b;
@@ -725,7 +731,9 @@ export function buItem(it = {}) {
     i32(pick(it, 'B', 'B', 0)),
     u8(pick(it, 'j', 'j', 0) & 0xff),
     u8(pick(it, 'A', 'A', 0) & 0xff),
-    i16(pick(it, 'expire', 'k', 0)),
+    // ★ k=过期时间：客户端 `l2 == -1 → 永久`，否则 now ± l2（分钟/天）（ai.java:2686-2689）。
+    //   默认必须 -1；写 0 会让「now + 0」= 立即过期。
+    i16(pick(it, 'expire', 'k', -1)),
   );
 
   // 分支体（严格按 ai.b 的读取顺序）
