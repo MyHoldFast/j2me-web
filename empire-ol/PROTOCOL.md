@@ -1284,3 +1284,39 @@ r=93&type=3&value=<av.e(av.aO)>&page=&psize=30
 
 ★ 空结果必须回 `count=0`（`status=1`）：客户端自己提示「没有寄售请求」。
 不要退回静态样例数据，否则搜索/过滤结果会失真（这条已从实现里删掉）。
+
+
+### 14.7 心跳命令队列的真实 type 分布与 type 4 绝对坐标
+
+用 12-10 的真机抓包（`/tmp/empire-capture/requests.jsonl`）统计所有带 `d` 的请求：
+
+```
+by r   : r=12 → 2297 条命令，r=13 → 28，r=15 → 18
+by type: 1(移动)·1389  2(转向)·391  4(绝对坐标)·3  12·2  50(进场握手)·558
+```
+
+**type 5 不存在**：`ce.i()`（序列化 @ce.java:2474）与 `ce.b(byte[])`（反序列化 @ce.java:2184）
+的 switch 都没有 case 5。以前看到的「type 5」其实是
+`ce.b(byte e, byte f, byte g, int l, int m)`（@ce.java:570，`o=14`）的**第一个参数 e=5**，
+即「使用复活道具」（`av.d(113)`、bi.java:6520/13302）。所以解码器不能给 type 5 编布局。
+
+**type 4 = 绝对格坐标同步**：
+```
+ce.b(byte e, byte f, int pid, int m)        @ ce.java:570     → o=4
+序列化 [0]=4 [1..4]=l [5..8]=m [9]=e [10]=f [11]=g           @ ce.java:2762 同构
+客户端执行 ce.java:1137-1147 → bx.b(e,f) @ bx.java:583：bp=e, bq=f, br=bs=*24
+```
+真机样本：`0400000013 00002329 03 04 00` → l=19、m=9001、e=3、f=4。
+服务端处理：把权威位置设为 `(e*24, f*24)` 像素（不判碰撞——这是客户端已完成的落点），
+且只在队列 pid 与请求 pid 一致时应用。以前 `moveCommandsOf` 只认 type 1/2，
+这条命令被整包丢弃 → 服务端位置落后，下一帧 r=13 会把角色拉回旧格。
+
+**type 12 布局补齐**（真机样本 `0c00450945200000`）：
+```
+[0]=12 [1..4]=l [5..8]=m [9]=e [10..11]=i       @ ce.java:2391
+样本 → l=19, m=4524357, e=32, i=0
+```
+此前 `LAYOUTS` 没有 12，字段全丢（`mapped=false`）。
+
+服务端实现：`commands.LAYOUTS[12]`、`handlers.isMoveCommand` 接受 type 4、
+`applyMovesFor` 在移动批次里应用绝对坐标（心跳与 r=15 共用）。

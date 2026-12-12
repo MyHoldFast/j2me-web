@@ -406,7 +406,13 @@ function recordPosition(pid, mapId, pos) {
 //   例如 `0000004532FFFFFFFF00FFFB`），如果把它当成“玩家在走路”就会立刻
 //   把刚创建的战斗会话 end 掉 —— 这正是「碰撞怪物后没有进入战斗」的根因。
 function isMoveCommand(c) {
-  return (c?.type === 1 || c?.type === 2) && Number.isInteger(c?.fields?.e);
+  if (c?.type === 1 || c?.type === 2) return Number.isInteger(c?.fields?.e);
+  // type 4 = 绝对坐标同步：客户端 ce.b(e,f,pid,m)（ce.java:570，o=4），
+  // 客户端执行时直接 `entity.b(e,f)` 把网格坐标设为 (e,f)（ce.java:1137-1147
+  // → bx.b(byte,byte) @ bx.java:583：bp=e, bq=f, br=*24）。
+  // 真机抓包样本（requests.jsonl）：`0400000013 00002329 03 04 00` → l=19,m=9001,e=3,f=4。
+  return c?.type === 4 && Number.isInteger(c?.fields?.e) && Number.isInteger(c?.fields?.f)
+    && c.fields.e >= 0 && c.fields.f >= 0;
 }
 function moveCommandsOf(commands = []) {
   return commands.filter(isMoveCommand);
@@ -425,8 +431,10 @@ function applyMovesFor(pid, map, commands = [], t = null) {
   // ★ 记录整条路径的格子：一批移动可能直接跨过怪物（一次心跳最多 10 步），
   //   只看终点会“走过头”而错过碰撞。碰撞判定用路径上任意一格。
   const path = [[Math.floor(x / TILE_PX), Math.floor(y / TILE_PX)]];
+  let teleported = false;
   for (const c of commands) {
     const d = c?.fields?.e;
+    const f = c?.fields?.f;
     if (c?.type === 1 && Number.isInteger(d) && DIR_DELTA[d]) {
       const [dx, dy] = DIR_DELTA[d];
       const nx = x + dx * TILE_PX, ny = y + dy * TILE_PX;
@@ -435,6 +443,13 @@ function applyMovesFor(pid, map, commands = [], t = null) {
       path.push([Math.floor(x / TILE_PX), Math.floor(y / TILE_PX)]);
     } else if (c?.type === 2 && Number.isInteger(d)) {
       dir = d; steps++;
+    } else if (c?.type === 4 && Number.isInteger(d) && Number.isInteger(f) && d >= 0 && f >= 0) {
+      // 绝对坐标（格）：客户端自己已经把角色摆到 (e,f)，服务端跟随，避免回拉。
+      x = d * TILE_PX;
+      y = f * TILE_PX;
+      teleported = true;
+      steps++;
+      path.push([d, f]);
     }
   }
   const w = (map.width ?? 16) * TILE_PX;
@@ -443,6 +458,7 @@ function applyMovesFor(pid, map, commands = [], t = null) {
   y = Math.max(0, Math.min(y, h - TILE_PX));
   const pos = { x, y, dir };
   recordPosition(key, map.id ?? 1, pos);
+  if (teleported) lastMoveT.delete(key); // 绝对坐标落点后允许同 t 的后续批次
   // 兼容：map.spawn 仍记录“最后一个移动者”的位置，作为新登录玩家的默认落点；
   // 战斗/地图坐标判定已改用 playerPosition(pid)，不会互相拽位。
   map.spawn = pos;
