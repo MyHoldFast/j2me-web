@@ -181,3 +181,16 @@ test('出包校验模式：默认 log 不改包，strict 才替换', async () =>
   assert.equal(out.readInt16BE(1), 0);
   v.setValidationMode('log');
 });
+
+// 12-13：命令语义改名时，GUARDS 表必须继续覆盖这些编号。
+// 曾经把 CMD.SKILL_LIST/SKILL_INFO/SKILL_OP 改名后忘了改这里，
+// 结果三个键都变成 `undefined` 合并成一条 —— 等于静默丢掉鉴权。
+test('Top/寄售/活动相关命令都有鉴权守卫（不允许 undefined 键）', async () => {
+  const { GUARDS } = await import('../src/middleware.js');
+  const keys = Object.keys(GUARDS);
+  assert.equal(keys.includes('undefined'), false, '不允许计算属性名变成 undefined');
+  for (const code of ['55', '91', '92', '93', '94']) {
+    assert.ok(keys.includes(code), `r=${code} 必须在 GUARDS 里`);
+    assert.ok(GUARDS[code].length > 0);
+  }
+});

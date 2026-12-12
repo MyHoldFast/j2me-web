@@ -1691,19 +1691,60 @@ export function handleSkillDetail(params = {}) {
 //   购买时 r94 `mid=bu.ae`。所以商店目录必须在这里下发，而不是只在 r80。
 //   `ab/ac/ad` 是三种货币价格（客户端买前会比对 ai.g.J/K/L）。
 export function handleItemDetail(params = {}) {
+  // r=93 寄售/拍卖搜索（ai.a(Vector,byte[]) @ ai.java:6377）。
+  //   请求：`r=93&pid=&type=&value=&page=&psize=30&name=`（ai.a @2558）。
+  //   响应：[u8 93][i16 status=1][u8 标记][u8 n] + n×(bu, i32 ae, UTF, u8 aa, i32 ab/ac/ad)
+  //   客户端只有 status==1 才打开结果对话框（bi.java:8188），空结果由它自己提示。
+  //   触发链：
+  //     · 「My consignment items」(av.d(820)) → type=1 我的寄售
+  //     · 搜索框确定 → type=2 + name
+  //     · 结果对话框翻页 → type=3 / type=2（bi.java:15778）
   const m = mapOf(params);
-  const category = Number.parseInt(params.type ?? '1', 10) || 1;
-  const configured = Array.isArray(m?.itemDetails) ? m.itemDetails : [];
-  const rows = configured.length ? configured : shop.listShop(m).map(r => ({
-    ...(r.raw || {}),
-    id: r.defId,
-    name: r.name || r.raw?.name || '',
-    ae: r.defId,      // 客户端购买时回传的 mid
-    aa: r.count,      // 单次购买数量/库存
-    ab: r.price,      // 金币价
-    ac: 0, ad: 0,     // 其它货币价
-  }));
-  return itemDetailResponse(rows, category & 0xff, category & 0xff || 1);
+  const pid = String(params.pid ?? '0');
+  const type = Number.parseInt(params.type ?? '1', 10) || 1;
+  const page = Math.max(0, Number.parseInt(params.page ?? '0', 10) || 0);
+  const name = String(params.name ?? '').trim();
+  const SIZE = 30; // 客户端 psize 恒 30（bi.java:2823/13821/15778）
+
+  let rows = auction.list({ status: 'open' });
+  if (type === 1) {
+    // 我的寄售
+    rows = rows.filter(a => String(a.sellerPid) === pid);
+  } else if (type === 2 && name) {
+    // 按物品名搜索（客户端把输入框内容原样放进 name）
+    rows = rows.filter(a => itemNameOf(a).includes(name) || String(a.name ?? '').includes(name));
+  }
+  // type=3 及无名搜索：全量（翻页由 page 决定）
+
+  const start = page * SIZE;
+  const slice = rows.slice(start, start + SIZE).map((a, i) => {
+    const def = items.catalogDef(a.defId);
+    return {
+      ...def,
+      id: Number(a.defId) || 0,
+      name: def.name || a.name || '',
+      desc: def.desc || '',
+      // ae 只用于展示（客户端不会把它回传：r=92 的 19 字节里没有挂单 id），
+      // 所以给一个稳定序号；真正成交按 (物品, 数量, 总价) 匹配。
+      ae: start + i + 1,
+      aa: Number(a.count) || 1,
+      ab: Number(a.price) || 0,
+      ac: 0,
+      ad: 0,
+    };
+  });
+  if (!slice.length) {
+    // 没有真实挂单时退回内容里的静态搜索样本，避免调试期看不到列表；
+    // 结构与真实挂单完全一致（ae 用负数，确保不会被当成真挂单成交）。
+    const configured = Array.isArray(m?.itemDetails) ? m.itemDetails : [];
+    if (configured.length) return itemDetailResponse(configured, type & 0xff, 1);
+  }
+  return itemDetailResponse(slice, type & 0xff, 1);
+}
+
+function itemNameOf(listing = {}) {
+  const def = items.catalogDef(listing.defId);
+  return def?.name || listing.name || '';
 }
 
 // r=94 技能/物品操作结果（ai.q(byte[]) @6408）
@@ -1888,55 +1929,93 @@ export function handleItemUse(params = {}) {
   return itemUseResponse(used);
 }
 
-// r=92 技能操作结果（ai.k(byte[],StringBuffer) @6333）
-// 请求：pid、sl/type/itemid —— 这里只处理「学会/升级技能」：
-//   type=1 学会（未学则加入 skills），type=2 升级（等级 +1）。
-// 其它 type 原样回空，避免误改玩家数据。
-export function handleSkillOp(params = {}) {
+// r=92 寄售/购买确认（ai.k(byte[],StringBuffer) @6333）
+//
+// ★ 语义修正（12-13）：r=92 不是技能操作。客户端只有两条路径会发它，
+//   都在「确认」对话框的回调里（bi.java:2771、2870）：
+//     · cg(14) 标题 av.d(816)="Consignment items" → type=1 上架寄售
+//     · cg(46) 标题 av.d(1247) → type=2 购买
+//   两者的 sl 都是 `ai.a(byte,short,int,int,int,int)` @ai.java:1264 生成的
+//   **19 字节命令的大写 hex**（av.d(byte[]) @ av.java:819）：
+//     [0]     物品 i（客户端内部字段，byte 截断，服务端不用）
+//     [1..2]  u16 数量（bu.aa）
+//     [3..6]  i32 金（bu.ab）
+//     [7..10] i32 银（bu.ac）
+//     [11..14]i32 铜（bu.ad）
+//     [15..18]i32 物品定义 id（bu.l = 行首 u16，av.c(short)）
+//   金额来自 `bu.a(g,s,c,count)` @bu.java:611（ab/ac/ad=价格三分量，aa=数量）。
+//   校验顺序也与货币一致：`av.b(g,s,c)` 归一化后比 ai.g.J/K/L（金/银/铜，attr 15/16/17）。
+//   技能学习根本不走这里——它是 `ce.b(f,g,pid,e)` 排进心跳命令块（bi.java:16714）。
+//
+// 响应（ai.k @ ai.java:6333）：[u8 92][i16 status][UTF msg][u8 result][i16 n][12B×n]
+//   status<0 时客户端直接读 UTF 弹框并关窗；成功时 result=0，窗口关闭后重新拉列表。
+export function handleAuctionConfirm(params = {}) {
   const pid = String(params.pid ?? '0');
-  const acc = accounts.findPlayer(pid);
-  if (!acc) return skillOpResponse('', 0, []);
   const type = Number.parseInt(params.type ?? '0', 10) || 0;
-  // 技能栏：`r=92&sl=1,2,3&type=0`（ai.java:2547），旧实现完全没读 sl。
-  if (type === 0 && params.sl != null) {
-    const ids = String(params.sl).split(/[^0-9]+/).map(x => Number.parseInt(x, 10)).filter(n => n > 0);
-    if (ids.length && typeof skills.setSlot === 'function') {
-      ["", ...ids].forEach((id, i) => { if (i > 0) skills.setSlot(acc, i, id); });
-      accounts.updatePlayer(pid, { skills: acc.skills, skillSlots: acc.skillSlots });
-      return skillOpResponse('', 1, []);
-    }
-  }
-  const skillId = Number.parseInt(params.itemid ?? params.sid ?? params.id ?? '0', 10) || 0;
-  const def = skills.skillDef(skillId);
-  if (!skillId || !def) return skillOpResponse('', 0, []);
+  const hex = String(params.sl ?? '').trim();
+  // 无 sl 的探测请求：回 8 字节空成功包（保持历史测试/脚本兼容）。
+  if (!hex) return skillOpResponse('', 0, []);
 
-  // 学/升级统一走 skills 模块：校验等级/职业/种族/前置 + 扣技能点。
-  let r;
+  const acc = accounts.findPlayer(pid);
+  if (!acc) return skillOpError('角色不存在');
+  if (!/^[0-9a-fA-F]{38}$/.test(hex)) return skillOpError('请求格式错误');
+
+  const b = Buffer.from(hex, 'hex');
+  const count = Math.max(1, b.readUInt16BE(1));
+  const gold = b.readInt32BE(3);
+  const silver = b.readInt32BE(7);
+  const copper = b.readInt32BE(11);
+  const defId = b.readInt32BE(15);
+  if (!defId) return skillOpError('物品不存在');
+  // 三币种折算成金：1 金 = 100 银 = 10000 铜（economy.EXCHANGE_RATES 1to2/1to3/2to3）。
+  const total = Math.max(0, gold) + Math.floor(Math.max(0, silver) / 100)
+    + Math.floor(Math.max(0, copper) / 10000);
+
   if (type === 1) {
-    r = typeof skills.learnSkill === 'function'
-      ? skills.learnSkill(acc, skillId)
-      : { ok: false, reason: 'unsupported' };
-    if (!r.ok && r.reason === 'already_known' && typeof skills.upgradeSkill === 'function') {
-      r = skills.upgradeSkill(acc, skillId);
-    }
-  } else if (type === 2) {
-    r = typeof skills.upgradeSkill === 'function'
-      ? skills.upgradeSkill(acc, skillId)
-      : { ok: false, reason: 'unsupported' };
-  } else {
+    const r = auction.sell(acc, { defId, count, price: Math.max(1, total) });
+    if (!r.ok) return skillOpError(auctionReason(r.reason));
     return skillOpResponse('', 0, []);
   }
-  if (!r.ok) {
-    const msg = r.reason === 'not_enough_points' ? '技能点不足'
-      : r.reason === 'level_too_low' ? '等级不足'
-        : r.reason === 'already_known' ? '已学会'
-          : r.reason === 'max_level' ? '技能已满级'
-            : '';
-    return skillOpResponse(msg, 0, []);
+  if (type === 2) {
+    // 客户端不带挂单 id（19 字节里没有），只能按 (物品, 数量, 总价) 精确匹配；
+    // 同价同物按上架先后取最早一条。
+    const listing = auction.list({ status: 'open' })
+      .filter(a => Number(a.defId) === defId
+        && Number(a.count) === count
+        && Number(a.price) === total
+        && String(a.sellerPid) !== pid)
+      .sort((a, b2) => Number(a.createdAt ?? 0) - Number(b2.createdAt ?? 0))[0];
+    if (!listing) return skillOpError('该商品已售罄或价格已变');
+    const seller = accounts.findPlayer(listing.sellerPid);
+    const r = auction.buy(acc, seller, listing.id);
+    if (!r.ok) return skillOpError(auctionReason(r.reason));
+    return skillOpResponse('', 0, []);
   }
-  accounts.updatePlayer(pid, { skills: acc.skills, skillPoints: skills.skillPointsOf(acc) });
-  return skillOpResponse(def.name, 1, []);
+  return skillOpError('未知操作');
 }
+
+function auctionReason(reason) {
+  switch (reason) {
+    case 'not_enough_items': return '背包里没有足够的物品';
+    case 'bound': return '该物品不可交易';
+    case 'not_found': return '该商品已售罄';
+    case 'expired': return '该挂单已过期';
+    case 'own_listing': return '不能购买自己的寄售';
+    case 'seller_missing': return '卖家不在线';
+    case 'insufficient_gold': return '金币不足';
+    case 'insufficient_money': return '金币不足';
+    case 'bad_end_at': return '挂单时间无效';
+    default: return '操作失败';
+  }
+}
+
+/** 错误包：status<0 + UTF 消息（ai.k 会提前返回，客户端直接弹框）。 */
+function skillOpError(msg) {
+  return Buffer.concat([u8(92), i16(-1), utf(msg)]);
+}
+
+// 旧名保留（测试/脚本引用）。
+export const handleSkillOp = handleAuctionConfirm;
 
 // r=48 排行对列表（ai.i(byte[],Vector) @2433）
 export function handleRank48(params = {}) {

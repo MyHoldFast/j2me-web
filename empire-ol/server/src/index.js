@@ -133,7 +133,7 @@ register('r88', handleTextMessage);   // 文本消息（ai.b @ ai.java:4155）
 register('r89', handleTextMessage);   // 文本消息（ai.c @ ai.java:4170）
 // 第六批：分发器剩余可解析命令
 register('r79', handleSkillDetail);   // 技能详情（ai.c @ ai.java:2824）
-register('r93', handleItemDetail);    // 物品详情（ai.a(Vector,byte[]) @ ai.java:6345）
+register('r93', handleItemDetail);    // 寄售/拍卖搜索（ai.a(Vector,byte[]) @ ai.java:6377）
 register('r94', handleCommandResult); // 技能/物品操作结果（ai.q(byte[]) @ ai.java:6408）
 register('r95', handleAuction);       // 拍卖/寄售（ai.G @ ai.java:6458）
 register('r96', handleGem);           // 宝石/合成（ai.H @ ai.java:6495）
@@ -141,7 +141,7 @@ register('r97', handleShopEnter);     // 进入商店（ai.a(byte[]) @ ai.java:2
 register('r98', handleShopLeave);     // 离开商店（ai.a(byte[],StringBuffer) @ ai.java:2612）
 register('r77', handleMapUpdate);     // 地图/属性更新（ai.l(byte[]) @ ai.java:4586）
 register('r81', handleItemUse);       // 物品使用结果（ai.u @ ai.java:4185）
-register('r92', handleSkillOp);       // 技能操作结果（ai.k @ ai.java:6333）
+register('r92', handleSkillOp);       // 寄售/购买确认（ai.k @ ai.java:6333；技能不走这里）
 register('r48', handleRank48);        // 排行对列表（ai.i @ ai.java:2433）
 register('r49', handleArenaInfo);     // 竞技场信息（ai.n @ ai.java:3006）
 register('r51', handleArenaDetail);   // 竞技场详情（ai.m @ ai.java:2976）
