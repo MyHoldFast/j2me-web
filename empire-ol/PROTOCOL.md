@@ -1034,3 +1034,23 @@ permit 层面的图/组/种子不符仍是 `-112`（§10.2，默认就是 strict
 ③ 一份**带属性快照**的真实样本（抓包里只有 `p`/`hp`/`ehp`，没有当时的攻防数值，
     无法反推预测 HP 是否全等）。这三项齐了才把 `EMPIRE_VERIFY_BATTLE` 从「记录」
 换成「拒绝」，否则会造成误伤。
+
+
+### 18.6 响应抓包（为等价证明补数据源）
+
+`server/src/capture.js` 以前只落 `requests.jsonl`。重放要做「预测 HP == `ehp`」的等价证明，
+**光有请求不够**：r=33 的 `p/hp/ehp` 里没有当时攻防数值，必须把同一场战斗前后的
+`r13 bit1`（玩家实体）/ `r87`（属性表）响应一起留下来，才能反推客户端用的属性输入。
+
+现在 `makeCapture()` 额外提供 `capture.response(url, status, buf)`，与请求同一个开关
+（`EMPIRE_CAPTURE_DIR` 存在即开），写入 **`responses.jsonl`**：
+
+```json
+{"seq":1,"ts":"...","url":"/m/h?r=65&pid=1","status":200,"bodyHex":"41ff8f00...","bodyLength":1234}
+```
+
+⚠ 响应里含会话 key（r=60）等敏感字段，捕获目录只应放在本机开发环境。
+
+**拿到样本后就能做等价验证**：挑一场带 `p` 的 r=33，找它前后同 pid 的 `r13&b=2`（玩家实体）
+与 `r87`（属性），用 `clientFighter()` 还原输入 → 跑 `replayBattle` → 对比 `ehp`。
+全等再谈把 `EMPIRE_VERIFY_BATTLE` 从「记录」升级为「拒绝」。

@@ -369,6 +369,8 @@ export function createServer(config = loadConfig()) {
         'Content-Length': result.body.length,
         'Connection': 'close',
       };
+      // 响应抓包（12-13）：重放等价验证需要「同一场战斗的请求 + 当时属性响应」
+      try { capture.response?.(req.url, result.status ?? 200, result.body); } catch { /* 忽略 */ }
       res.writeHead(result.status ?? 200, headers);
       res.end(result.body);
     });
