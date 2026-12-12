@@ -1913,68 +1913,65 @@ export function handleCommandResult(params = {}) {
 // r=95 拍卖/寄售列表（ai.G(byte[],Vector) @6458）
 export function handleAuction(params = {}) {
   const m = mapOf(params);
-  // 分发器 case 95 按 kind 打开 ao(87/88/89)（bi.java:8280-8312），kind 原样回传：
-  //   1 = 我的求购（菜单 av.d(821)，r=95&type=1）
-  //   2 = 某物品的寄售（对话框翻页，r=95&type=2&itemid=<defId>）
-  //   3 = 最新成交（菜单 av.d(822)，r=95&type=3）
-  //   其它/0 = 全部在售
+  // 分发器 case 95 按 kind 打开 ao(87/88/89)（bi.java:8280-8312），kind 原样回传。
+  // 三列的来源在 `ao.f()` @ao.java:136-183：
+  //   col0：87/89 = `au.c`（物品名），88 = `au.b`（供货方/卖家名）
+  //   col1 label「剩余数量」(256+388) = `au.h`
+  //   col2 label「单价」(834) = `au.a()` → av.a(e,f,g) 三币种金额
+  //   详情面板里 `au.d` 的 label 是「需求」(471+388)
+  // 所以行字段：a=id、h=剩余数量、d=需求数量、e/f/g=单价三币种。
   const kind = Number.parseInt(params.type ?? params.kind ?? '0', 10) || 0;
   const pid = String(params.pid ?? '0');
   const itemid = Number.parseInt(params.itemid ?? params.itemId ?? '0', 10) || 0;
   const page = Math.max(0, Number.parseInt(params.page ?? '0', 10) || 0);
   const SIZE = 15; // 客户端 psize 恒 15（ai.b @2553）
 
+  // 经济只有金币：单价放 e，f/g 恒 0（av.a(e,f,g) 显示成「金」）。
+  // 挂单/求购存的是**总价**，列标题是「单价」→ 除以数量。
+  const rowOf = ({ id, count, need, price, name, by }) => {
+    const n = Math.max(1, Number(count) || 1);
+    const total = Math.max(0, Math.trunc(Number(price) || 0));
+    return {
+      a: Math.trunc(Number(id) || 0),
+      h: n,
+      d: Math.max(0, Math.trunc(Number(need) || 0)),
+      e: Math.ceil(total / n) || 0,
+      f: 0,
+      g: 0,
+      c: name || '',
+      b: by || '',
+    };
+  };
+
   let rows;
   if (kind === 1) {
-    // 我的求购单：行里只有 UTF c（物品名）
-    rows = auction.listOrders({ buyerPid: pid }).map((o, i) => ({
-      a: Number(o.id) || i + 1,
-      h: Number(o.price) || 0,
-      d: Number(o.count) || 1,
-      e: Number(o.defId) || 0,
-      f: Number(o.price) || 0,
-      g: Number(pid) || 0,
-      c: o.name || items.catalogDef(o.defId)?.name || '',
-      b: '',
+    // 我的求购（标题 av.d(821)；col0 = 物品名）
+    rows = auction.listOrders({ buyerPid: pid }).map(o => rowOf({
+      id: o.id, count: o.count, need: o.count, price: o.price,
+      name: o.name || items.catalogDef(o.defId)?.name || '',
     }));
   } else if (kind === 2) {
-    // 某物品的在售挂单：行里只有 UTF b（卖家名）
-    const open = auction.list({ status: 'open' })
-      .filter(a => !itemid || Number(a.defId) === itemid);
-    rows = open.map(a => ({
-      a: Number(a.id) || 0,
-      h: Number(a.price) || 0,
-      d: Number(a.count) || 1,
-      e: Number(a.defId) || 0,
-      f: Number(a.price) || 0,
-      g: Number(a.sellerPid) || 0,
-      b: a.sellerName || '',
-      c: itemNameOf(a),
-    }));
+    // 供货列表（标题 av.d(831)；col0 = 供货方/卖家名）
+    rows = auction.list({ status: 'open' })
+      .filter(a => !itemid || Number(a.defId) === itemid)
+      .map(a => rowOf({
+        id: a.id, count: a.count, need: 0, price: a.price,
+        name: itemNameOf(a), by: a.sellerName || '',
+      }));
   } else if (kind === 3) {
-    // 最新成交：行里 UTF c + UTF b
-    const sold = auction.list({ status: 'sold' })
-      .sort((a, b2) => Number(b2.soldAt ?? 0) - Number(a.soldAt ?? 0));
-    rows = sold.map(a => ({
-      a: Number(a.id) || 0,
-      h: Number(a.finalPrice ?? a.price) || 0,
-      d: Number(a.count) || 1,
-      e: Number(a.defId) || 0,
-      f: Number(a.finalPrice ?? a.price) || 0,
-      g: Number(a.sellerPid) || 0,
-      c: itemNameOf(a),
-      b: a.sellerName || '',
+    // 需求单（标题 av.d(832)「Demand order」；col0 = 物品名）
+    // ★ 菜单文案 t4 822 的英文是 "Newly acquired information"，但窗口标题与列定义
+    //   来自 ao.java:143-152/165-171：这是**别人的求购单列表**，不是成交记录。
+    rows = auction.listOrders({ status: 'open' }).map(o => rowOf({
+      id: o.id, count: o.count, need: o.count, price: o.price,
+      name: o.name || items.catalogDef(o.defId)?.name || '',
+      by: o.buyerName || '',
     }));
   } else {
-    rows = auction.list({ status: 'open' }).map(a => ({
-      a: Number(a.id) || 0,
-      h: Number(a.price) || 0,
-      d: Number(a.count) || 1,
-      e: Number(a.defId) || 0,
-      f: Number(a.price) || 0,
-      g: Number(a.sellerPid) || 0,
-      c: itemNameOf(a),
-      b: a.sellerName || '',
+    // 兜底（客户端会按 kind=0 打开 ao(0)？正常不会）：全部在售
+    rows = auction.list({ status: 'open' }).map(a => rowOf({
+      id: a.id, count: a.count, need: 0, price: a.price,
+      name: itemNameOf(a), by: a.sellerName || '',
     }));
   }
 
@@ -1982,7 +1979,7 @@ export function handleAuction(params = {}) {
   if (!slice.length && !rows.length) {
     const configured = Array.isArray(m?.auctions) ? m.auctions : [];
     if (configured.length) {
-      return auctionListResponse(configured.map((x, i) => ({ a: i + 1, ...x })), kind || 3);
+      return auctionListResponse(configured.map((x, i) => ({ a: i + 1, ...x })), kind);
     }
   }
   return auctionListResponse(slice, kind);
