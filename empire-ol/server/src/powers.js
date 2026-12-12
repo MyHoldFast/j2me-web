@@ -209,6 +209,9 @@ export const ID = {
   MELEE_HIT: 70, RANGED_HIT: 71, ELEM_HIT: 72, CURSE_HIT: 73,
   WPN_MIN: 75, WPN_MAX: 76, WPN_TYPE: 77,
   REVIVE: 91, FORCE_HIT: 115, CRIT_DMG: 116, LIFE_STEAL: 117,
+  // 客户端复活道具的触发属性：`am.a((byte)92)` 只找 bu.D/F == 92 的物品
+  // （am.java:71-79），powers 里 92 = 「战斗后复活并回复体力百分比」。
+  REVIVE_AFTER_BATTLE: 92,
   // ★ 客户端 resist 公式里减的是 **c(62)**（cr.java case 66：bv3=攻方，`bv3.c(62)`），
   //   由装备武器的 power 39/40 推导（bv.java `case 62`）；helper 侧的 124 是另一套 id 空间。
   ARMOR_PEN_CLIENT: 62,

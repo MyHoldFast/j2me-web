@@ -19,6 +19,8 @@ import * as shop from './shop.js';
 import * as push from './push.js';
 import * as social from './social.js';
 import * as skills from './skills.js';
+import * as attr from './attr.js';
+import { ID as ATTR_ID } from './powers.js';
 
 /** 兼容上一版自造动作码；真实客户端走 type4 的 m（目标 id），不再依赖这些码。 */
 export const ACTION = {
@@ -338,6 +340,22 @@ function syncItemCommand(player, f = {}) {
       return { ok: true, kind: 'item_drop', defId: row.defId };
     }
     return { ok: false, reason: 'not_found' };
+  }
+  // e=5：使用复活道具（客户端 av.d(113)「使用复活道具」，bi.java:6520/13302）。
+  // 客户端执行 case 5 什么都不做（ce.java:1484-1503 的 `case 5: GOTO lbl652`），
+  // 必须由服务端生效：物品带 attr 92 = 复活百分比（am.java:71-79 只找 D/F==92）。
+  if (code === 5) {
+    const row = (player.bag || [])[slot] || (defId ? items.findInBagByDefId(player, defId) : null);
+    if (!row) return { ok: false, reason: 'not_found' };
+    const def = items.catalogDef(row.defId) || {};
+    const hit = [[def.attr1Id, def.attr1Val], [def.attr2Id, def.attr2Val]]
+      .find(([id]) => Number(id) === ATTR_ID.REVIVE_AFTER_BATTLE);
+    if (!hit) return null;
+    const pct = Math.max(1, Number(hit[1]) || 1);
+    if (!attr.revive(player, pct)) return { ok: false, reason: 'not_dead' };
+    if (!items.removeItem(player, row.uid, 1)) return { ok: false, reason: 'remove_failed' };
+    items.syncPlayerRows(player);
+    return { ok: true, kind: 'item_revive', defId: Number(row.defId), hp: Number(player.hp) || 0 };
   }
   if (code === 9) {
     const row = (player.bag || [])[slot];
