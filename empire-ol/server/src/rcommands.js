@@ -84,7 +84,7 @@ export const CMD = {
   ARENA_OPPONENTS: 47,    // 竞技场对手列表（r47）
   TEXT_88: 88,            // 文本消息（r88，89 同构）
   TEXT_89: 89,
-  SKILL_DETAIL_79: 79,    // 技能详情（r79）
+  SKILL_DETAIL_79: 79,    // ⚠ 客户端从不发送 r=79（全码无此字面量）；技能详情走 r=91
   CAPTCHA_REG: 69,        // 注册验证码（r69）
   MARRIAGE_INFO: 50,      // 婚姻信息（r50）
   MARRIAGE: 46,

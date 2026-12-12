@@ -1211,13 +1211,16 @@ export function warehouseResponse(mode = 0, items = []) {
 
 // ── r=55 技能列表（ai.C(byte[],Vector) @ ai.java:5561）──
 // [u8 55][i16 status][i16 n] + 每条 bk(i32) bl(UTF) bz(i32)
-export function skillListResponse(rows = []) {
+export function rankRowsResponse(rows = []) {
   const parts = [u8(55), i16(0), i16(rows.length)];
   for (const s of rows) {
     parts.push(i32(s.id ?? s.bk ?? 0), utf(s.name ?? s.bl ?? ''), i32(s.value ?? s.bz ?? 0));
   }
   return Buffer.concat(parts);
 }
+
+// 旧名保留（外部脚本/测试可能引用）；语义见 rankings.js：r=55 是排行榜行，不是技能表。
+export const skillListResponse = rankRowsResponse;
 
 // ── r=21 攻击/指令结果（ai.e(byte[],StringBuffer) @ ai.java:4638）──
 // [u8 21][i16 status][i16 n] + n × 12 字节 ce 命令（ce.b(byte[12]) @ ce.java:2184）
