@@ -30,7 +30,11 @@ const A = (f, id) => Number(f?.[id]) || 0;
 /** 近战/远程抵抗：((护甲 + 对应防御) - 破甲) * 150/100 / (等级+12)，夹 0..75 */
 export function resistOf(def, attacker, ranged = false) {
   const defPart = A(def, ranged ? 53 : 52);
-  const raw = idiv(((A(def, 41) + defPart) - A(attacker, 124)) * 150, 100);
+  // ★ 破甲用客户端口径 c(62)（cr.java:1297/1312），不是 helper 的 124；
+  //   124 仅作为旧数据的兜底（我们的 fighterOf 目前不填 62，等于 0 破甲，
+  //   预测伤害偏保守——所以重放结果只记录、不做硬判）。
+  const pen = A(attacker, 62) || A(attacker, 124);
+  const raw = idiv(((A(def, 41) + defPart) - pen) * 150, 100);
   const denom = A(def, 10) + 12 || 1;
   const v = idiv(raw, denom);
   return Math.min(75, Math.max(0, v));
