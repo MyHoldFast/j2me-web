@@ -155,3 +155,46 @@ export function clearMissions(pid) {
   if (pid == null) return missions.clear();
   return missions.delete(pidKey(pid));
 }
+
+// ── 三币种增量（xalter_money1/2/3）──────────────────────────────────
+// 证据：bi.java:19506-19525 `xalter_money1/2/3 <delta>` → `ai.g.a((byte)15/16/17, n)`
+//   → `bv.J/K/L`（bv.java:1168-1200，**增量**语义，带 (byte) 截断与回绕保护）。
+//   命令名来自字符串表 349/350/351（analysis/i18n-zh.json）。
+// 同一心跳周期内的多次增减合并成一条，避免「打 3 只怪弹 3 条」。
+const money = new Map();                    // pid -> { gold, silver, copper }
+const MONEY_ATTR = { gold: 1, silver: 2, copper: 3 };
+
+export function moneyDelta(pid, deltas = {}) {
+  const k = pidKey(pid);
+  if (!k || k === '0') return false;
+  const cur = money.get(k) || { gold: 0, silver: 0, copper: 0 };
+  let touched = false;
+  for (const c of Object.keys(MONEY_ATTR)) {
+    const d = Math.trunc(Number(deltas[c]) || 0);
+    if (!d) continue;
+    cur[c] += d;
+    touched = true;
+  }
+  if (!touched) return false;
+  money.set(k, cur);
+  return true;
+}
+
+/** 取走待下发的货币增量命令（一次性）。 */
+export function drainMoney(pid) {
+  const k = pidKey(pid);
+  const m = money.get(k);
+  if (!m) return [];
+  money.delete(k);
+  const out = [];
+  for (const c of Object.keys(MONEY_ATTR)) {
+    if (!m[c]) continue;
+    out.push({ kind: 'control', name: 'SYS', channel: 3, at: Date.now(), text: `xalter_money${MONEY_ATTR[c]} ${m[c]}` });
+  }
+  return out;
+}
+
+export function clearMoney(pid) {
+  if (pid == null) return money.clear();
+  return money.delete(pidKey(pid));
+}

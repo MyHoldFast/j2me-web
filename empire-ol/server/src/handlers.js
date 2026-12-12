@@ -34,7 +34,7 @@ import * as activities from './activities.js';
 import * as xcommands from './xcommands.js';
 import * as chat from './chat.js';
 import * as push from './push.js';
-import { grantGold, goldOf } from './economy.js';
+import { grantGold, goldOf, moneyOf } from './economy.js';
 import { consumeResetCode } from './recovery.js';
 
 export const accounts = new AccountStore();
@@ -182,6 +182,10 @@ export function handleMainLogin(params, ctx = {}) {
     // 登录时初始化物品模型（首次从新角色模板迁移，并发初始药品）
     playerFor(pid, world.getMap(mapId));
     ensurePlayerData(pid, world.getMap(mapId));
+    // ★ 三币种：客户端 bv.J/K/L 是本地值、从 0 起，登录时把服务端权威余额
+    //   当增量推一遍（xalter_money1/2/3 → bv.a(15/16/17)，bi.java:19506-19525），
+    //   之后只推「变动量」，避免每帧重复下发。
+    try { push.moneyDelta(pid, moneyOf(acc)); } catch { /* 推送失败不阻塞登录 */ }
     // ★ 每次登录都重置到地图固定出生点 entry：
     //   - 首次登录不能继承 map.spawn（最后一个移动者的位置）；
     //   - 重登时客户端会按 r13 头部的 J/K/L 落位，服务端若保留旧位置会与
@@ -702,7 +706,7 @@ function chatSegmentFor(player) {
   const since = Number(chatCursor.get(pid) || 0);
   // ★ 定向推送（xalter 命令 / 私有通知）优先占位：它们是一次性的，且要趁
   //   客户端还在主场景时送达（bi.b 的 xalteropenmail 要求状态 b==10，见 push.js）。
-  const pushes = push.drain(pid);
+  const pushes = [...push.drain(pid), ...push.drainMoney(pid)];
   const keys = ['chat:global', `chat:pm:${pid}`];
   if (player.nationId) keys.push(`chat:nation:${player.nationId}`);
   if (player.guildId) keys.push(`chat:guild:${player.guildId}`);
