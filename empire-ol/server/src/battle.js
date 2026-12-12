@@ -168,6 +168,14 @@ export class BattleStore {
     if (this.persist) this.#restore();
   }
 
+  /** 状态被整体替换后重新 hydrate（PG 启动加载）。 */
+  reload() {
+    if (!this.persist) return;
+    this.sessions.clear();
+    this.settled.clear();
+    this.#restore();
+  }
+
   // ── 快照（重连恢复）─────────────────────────────────────────────────
   #restore() {
     const now = Date.now();
@@ -741,3 +749,4 @@ export class BattleStore {
 }
 
 export const battles = new BattleStore({ persist: true });
+liveops.onStateLoaded(() => battles.reload());

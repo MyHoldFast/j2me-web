@@ -35,6 +35,14 @@ export class SessionTokenStore {
     if (this.persist) this.#restore();
   }
 
+  /** 状态被整体替换后重新 hydrate（PG 启动加载）。 */
+  reload() {
+    if (!this.persist) return;
+    this.byToken.clear();
+    this.byUid.clear();
+    this.#restore();
+  }
+
   #restore() {
     const saved = this.state.sessionTokens;
     if (!saved || typeof saved !== 'object') return;
@@ -193,6 +201,7 @@ export class SessionTokenStore {
 }
 
 export const sessionTokens = new SessionTokenStore({ persist: true });
+liveops.onStateLoaded(() => sessionTokens.reload());
 
 /** 环境变量：EMPIRE_TOKEN_TTL_MS，默认 24h。 */
 export function tokenTtlFromEnv(env = process.env) {

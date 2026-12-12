@@ -1737,3 +1737,38 @@ Web 客户端必须重新登录，WS 网关也没法用 token 短路鉴权。
 
 ★ 安全说明：快照含明文 token（鉴权所需），与 accounts 数据文件同一信任边界；
 撤销仍然即时生效（revoke/revokeUid 强制落盘）。多实例需 Redis + 撤销广播。
+
+
+## 三十、持久化子模块的 PG 启动加载顺序（12-13 真机重启自检）
+
+### 30.1 问题（真机自检抓到）
+
+`battlePermits` / `pvpPending` / `sessionBindings` / `sessionTokens` / `battles`
+都在 import 时 `state = liveops.state` 并立即 restore。JSON 模式没问题（liveops
+构造时就 load 了文件）；**PG 模式**要到 `main()` 里 `liveops.attachRepo(repo)` 才有数据，
+而旧实现是 `this.state = { ...emptyState(), ...data }` **直接换对象**：
+
+- 子模块仍指向旧对象 → 没重新 restore，重启后 permit/绑定全丢；
+- 子模块的写也进旧对象 → `liveops.save()` 序列化的是新对象，快照静默丢失；
+- 现象：重启后 r=33 被判 `-113`（会话未绑定）。
+
+### 30.2 修复
+
+- `LiveOpsStore.#replaceState(next)`：**原地**清空并赋值，保持 `state` 对象引用稳定；
+  `attachRepo` 与 `reset()` 都走它。
+- 新增 `liveops.onStateLoaded(fn)`；`#replaceState` 后依次通知。
+- 5 个持久化 store 增加 `reload()`（清 map → 重新 restore），生产单例注册
+  `liveops.onStateLoaded(() => store.reload())`。
+- 回归测试 `test/liveops-state-hydration.test.js`：伪造 repo 返回 5 类快照，
+  断言引用不变、5 个 store 全部重新 hydrate、`reset()` 后再次清空。
+
+### 30.3 真机式重启自检 `tools/verify-reconnect.mjs`
+
+真正 spawn → SIGTERM → 同数据目录重启，验证：
+
+1. 重启后不登录/不进场，r=33 凭持久化 permit 仍结算并发奖；
+2. 重启后 r=13 不再被 `unbound` 拒绝；
+3. 同一 permit 二次结算回空包（`status=1`、`exp/gold=0`），不重复发奖。
+
+`EMPIRE_RECONNECT_JSON=1` 强制走 JSON 后端（指向不可达 PG），PG 与 JSON 两种
+后端都验过。`cd server && npm run verify:reconnect`。

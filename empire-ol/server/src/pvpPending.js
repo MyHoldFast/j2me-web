@@ -23,6 +23,13 @@ export class PvpPendingStore {
     if (this.persist) this.#restore();
   }
 
+  /** 状态被整体替换后重新 hydrate（PG 启动加载）。 */
+  reload() {
+    if (!this.persist) return;
+    this.byPid.clear();
+    this.#restore();
+  }
+
   #restore() {
     const now = this.now();
     const saved = this.state.pvpPending;
@@ -69,3 +76,4 @@ export class PvpPendingStore {
 }
 
 export const pvpPending = new PvpPendingStore({ persist: true });
+liveops.onStateLoaded(() => pvpPending.reload());

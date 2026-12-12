@@ -9,7 +9,8 @@
     "test:pg": "EMPIRE_PG_URL=postgres://empire:empire@127.0.0.1:55432/empire node --test --test-concurrency=1 test/repository.test.js",
     "content:check": "node src/contentPack.js",
     "content:export": "node tools/export-content.mjs",
-    "db:up": "docker compose up -d pg"
+    "db:up": "docker compose up -d pg",
+    "verify:reconnect": "node ../tools/verify-reconnect.mjs"
   },
   "dependencies": {
     "pg": "^8.23.1",

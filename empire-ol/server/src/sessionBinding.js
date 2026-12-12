@@ -42,6 +42,14 @@ export class SessionBindingStore {
     if (this.persist) this.#restore();
   }
 
+  /** 状态被整体替换后重新 hydrate（PG 启动加载）。 */
+  reload() {
+    if (!this.persist) return;
+    this.byPid.clear();
+    this.byIp.clear();
+    this.#restore();
+  }
+
   #restore() {
     const saved = this.state.sessionBindings;
     if (!saved || typeof saved !== 'object') return;
@@ -200,6 +208,7 @@ export class SessionBindingStore {
 }
 
 export const sessionBindings = new SessionBindingStore({ persist: true });
+liveops.onStateLoaded(() => sessionBindings.reload());
 
 export function authMode(env = process.env) {
   const v = String(env.EMPIRE_AUTH_MODE || '').toLowerCase();

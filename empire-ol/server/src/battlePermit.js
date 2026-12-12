@@ -45,6 +45,13 @@ export class BattlePermitStore {
     if (this.persist) this.#restore();
   }
 
+  /** 状态被整体替换后重新 hydrate（PG 启动加载）。 */
+  reload() {
+    if (!this.persist) return;
+    this.byPid.clear();
+    this.#restore();
+  }
+
   #restore() {
     const now = this.now();
     const saved = this.state.battlePermits;
@@ -198,6 +205,7 @@ export class BattlePermitStore {
 }
 
 export const battlePermits = new BattlePermitStore({ persist: true });
+liveops.onStateLoaded(() => battlePermits.reload());
 
 /** 环境变量：strict（默认）/ warn（只记日志）/ off（兼容旧客户端） */
 export function battlePermitMode(env = process.env) {
