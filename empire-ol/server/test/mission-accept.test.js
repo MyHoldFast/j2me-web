@@ -166,12 +166,33 @@ test('bit14 真下发任务定义（NPC 挂的 questIds）', () => {
   const a = newPlayer('mission-ba2');
   const buf = handleMap({ pid: a.pid, map: String(map.id), b: '16384' });
   assert.equal(buf[0], 13);
-  assert.ok(buf.readInt32BE(29) & 16384, 'flags 必须含 bit14');
-  // 用同一组 NPC/任务定义算出期望段，直接做字节包含断言
-  const ents = (map.bas || [])
-    .map(b => ({ id: Number(b.id) || 0, quests: (b.questIds || []).map(id => quests.questDef(id)).filter(Boolean) }))
-    .filter(e => e.quests.length);
+  const flags = buf.readInt32BE(29);
+  assert.ok(flags & 16384, 'flags 必须含 bit14');
+
+  const ents = (map.bas || []).filter(b => (b.questIds || []).length);
   assert.ok(ents.length > 0, '内置图的 NPC 应挂 questIds');
-  const expected = missionSegment(ents);
-  assert.ok(buf.includes(expected), 'bit14 段必须与 missionSegment 的字节完全一致');
+
+  const dis = new DIS(buf);
+  dis.readUByte(); dis.readInt(); dis.readInt(); dis.readInt(); dis.readInt();
+  dis.readInt(); dis.readInt(); dis.readInt(); dis.readInt();
+  if (flags & 2) {                                  // 玩家段（value 2）在 bit14 之前
+    dis.p += 4 + 12 + 4 + 2 + 2 + 2 + 1 + 20 + 4 + 8 + 4 + 1 + 16 + 1 + 8 + 1 + 8 + 3 + 3 + 8;
+    dis.p += 2 + dis.b.readUInt16BE(dis.p);
+    dis.p += 4;
+  }
+  const n = dis.readShort();
+  const seen = [];
+  for (let i = 0; i < n; i++) {
+    const bk = dis.readShort();
+    const cnt = dis.readUByte();
+    for (let j = 0; j < cnt; j++) {
+      const az = parseAzFull(dis);
+      seen.push({ bk, questId: az.a, name: az.b, p: az.p, r: az.r });
+    }
+  }
+  assert.ok(seen.length > 0, 'bit14 至少下发一条任务定义');
+  const first = seen[0];
+  assert.ok(ents.some(e => Number(e.id) === Number(first.bk)), 'bk 必须等于某个挂任务的 NPC id');
+  assert.ok(first.questId > 0 && first.name, '任务行要有 id 和名字');
+  assert.ok(first.p > 0, 'p 必须是目标 id（不是进度）');
 });

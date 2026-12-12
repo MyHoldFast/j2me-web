@@ -20,6 +20,7 @@
 // 现已换成 APK 枚举里的真值。
 import { powerId } from './powers.js';
 import { spendGold } from './economy.js';
+import * as push from './push.js';
 
 export const ATTR = {
   ATK: powerId('近战攻击力'),   // 54
@@ -224,6 +225,9 @@ export function removeItem(player, uid, count = 1) {
   const row = bag[i];
   if ((Number(row.count) || 0) < n) return false;
   row.count -= n;
+  // 客户端背包是本地模型，靠 `xalter_bag_change <defId> <负增量>` 增量镜像
+  // （bi.java:19526-19530 → am.a(defId,count)，只接受负增量）。
+  try { push.bagDelta(player.id, row.defId, -n); } catch { /* 推送失败不影响扣物品 */ }
   if (row.count <= 0) {
     // 装备中则同时卸下
     if (player.worn) {

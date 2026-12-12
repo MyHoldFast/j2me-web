@@ -105,9 +105,20 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
   （任一币种不足则整体失败）、`recordGold` 自动回推金币增量、r65 登录推绝对余额。
 - `test/three-currency.test.js`（7 项：原子性、三档兑换、增量推送、合并、登录同步、&cmd=）。
 
+### 5.7 任务进度 / 奖励字段 / 背包增量（PROTOCOL.md §14.4–14.5、§16.5）
+
+- **进度增量**：`ce type12 / e=99` → `ai.a(entity, 目标id, 增量)`（ai.java:785-838），
+  客户端自己 `az2.s += 增量`（上限 99）并刷新 "x任务名 目标(当前/需求)"。
+  `onKill/onItemGain/onTalk/onVisit` 全部自动排队（同一目标按心跳周期合并）。
+- **奖励字段**：`J`=经验、`K`=银币、`L`=铜币、`ah`=声望、`ai`=国家贡献、4 组物品奖励
+  （`B/al/C`…`H/ao/I`，负数=可选奖励）；`p` 落在物品 id 段还会画物品图标。
+  ★ az **没有金币字段**——金币仍走 `grantGold` + `xalter_money1`。
+- **背包增量**：`xalter_bag_change <defId> <负增量>`（bi.java:19526-19530 → am.a），
+  `items.removeItem()` 自动镜像；只支持负增量，新增物品仍走 bit4 整段。
+
 ### 6. 验证
 
-- server：**461 单测（460 通过 + 1 条 PG 按需跳过）**，新增
+- server：**468 单测（467 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、

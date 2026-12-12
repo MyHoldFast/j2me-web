@@ -156,6 +156,75 @@ export function clearMissions(pid) {
   return missions.delete(pidKey(pid));
 }
 
+// ── 任务进度增量（ce type12 / e=99）───────────────────────────────
+// 证据：ai.java:785-838 —— 客户端按「目标 id」匹配已接任务并 `az2.s += 增量`（上限 99），
+//   同时刷新 "x任务名 目标文本(当前/需求)"。命令名无，是纯命令码。
+const progress = new Map();                 // pid -> Map(targetId -> delta)
+const PROGRESS_CAP = 16;
+
+export function questProgress(pid, targetId, delta) {
+  const k = pidKey(pid);
+  const id = Number(targetId) | 0;
+  const d = Math.trunc(Number(delta) || 0);
+  if (!k || k === '0' || !id || !d) return false;
+  const m = progress.get(k) || new Map();
+  m.set(id, (m.get(id) || 0) + d);
+  if (m.size > PROGRESS_CAP) {
+    const first = m.keys().next().value;
+    if (first != null) m.delete(first);
+  }
+  progress.set(k, m);
+  return true;
+}
+
+/** 取走待下发的进度增量（一次性；同一目标多次命中已合并）。 */
+export function drainProgress(pid) {
+  const k = pidKey(pid);
+  const m = progress.get(k);
+  if (!m?.size) return [];
+  progress.delete(k);
+  return [...m.entries()].map(([targetId, delta]) => ({ targetId, delta }));
+}
+
+export function clearProgress(pid) {
+  if (pid == null) return progress.clear();
+  return progress.delete(pidKey(pid));
+}
+// ── 背包槽增量（xalter_bag_change）────────────────────────────────
+// 证据：bi.java:19526-19530 `xalter_bag_change <defId> <delta>` →
+//   `if (delta < 0) ai.g.bN.a(defId, -delta)` → `am.a(int defId, int count)` @ am.java:262-287：
+//   按 **defId** 从槽 20 起逐槽扣减，扣完再把该 defId 的收集任务进度回退（`ai.a(bx, defId, -count)`）。
+//   ★ 只接受负增量（客户端条件写死 `delta < 0`），所以只能用来镜像「回收/消耗」。
+const bag = new Map();                     // pid -> Map(defId -> 负增量累计)
+
+export function bagDelta(pid, defId, delta) {
+  const k = pidKey(pid);
+  const id = Number(defId) | 0;
+  const d = Math.trunc(Number(delta) || 0);
+  if (!k || k === '0' || !id || d >= 0) return false;   // 只做负增量
+  const m = bag.get(k) || new Map();
+  m.set(id, (m.get(id) || 0) + d);
+  bag.set(k, m);
+  return true;
+}
+
+/** 取走待下发的背包增量命令（一次性，按 defId 合并成 control 文本）。 */
+export function drainBag(pid) {
+  const k = pidKey(pid);
+  const m = bag.get(k);
+  if (!m?.size) return [];
+  bag.delete(k);
+  return [...m.entries()].map(([defId, delta]) => ({
+    kind: 'control', name: 'SYS', channel: 3, at: Date.now(),
+    text: `xalter_bag_change ${defId} ${delta}`,
+  }));
+}
+
+export function clearBag(pid) {
+  if (pid == null) return bag.clear();
+  return bag.delete(pidKey(pid));
+}
+
 // ── 三币种增量（xalter_money1/2/3）──────────────────────────────────
 // 证据：bi.java:19506-19525 `xalter_money1/2/3 <delta>` → `ai.g.a((byte)15/16/17, n)`
 //   → `bv.J/K/L`（bv.java:1168-1200，**增量**语义，带 (byte) 截断与回绕保护）。

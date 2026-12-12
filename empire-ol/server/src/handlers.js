@@ -1,6 +1,6 @@
 // 协议 handler 实现。每个 handler 的证据写在注释里，指向 decompiled/*.java 行号。
 // 原则：只返回源码证据支持的字节结构，不猜字段值。
-import { loginResponse, stringTableResponse, ok, i16, utf, u8, i32, playerEntity, pListResponse, loginFullResponse, npcEntity, heartbeatResponse, coScene, resourceSegment, propSegment, bxListResponse, bxNameListResponse, inventorySegment, taskListResponse, beListResponse, battleReportResponse, list23Response, list24Response, mailListResponse, mailDetailResponse, bvListResponse, simplePlayerListResponse, searchListResponse, playerDetailListResponse, nationMemberResponse, confirmResponse, equipmentListResponse, profileResponse, warehouseResponse, skillListResponse, combatCommandResponse, itemOpResponse, shopListResponse, shopFarmResponse, nationTextResponse, nationInfoResponse, attributeListResponse, textMessageResponse, moveAckResponse, merchantListResponse, petDetailResponse, skillDetailResponse, itemDetailResponse, commandResultResponse, auctionListResponse, gemListResponse, shopEnterResponse, shopLeaveResponse, mapUpdateResponse, itemUseResponse, skillOpResponse, rankPairListResponse, arenaInfoResponse, arenaDetailResponse, rankListResponse, battleActionResponse, zoneLoginResponse, removePlayerResponse, captchaResponse, skillInfoResponse, sessionCheckResponse, battleStartResponse, versionCheckResponse, accountOpResponse, mapSwitchResponse, marriageBriefResponse, marriageInfoResponse, marriageListResponse, cfListResponse, battleEndResponse, baSegment, monsterGroupsSegment, monsterDefsSegment, battleBvEntity, mapTickBattleResponse, mapTickEmptyResponse, heartbeatBattleResponse, packText, questFlagSegment, questListSegment, missionSegment, ceMissionCommand, ceHandshakeCommand, heartbeatCommands } from './protocol.js';
+import { loginResponse, stringTableResponse, ok, i16, utf, u8, i32, playerEntity, pListResponse, loginFullResponse, npcEntity, heartbeatResponse, coScene, resourceSegment, propSegment, bxListResponse, bxNameListResponse, inventorySegment, taskListResponse, beListResponse, battleReportResponse, list23Response, list24Response, mailListResponse, mailDetailResponse, bvListResponse, simplePlayerListResponse, searchListResponse, playerDetailListResponse, nationMemberResponse, confirmResponse, equipmentListResponse, profileResponse, warehouseResponse, skillListResponse, combatCommandResponse, itemOpResponse, shopListResponse, shopFarmResponse, nationTextResponse, nationInfoResponse, attributeListResponse, textMessageResponse, moveAckResponse, merchantListResponse, petDetailResponse, skillDetailResponse, itemDetailResponse, commandResultResponse, auctionListResponse, gemListResponse, shopEnterResponse, shopLeaveResponse, mapUpdateResponse, itemUseResponse, skillOpResponse, rankPairListResponse, arenaInfoResponse, arenaDetailResponse, rankListResponse, battleActionResponse, zoneLoginResponse, removePlayerResponse, captchaResponse, skillInfoResponse, sessionCheckResponse, battleStartResponse, versionCheckResponse, accountOpResponse, mapSwitchResponse, marriageBriefResponse, marriageInfoResponse, marriageListResponse, cfListResponse, battleEndResponse, baSegment, monsterGroupsSegment, monsterDefsSegment, battleBvEntity, mapTickBattleResponse, mapTickEmptyResponse, heartbeatBattleResponse, packText, questFlagSegment, questListSegment, missionSegment, ceMissionCommand, ceMissionProgress, ceHandshakeCommand, heartbeatCommands } from './protocol.js';
 import gameStrings from './game-strings.json' with { type: 'json' };
 import { branding, applyBrandText } from './branding.js';
 import { AccountStore } from './accounts.js';
@@ -484,9 +484,59 @@ function noteBattleHandshake(pid, mapId, commands = []) {
   return req;
 }
 
-/** 待下发的任务状态命令（ce type12/e=82），一次性消费后夹进心跳命令块。 */
+/** 待下发的任务命令（ce type12 / e=82 状态机 + e=99 进度增量），一次性消费。 */
 function missionChunks(pid) {
-  return push.drainMissions(pid).map(x => ceMissionCommand(pid, x.questId, x.mask));
+  const out = [];
+  for (const x of push.drainMissions(pid)) out.push(ceMissionCommand(pid, x.questId, x.mask));
+  for (const x of push.drainProgress(pid)) out.push(ceMissionProgress(pid, x.targetId, x.delta));
+  return out;
+}
+
+/** 目标名字（怪物/物品目录），用于任务行里的 q 文本。 */
+function targetName(id) {
+  const n = Number(id) || 0;
+  if (!n) return '';
+  const it = items.catalogDef?.(n);
+  if (it?.name) return it.name;
+  for (const m of world.allMaps?.() || []) {
+    const md = (m.monsterDefs || []).find(x => Number(x.id) === n);
+    if (md?.name) return md.name;
+    const npc = (m.bas || []).find(x => Number(x.id) === n);
+    if (npc?.name) return npc.name;
+  }
+  return '';
+}
+
+/**
+ * 任务 → 客户端行（az 语义，见 protocol.missionRow 注释）：
+ *   p=目标 id、q=目标文本、r=需求数量、s=当前进度。
+ */
+function questWireRow(def = {}, st = null) {
+  const targetId = Number((def.targetDefIds || [])[0])
+    || Number(def.npcId) || Number(def.mapId) || 0;
+  const rw = def.reward || {};
+  return {
+    id: Number(def.id) || 0,
+    name: def.name ?? def.title ?? '',
+    desc: def.desc ?? def.description ?? '',
+    p: targetId,
+    q: targetName(targetId),
+    r: Math.min(99, Number(def.count) || 0),
+    s: Math.min(99, Number(st?.progress) || 0),
+    ap: Number(def.chainNextId) || 0,
+    // 奖励（bp.java:1112-1145）：经验/银币/铜币 + 最多 4 件物品。
+    // ★ 金币没有对应字段（客户端任务窗只画这几种），金币仍由服务端 grantGold 发放。
+    exp: Number(rw.exp) || 0,
+    silver: Number(rw.silver) || 0,
+    copper: Number(rw.copper) || 0,
+    rep: Number(rw.rep) || 0,
+    contrib: Number(rw.contrib) || 0,
+    items: (rw.items || []).slice(0, 4).map(it => ({
+      id: Number(it.defId) || 0,
+      name: targetName(it.defId),
+      count: Number(it.count) || 1,
+    })),
+  };
 }
 
 export function handleHeartbeat(params = {}) {
@@ -706,7 +756,7 @@ function chatSegmentFor(player) {
   const since = Number(chatCursor.get(pid) || 0);
   // ★ 定向推送（xalter 命令 / 私有通知）优先占位：它们是一次性的，且要趁
   //   客户端还在主场景时送达（bi.b 的 xalteropenmail 要求状态 b==10，见 push.js）。
-  const pushes = [...push.drain(pid), ...push.drainMoney(pid)];
+  const pushes = [...push.drain(pid), ...push.drainMoney(pid), ...push.drainBag(pid)];
   const keys = ['chat:global', `chat:pm:${pid}`];
   if (player.nationId) keys.push(`chat:nation:${player.nationId}`);
   if (player.guildId) keys.push(`chat:guild:${player.guildId}`);
@@ -781,14 +831,7 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
       const rows = (p ? quests.listQuests(p) : [])
         .filter(q => q.state === 'active' || q.state === 'done')
         .slice(0, 10)
-        .map(q => ({
-          id: Number(q.id) || 0,
-          name: q.name ?? q.title ?? '',
-          desc: q.desc ?? q.description ?? '',
-          // 进度先放 p（i32）：客户端任务窗会显示计数，字段语义未逐一核实，
-          // 其余一律 0/空，避免把未验证的含义写进线上字节。
-          p: Number(q.progress) || 0,
-        }));
+        .map(q => questWireRow(q, q));
       return questListSegment(rows);
     }
     case 'bx1': {
@@ -868,9 +911,13 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
       //   客户端 `ai.a(az)` 把 def 注册进 ai.bH，并 addElement 进 ba.c 当菜单数据源
       //   （ba.java:236-243）。缺这段，`az.a(2,id)` 的接任务分支拿不到 def → return -3。
       const m = world.getMap(mapId);
+      const pl = accounts.findPlayer(pid);
       const ents = [];
       for (const b of m?.bas || []) {
-        const rows = (b.questIds || []).map(id => quests.questDef(id)).filter(Boolean);
+        const rows = (b.questIds || [])
+          .map(id => quests.questDef(id))
+          .filter(Boolean)
+          .map(def => questWireRow(def, pl ? quests.stateOf(pl, def.id) : null));
         if (rows.length) ents.push({ id: Number(b.id) || 0, quests: rows });
       }
       return missionSegment(ents);

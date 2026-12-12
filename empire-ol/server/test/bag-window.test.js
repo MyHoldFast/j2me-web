@@ -6,9 +6,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cfListResponse } from '../src/protocol.js';
-import { accounts, handleInventory, playerFor } from '../src/handlers.js';
+import { accounts, handleInventory, handleMap, playerFor } from '../src/handlers.js';
 import { world } from '../src/world.js';
 import * as items from '../src/items.js';
+import * as push from '../src/push.js';
+import { packText } from '../src/protocol.js';
 
 const map = world.getMap(1);
 
@@ -108,4 +110,38 @@ test('空背包回 0 行但仍然 status>=0（窗口不会打不开）', () => {
   assert.ok(r.status >= 0);
   assert.equal(r.rows.length, 0);
   assert.equal(r.consumed, r.total);
+});
+// ── 背包增量镜像：xalter_bag_change（bi.java:19526-19530 → am.a(defId,count)）──
+
+test('removeItem 会排一条 xalter_bag_change 负增量', () => {
+  const a = newPlayer('bag-inc');
+  handleMap({ pid: a.pid, map: String(map.id) });   // 先过首次全量段，之后才按位取增量
+  const row = items.addItem(a.player, 513, 3);
+  accounts.updatePlayer(a.pid, { bag: a.player.bag });
+  push.clearBag(a.pid);
+
+  assert.equal(items.removeItem(a.player, row.uid, 2), true);
+  const buf = handleMap({ pid: a.pid, map: String(map.id), b: '1024' });
+  assert.ok(buf.includes(packText('xalter_bag_change 513 -2')),
+    'r13 bit1024 段内应有背包负增量命令');
+});
+
+test('同一 defId 多次扣减合并成一条；正增量被拒绝', () => {
+  const a = newPlayer('bag-merge');
+  handleMap({ pid: a.pid, map: String(map.id) });
+  const row = items.addItem(a.player, 20001, 5);
+  accounts.updatePlayer(a.pid, { bag: a.player.bag });
+  push.clearBag(a.pid);
+
+  assert.equal(push.bagDelta(a.pid, 20001, 3), false, '只接受负增量');
+  items.removeItem(a.player, row.uid, 1);
+  items.removeItem(a.player, row.uid, 2);
+
+  const buf = handleMap({ pid: a.pid, map: String(map.id), b: '1024' });
+  // 命令走打包流（av.c），ASCII 也要按 2 字节/字符去数
+  const needle = packText('xalter_bag_change');
+  let hits = 0; let idx = 0;
+  while ((idx = buf.indexOf(needle, idx)) !== -1) { hits += 1; idx += needle.length; }
+  assert.equal(hits, 1, '同周期应合并为一条');
+  assert.ok(buf.includes(packText('xalter_bag_change 20001 -3')), '合并后总量 -3');
 });

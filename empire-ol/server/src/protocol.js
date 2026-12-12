@@ -416,18 +416,45 @@ export function questListSegment(rows = []) {
  * 除 a/b/c（id/名/描述）外其余字段语义未逐一核实，一律给 0/空/false，
  * 避免把猜测写进线上字节。
  */
+/**
+ * 任务定义一行（az 全量，bit14 用）。
+ *
+ * ★ 目标三段的字段语义（12-13 补验，ai.a(bx,int,int) @ ai.java:785-838）：
+ *   `p` = 目标1 id、`q` = 目标1 文本、`r` = 目标1 需求数量、`s` = 目标1 当前进度；
+ *   目标2 = `t/u/v/w`，目标3 = `x/y/z/A`。客户端按 `az2.p == 目标id` 匹配后
+ *   `az2.s += 增量`（上限 99），并把 `"x"+任务名+" "+q+"("+s+"/"+r+")"` 当文本刷新。
+ *   —— 早先把 `p` 当「进度」写是错的（那会让客户端永远匹配不上目标）。
+ * 入参：`{ id, name, desc, p, q, r, s, ap, aq, Q, T }`（见 handlers 的 questWireRow）。
+ */
 export function missionRow(def = {}) {
+  const clamp = v => Math.max(0, Math.min(99, Math.trunc(Number(v) || 0)));
+  const sh = v => Math.max(-32768, Math.min(32767, Math.trunc(Number(v) || 0)));
+  const items = (def.items || []).slice(0, 4);
+  const item = i => items[i] || {};
+  // 奖励字段证据（bp.java:1112-1145 + 字符串表 398/399/443/445/410/412）：
+  //   J=经验（"增加经验N点"）、K=银币（"增加 银币N"）、L=铜币，ah=声望值、ai=国家贡献度；
+  //   物品奖励 4 组 (id, 名称, 数量) = B/al/C、D/am/E、F/an/G、H/ao/I；
+  //   负数数量在客户端是「选择奖励物品」，正数是「固定奖励物品」（bp.java:1146-1180）。
   return Buffer.concat([
     i16(def.id ?? 0), utf(def.name ?? ''), utf(def.desc ?? ''),
+    // d..o（未核实语义的三组前置条件，保持 0）
     u8(0), u8(0), i32(0), i16(0), u8(0), u8(0), i32(0), i16(0), u8(0), u8(0), i32(0), i16(0),
-    i32(def.p ?? 0), utf(''), u8(0), u8(0),
+    // 目标 1/2/3
+    i32(def.p ?? 0), utf(def.q ?? ''), u8(clamp(def.r)), u8(clamp(def.s)),
     i32(0), utf(''), u8(0), u8(0),
     i32(0), utf(''), u8(0), u8(0),
-    i32(0), utf(''), u8(0), i32(0), utf(''), u8(0), i32(0), utf(''), u8(0), i32(0), utf(''),
-    u8(0), i16(0), i16(0), i16(0), utf(''), utf(''), utf(''), utf(''), utf(def.Q ?? ''),
+    // 物品奖励 4 组
+    i32(item(0).id ?? 0), utf(item(0).name ?? ''), u8(sh(item(0).count) & 0xff),
+    i32(item(1).id ?? 0), utf(item(1).name ?? ''), u8(sh(item(1).count) & 0xff),
+    i32(item(2).id ?? 0), utf(item(2).name ?? ''), u8(sh(item(2).count) & 0xff),
+    i32(item(3).id ?? 0), utf(item(3).name ?? ''), u8(sh(item(3).count) & 0xff),
+    // 经验 / 银币 / 铜币
+    i16(sh(def.exp)), i16(sh(def.silver)), i16(sh(def.copper)),
+    utf(''), utf(''), utf(''), utf(''), utf(def.Q ?? ''),
     u8(0), u8(0), u8(def.T ? 1 : 0), u8(0),
     i16(0), utf(''), utf(''), u8(0), u8(0), i16(0), utf(''), u8(0), u8(0), u8(0),
-    i16(def.ap ?? 0), u8(0), u8(0), i16(def.aq ?? 0), i16(0), i16(0),
+    // ap / aq（链）与 声望 / 国家贡献
+    i16(def.ap ?? 0), u8(0), u8(0), i16(def.aq ?? 0), i16(sh(def.rep)), i16(sh(def.contrib)),
     i32(0), i32(0), i32(0), i32(0), i32(0), i32(0),
   ]);
 }
@@ -457,6 +484,20 @@ export function ceMissionCommand(entityId, questId, mask, e = 82) {
   return Buffer.concat([
     u8(12), i32(Number(entityId) | 0), i32(Number(mask) | 0),
     u8(e & 0xff), i16(Number(questId) | 0),
+  ]);
+}
+
+/**
+ * ce type12 / e=99：**任务进度增量**。
+ * 证据：ce.java:1160-1164 `else if (e == 99) ai.a(entity, i, m)` →
+ *   `ai.a(bx,int,int)` @ ai.java:785-838：遍历 `az.aj`，命中 `az2.p == 目标id` 后
+ *   `az2.s += 增量`（上限 99），并刷新文本 `"x"+任务名+" "+q+"("+s+"/"+r+")"`。
+ *   12 字节布局与 82 相同：`[1..4]=l(实体) [5..8]=m(增量, i32) [9]=99 [10..11]=i(目标id)`。
+ */
+export function ceMissionProgress(entityId, targetId, delta) {
+  return Buffer.concat([
+    u8(12), i32(Number(entityId) | 0), i32(Number(delta) | 0),
+    u8(99), i16(Number(targetId) | 0),
   ]);
 }
 
