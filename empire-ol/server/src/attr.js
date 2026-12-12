@@ -114,6 +114,7 @@ export function applyAttrChange(unit, attrId, value) {
       unit.resistCurse = (Number(unit.resistCurse) || 0) + v;
       return true;
     case ID.REVIVE:
+    case ID.REVIVE_AFTER_BATTLE:
       return revive(unit, v);
     default:
       return false;

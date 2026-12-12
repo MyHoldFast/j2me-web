@@ -297,9 +297,18 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - `test/silent-local-actions.test.js` 增至 7 项：e=1 买/ e=2 卖 的静默镜像、
   不在售 id 不凭空成交。
 
+### 5.24 type14 e=5 复活道具（PROTOCOL.md §14.9）
+
+- 客户端「使用复活道具」(av.d(113)) 用 `am.a((byte)92)` 找背包里 `D/F==92` 的物品，
+  发 type14 e=5；但客户端执行分支 `case 5` 直接跳过——**必须服务端生效**。
+- 服务端：`attr.revive(pct)`（hp<=0 时回 pct% 生命、清空状态）+ 消耗 1 个；
+  活着用返回 `not_dead` 不消耗；没有 attr 92 的物品返回 null 不猜效果。
+- powers 新增 `REVIVE_AFTER_BATTLE: 92`，attr.applyAttr 与 `ID.REVIVE` 同走 revive。
+- `test/revive-item.test.js`（3 项）：复活成功/活着无效不消耗/普通药水不生效。
+
 ### 6. 验证
 
-- server：**524 单测（523 通过 + 1 条 PG 按需跳过）**，新增
+- server：**527 单测（526 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、
