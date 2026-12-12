@@ -1673,5 +1673,25 @@ u8 aR aS, i32 U, i16 V, i16 aq[4]
 - 生产单例 `battles = new BattleStore({ persist: true })`；测试直接 `new BattleStore()`
   默认不持久化（保持隔离）。
 
-★ 仍未做：`battlePermit`（60s 一次性凭证）与 `pvpPending`（配对结果）没有持久化。
-前者涉及安全（跨进程共享 token），后者在重连后会重新匹配；多实例仍需要 Redis 级别的共享存储。
+★ 后续（12-13 已补）：`battlePermit` 与 `pvpPending` 也做了同样的快照持久化，见 §27。
+多实例仍需要 Redis 级别的共享存储（本实现是单实例重启恢复）。
+
+
+## 二十七、战斗凭证与竞技场配对结果的持久化（单实例重连）
+
+### 27.1 battlePermit（src/battlePermit.js）
+
+- `BattlePermitStore({ persist, state, save })`：`persist=true` 时把
+  `pid → permit` 快照到 `state.battlePermits`。
+- 写点：`issue`（新签/刷新）、`consume`、`clear`、`verify` 中判过期删除时。
+- 恢复：构造时按 `issuedAt + ttlMs` 过滤；过期项顺手从快照里清掉（避免无限累积）。
+- `consumed` 标记一并持久化：重启后已消费的 permit 不会复活（重放 r=33 仍被拒）。
+- `verify` 对过期但仍存在的条目返回 `expired`（不是 `missing`），保持排障语义。
+- 生产单例 `battlePermits = new BattlePermitStore({persist:true})`；测试默认不持久化。
+
+### 27.2 pvpPending（src/pvpPending.js）
+
+- `PvpPendingStore`：`pid → { opponentPid, at, notified }`，快照到
+  `state.pvpPending`，TTL 与心跳/开局判定一致（120s）。
+- 心跳推过泡泡后立刻 `set()` 落盘，重启不会重复提示；`delete/clear` 同步快照。
+- `handleBattleStart` 重启后仍能用配对结果覆盖客户端 `tid`。

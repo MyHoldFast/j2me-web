@@ -19,6 +19,7 @@ import { replayBattle, verifySettlement, verifyBattleClaim } from './clientRepla
 import { fighterOf } from './stats.js';
 import * as skills from './skills.js';
 import { battlePermits, battlePermitMode } from './battlePermit.js';
+import { pvpPending } from './pvpPending.js';
 import { sessionBindings } from './sessionBinding.js';
 import { sessionTokens } from './sessionTokens.js';
 import { errorResponse } from './protocol.js';
@@ -287,7 +288,6 @@ const playerPos = new Map(Object.entries(positions.all()));      // pid -> { x, 
 const lastMoveT = new Map();      // pid -> 最近一次已应用的移动批次时间戳 t
 const baSyncedMap = new Map();    // pid -> 已经下发过 bit13 的地图 id
 const pendingMaps = new Map();    // pid -> r=90 选中的目标地图（下一次 r13 生效）
-const pvpPending = new Map();     // pid -> { opponentPid, at } 竞技场配对后的开局推送
 const chatCursor = new Map();     // pid -> 已下发过的聊天时间戳
 
 /** xenter / 传送门共用：登记目标图，下一次 r13 生效。 */
@@ -619,6 +619,8 @@ export function handleHeartbeat(params = {}) {
   if (pvpTask && Date.now() - pvpTask.at >= 120_000) pvpPending.delete(hbPid);
   else if (pvpTask && !pvpTask.notified) {
     pvpTask.notified = true;
+    // 立刻落盘，避免「已提示过」在重启后丢失导致重复泡泡。
+    pvpPending.set(hbPid, pvpTask);
     const opponent = accounts.findPlayer(pvpTask.opponentPid);
     if (opponent) {
       push.notify(hbPid, `匹配成功，对手 ${opponent.name ?? '对手'}(#${opponent.id})，请发起挑战`, { name: 'ARENA' });
