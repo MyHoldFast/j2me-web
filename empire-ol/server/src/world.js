@@ -111,6 +111,13 @@ function defaultMap() {
       { id: 8002, name: '荒村长者', kind: 0, type: 1, x: 7,      y: 6, b: 0, J: true, F: true,
         sprite: 212, d: '荒村长者', e: '与荒村长者对话', f: '最近荒野狼成群出没，出村时要小心。',
         g: '年轻的旅人，欢迎来到荒村。' },
+      // ★ 商人同样必须是 ba 实体（r13 bit13）才会出现在地图上。
+      //   过去它只挂在 bit3，而 bit3 在客户端是**已接任务列表 az.aj**（ai.java:5158），
+      //   那些字节会被当任务定义解析成垃圾条目 —— 12-13 已把 bit3 改为下发任务列表，
+      //   NPC 一律走 bit13。坐标取 npcs 里的像素位 (120,100) ÷ 24 = 格 (5,4)。
+      { id: 8001, name: '商人', kind: 0, type: 0, x: 5, y: 4, b: 0, J: true, F: true,
+        sprite: 212, d: '商人', e: '买东西', f: '走过路过不要错过，便宜卖了。',
+        g: '商人', shopId: 1001, options: [], actions: [], extra: [] },
       // ★ 这里只放 NPC；怪物走下面 mobs（mobToBaObject 生成 bj=1、
       //   p[0]=怪物组 id 的 ba，客户端自己判碰撞并发起战斗）。
     ],

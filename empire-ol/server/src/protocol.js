@@ -327,6 +327,65 @@ export function npcEntity(opts = {}) {
   return Buffer.concat(parts);
 }
 
+/**
+ * r13 bit2（value 4）：客户端任务状态位图 `az.ak`。
+ * 装载点 ai.n `case 4:`（ai.java:5195-5200）——`byte[1000]` **整块 read**，
+ * 所以我们必须恰好给 1000 字节（少了客户端不会补零，会残留上一张图的状态）。
+ *
+ * 每项 2 bit，按 id 定位（az.java:411-424 读 / az.java:356-367 写）：
+ *   index = id >> 2 ; shift = (id & 3) << 1
+ *   bit0 = 已接（az.d）、bit1 = 已完成（az.a）
+ * 菜单分支据此走（bp.java:863-870）：已接未完成 → 交付条目(type 2)；
+ * 已接 → 进度条目(type 4)；未接 → 可接条目(type 3)；已完成 → 不再列出。
+ */
+export function questFlagSegment(states = {}, size = 1000) {
+  const buf = Buffer.alloc(size);
+  for (const [id, state] of Object.entries(states)) {
+    const n = Number(id) | 0;
+    if (n < 0) continue;
+    const index = n >> 2;
+    if (index >= size) continue;                    // 越界客户端直接忽略（az.java:415-417）
+    const shift = (n & 3) << 1;
+    let bits = 0;
+    if (state === 'active' || state === 'done') bits = 1;          // 已接
+    else if (state === 'claimed') bits = 3;                        // 已接 + 已完成
+    buf[index] = ((buf[index] & ~(3 << shift)) | ((bits & 3) << shift)) & 0xff;
+  }
+  return buf;
+}
+
+/**
+ * r13 bit3（value 8）：**已接任务列表**，写入 `az.aj`（ai.java:5158-5192）。
+ * ★ 这一段过去被我们当成「NPC 列表」用了（NPC 其实来自 bit13 的 ba 实体），
+ *   客户端会把 npcEntity 的字节按 az 轻格式解析 → aj 里全是垃圾条目。
+ *
+ * 每条严格照抄 `az.a(DataInputStream, bl=true)`（az.java:304-410）的读取顺序，
+ * bl=true 会跳过 d..o、B..U、ap/aq/ah/ai 三段：
+ *   i16 a, utf b, utf c,
+ *   i32 p, utf q, i8 r, i8 s, i32 t, utf u, i8 v, i8 w, i32 x, utf y, i8 z, i8 A,
+ *   i16 V, utf W, utf X, i8 Y, i8 Z, i16 aa, utf ab, i8 ac, i8 ad, bool ae,
+ *   i32 af, i32 ag, i32 ar, i32 as, i32 at, i32 au
+ * 客户端只有 10 个槽（`az.aj = new az[10]`，超出的直接丢），条数字节为负视为无。
+ */
+export function questListSegment(rows = []) {
+  const picked = rows.slice(0, 10);
+  const parts = [u8(picked.length)];
+  for (const q of picked) {
+    parts.push(
+      i16(q.id ?? 0), utf(q.name ?? ''), utf(q.desc ?? ''),
+      i32(q.p ?? 0), utf(q.q ?? ''), u8(q.r ?? 0), u8(q.s ?? 0),
+      i32(q.t ?? 0), utf(q.u ?? ''), u8(q.v ?? 0), u8(q.w ?? 0),
+      i32(q.x ?? 0), utf(q.y ?? ''), u8(q.z ?? 0), u8(q.A ?? 0),
+      i16(q.V ?? 0), utf(q.W ?? ''), utf(q.X ?? ''),
+      u8(q.Y ?? 0), u8(q.Z ?? 0), i16(q.aa ?? 0), utf(q.ab ?? ''),
+      u8(q.ac ?? 0), u8(q.ad ?? 0), u8(q.ae ? 1 : 0),
+      i32(q.af ?? 0), i32(q.ag ?? 0), i32(q.ar ?? 0),
+      i32(q.as ?? 0), i32(q.at ?? 0), i32(q.au ?? 0),
+    );
+  }
+  return Buffer.concat(parts);
+}
+
 // 解析请求串 key=value&...
 export function parseQuery(raw) {
   const out = {};

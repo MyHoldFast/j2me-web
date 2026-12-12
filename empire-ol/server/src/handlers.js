@@ -1,6 +1,6 @@
 // 协议 handler 实现。每个 handler 的证据写在注释里，指向 decompiled/*.java 行号。
 // 原则：只返回源码证据支持的字节结构，不猜字段值。
-import { loginResponse, stringTableResponse, ok, i16, utf, u8, i32, playerEntity, pListResponse, loginFullResponse, npcEntity, heartbeatResponse, coScene, resourceSegment, propSegment, bxListResponse, bxNameListResponse, inventorySegment, taskListResponse, beListResponse, battleReportResponse, list23Response, list24Response, mailListResponse, mailDetailResponse, bvListResponse, simplePlayerListResponse, searchListResponse, playerDetailListResponse, nationMemberResponse, confirmResponse, equipmentListResponse, profileResponse, warehouseResponse, skillListResponse, combatCommandResponse, itemOpResponse, shopListResponse, shopFarmResponse, nationTextResponse, nationInfoResponse, attributeListResponse, textMessageResponse, moveAckResponse, merchantListResponse, petDetailResponse, skillDetailResponse, itemDetailResponse, commandResultResponse, auctionListResponse, gemListResponse, shopEnterResponse, shopLeaveResponse, mapUpdateResponse, itemUseResponse, skillOpResponse, rankPairListResponse, arenaInfoResponse, arenaDetailResponse, rankListResponse, battleActionResponse, zoneLoginResponse, removePlayerResponse, captchaResponse, skillInfoResponse, sessionCheckResponse, battleStartResponse, versionCheckResponse, accountOpResponse, mapSwitchResponse, marriageBriefResponse, marriageInfoResponse, marriageListResponse, cfListResponse, battleEndResponse, baSegment, monsterGroupsSegment, monsterDefsSegment, battleBvEntity, mapTickBattleResponse, mapTickEmptyResponse, heartbeatBattleResponse, packText } from './protocol.js';
+import { loginResponse, stringTableResponse, ok, i16, utf, u8, i32, playerEntity, pListResponse, loginFullResponse, npcEntity, heartbeatResponse, coScene, resourceSegment, propSegment, bxListResponse, bxNameListResponse, inventorySegment, taskListResponse, beListResponse, battleReportResponse, list23Response, list24Response, mailListResponse, mailDetailResponse, bvListResponse, simplePlayerListResponse, searchListResponse, playerDetailListResponse, nationMemberResponse, confirmResponse, equipmentListResponse, profileResponse, warehouseResponse, skillListResponse, combatCommandResponse, itemOpResponse, shopListResponse, shopFarmResponse, nationTextResponse, nationInfoResponse, attributeListResponse, textMessageResponse, moveAckResponse, merchantListResponse, petDetailResponse, skillDetailResponse, itemDetailResponse, commandResultResponse, auctionListResponse, gemListResponse, shopEnterResponse, shopLeaveResponse, mapUpdateResponse, itemUseResponse, skillOpResponse, rankPairListResponse, arenaInfoResponse, arenaDetailResponse, rankListResponse, battleActionResponse, zoneLoginResponse, removePlayerResponse, captchaResponse, skillInfoResponse, sessionCheckResponse, battleStartResponse, versionCheckResponse, accountOpResponse, mapSwitchResponse, marriageBriefResponse, marriageInfoResponse, marriageListResponse, cfListResponse, battleEndResponse, baSegment, monsterGroupsSegment, monsterDefsSegment, battleBvEntity, mapTickBattleResponse, mapTickEmptyResponse, heartbeatBattleResponse, packText, questFlagSegment, questListSegment } from './protocol.js';
 import gameStrings from './game-strings.json' with { type: 'json' };
 import { branding, applyBrandText } from './branding.js';
 import { AccountStore } from './accounts.js';
@@ -629,7 +629,8 @@ export function handleHeartbeat(params = {}) {
 const MAP_SEGMENTS = [
   // bit, 解析器, 载荷
   [1,   'player', null],
-  [3,   'npc', null],
+  [2,   'questflags', null],   // ★ value 4 = az.ak 任务状态位图（1000B 整块读，ai.java:5195）
+  [3,   'quests', null],       // ★ value 8 = az.aj 已接任务列表（不是 NPC！ai.java:5158）
   [4,   'inventory', null],   // ★ value 16 = 背包（ai.c(dis) → am → g.bN）
   [8,   'bx1', null],
   [9,   'bx2', null],
@@ -752,10 +753,30 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
         wis: pc.wis ?? acc.wis ?? 10, agi: pc.agi ?? acc.agi ?? 10,
       });
     }
-    case 'npc': {
-      const m = world.getMap(mapId);
-      const npcs = m?.npcs || [];
-      return Buffer.concat([u8(npcs.length), ...npcs.map(n => npcEntity(n))]);
+    case 'questflags': {
+      // value 4 → az.ak：客户端用 2 bit/任务 记状态，且是**整块 1000 字节**读取，
+      // 少发会让客户端留着上一次的位（az.java:411-424 读、az.java:356-367 写）。
+      const p = accounts.findPlayer(pid);
+      const states = {};
+      for (const q of (p ? quests.listQuests(p) : [])) states[q.id] = q.state;
+      return questFlagSegment(states);
+    }
+    case 'quests': {
+      // value 8 → az.aj：**已接任务列表**（不是 NPC 列表，NPC 走 bit13 的 ba 实体）。
+      // 只送 active/done（claimed 已交付，客户端 az.a 位会把它从菜单里滤掉）。
+      const p = accounts.findPlayer(pid);
+      const rows = (p ? quests.listQuests(p) : [])
+        .filter(q => q.state === 'active' || q.state === 'done')
+        .slice(0, 10)
+        .map(q => ({
+          id: Number(q.id) || 0,
+          name: q.name ?? q.title ?? '',
+          desc: q.desc ?? q.description ?? '',
+          // 进度先放 p（i32）：客户端任务窗会显示计数，字段语义未逐一核实，
+          // 其余一律 0/空，避免把未验证的含义写进线上字节。
+          p: Number(q.progress) || 0,
+        }));
+      return questListSegment(rows);
     }
     case 'bx1': {
       // flag 256（bit8）：ai.a(dis,1) → bx.a(dis,1) 坐标/外观格式
@@ -942,7 +963,7 @@ export function handleMap(params = {}) {
   //   ★ bit4 (16) 背包仍用地图模板（玩家真实背包由 r20/r40 同步）——
   //     玩家 bag 直接塞进首次 r13 会让旧客户端解析异常，是之前退回选人页的
   //     真实原因之一，不要和怪物段一起动。
-  const BASE = 2 | 8 | 16 | 256 | 2048 | 8192 | 0x10000 | 0x20000 | 0x100000 | 524288;
+  const BASE = 2 | 4 | 8 | 16 | 256 | 2048 | 8192 | 0x10000 | 0x20000 | 0x100000 | 524288;
   // ★ 恒定带 bit1(玩家实体,值2)：缺 → v.s=ai.g 为 null → co.a(s).br NPE。
   // 首次判定：map=-1 / b=0 / 该 pid 还没进过这张图（记录在 baSyncedMap）。
   //   ★ 不能把 b=2304 当成“首次”：客户端每 ~18 秒会重发一次 b=2304 地图同步，

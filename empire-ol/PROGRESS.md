@@ -58,16 +58,36 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - 用 `EMPIRE_WORLD_SOURCE=content` 重启后，真响应字节里确认出现
   内置图的 `野猪林·挑战` 与内容包的 `荒野狼群`。
 
-### 5. 验证
+### 5. 任务系统的客户端侧模型（PROTOCOL.md §13）
 
-- server：**440 单测（439 通过 + 1 条 PG 按需跳过）**，新增
+顺着 §12 往下挖，发现客户端把**任务状态存在自己身上**，服务端要靠 r13 两个段位驱动：
+
+| value | 位 | 客户端 | 本轮动作 |
+|---|---|---|---|
+| 4 | bit2 | `case 4` 整块 `read(byte[1000])` → `az.ak` 状态位图（ai.java:5195） | **新增** `questFlagSegment()`：2 bit/任务，`bit0=已接 az.d`、`bit1=已完成 az.a`（az.java:356-372/411-424）；`available→0 / active,done→1 / claimed→3` |
+| 8 | bit3 | `case 8` → `az.aj` **已接任务列表**（ai.java:5158-5192，最多 10 槽） | **改错**：这一段过去被我们当成「NPC 列表」写 `npcEntity`，客户端却按 az 轻格式解析 → `aj` 里全是垃圾条目。新增 `questListSegment()`（逐字段照抄 `az.a(dis,true)`，az.java:304-410） |
+
+- BASE 段集补上 value 4，并把段表改成 `[2,'questflags'] [3,'quests']`；
+  菜单分支依据（bp.java:863-870）：已接未完成→交付(2)、已接→进度(4)、未接→可接(3)、已完成→不列。
+- 内置图 1 的「商人」补成 bit13 的 ba 实体：它此前只挂在 bit3，
+  也就是说**在地图上根本不可交互**（bit13 才是实体段）。
+- 对拍测试 `test/quest-protocol.test.js`（5 项）：位图打包不串扰、az 轻格式字节恰好消费完、
+  10 槽上限、接任务后 r13 bit2/bit3 真下发。
+- 仍差最后一环：`options.p` 被 `ai.C(怪物组)` 占用，「接任务」得走 bit14 的 `ba.c`（az 全量格式），
+  需要先核实 `bp.a(bp,ba,az,byte)`（bp.java:941-960）生成的节点选中后发哪条请求。
+
+### 6. 验证
+
+- server：**445 单测（444 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
-  邮件弹窗闭环/拍卖与公会事件）与 `test/npc-menu.test.js`（7 项：ba 逐字节对拍、
-  内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）。
+  邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
+  内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、
+  `test/quest-protocol.test.js`（5 项：ak 位图不串扰、az 轻格式字节恰好消费完、
+  10 槽上限、接任务后 bit2/bit3 真下发）。
 - `tools/verify-http-flow.mjs` 增加聊天编码 + 竞技场 head 两组断言，全部通过；
   `verify-ws-flow.mjs` 全通；studio typecheck + 21 测试通过；`content:check` 通过。
 
-### 6. 仍未闭环
+### 7. 仍未闭环
 
 - 任务承接还没有客户端入口（`p` 被怪物组占用）：需要走 `ba.c`（bit14 的 az 交互表）
   或 r91/r107 + `chat:pm` 引导，二选一后再实现。
@@ -140,7 +160,7 @@ gitignore、随进程落盘，quests/activities 会被运行期状态覆盖）�
 - PvE 反作弊仍只记录不拒绝；断线重连/多实例 Redis/支付/运行时 i18n 未做；
   内容量仍是演示规模（2 图/5 怪/4 任务）。
 
-### 6. 验证
+### 7. 验证
 
 - server：**423 单测（422 通过 + 1 条 PG 按需跳过）**，新增
   `test/regression-audit.test.js` 12 项断言（含 av.b/av.c 对拍、UTF-8 反例、
