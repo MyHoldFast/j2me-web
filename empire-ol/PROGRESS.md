@@ -433,9 +433,17 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - `test/battle-permit-persistence.test.js`（4 项）、`test/pvp-pending-persistence.test.js`
   （4 项）；两文件都用注入 state，避免与其它用例串味。
 
+### 5.39 会话绑定持久化（PROTOCOL.md §28）
+
+- `SessionBindingStore({persist,state,save,saveIntervalMs})`：pid 绑定 + IP 登录记录
+  快照到 `state.sessionBindings`；noteLogin/bind/clear 强制落盘，滑动续期按 30s 节流。
+- 重启后已登录客户端不会因 `unbound` 被拒；过期项在恢复时清理。
+- `test/session-binding-persistence.test.js`（5 项）：恢复、滑动续期落盘、
+  过期清理、非持久化隔离、节流与强制落盘。
+
 ### 6. 验证
 
-- server：**564 单测（563 通过 + 1 条 PG 按需跳过）**，新增
+- server：**569 单测（568 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、
