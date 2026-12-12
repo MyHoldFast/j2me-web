@@ -17,6 +17,8 @@
 // 它挡住的是「完全不打架、直接刷 r33」以及重放/串场。真正逐回合校验需要
 // 服务端重放整场战斗（见 PROGRESS.md 的边界说明）。
 
+import { liveops } from './liveopsStore.js';
+
 const DEFAULT_TTL_MS = 30 * 60 * 1000;
 
 let seq = 0;
@@ -26,19 +28,60 @@ function nextId() {
 }
 
 export class BattlePermitStore {
-  constructor({ now = () => Date.now(), ttlMs = DEFAULT_TTL_MS } = {}) {
+  /**
+   * @param {{now?:Function, ttlMs?:number, persist?:boolean, state?:object, save?:Function}} opts
+   *   persist=true 时把凭证快照到 state.battlePermits，进程重启后不会把
+   *   「已签发的合法战斗」误判成 missing，也不会让已消费的 permit 复活。
+   */
+  constructor({ now = () => Date.now(), ttlMs = DEFAULT_TTL_MS, persist = false, state = null, save = null } = {}) {
     this.now = now;
     this.ttlMs = ttlMs;
+    this.persist = persist === true;
+    this.state = state || liveops.state;
+    this.saveFn = typeof save === 'function'
+      ? save
+      : () => { if (this.state === liveops.state) liveops.save(); };
     this.byPid = new Map();   // pid(String) -> permit
+    if (this.persist) this.#restore();
   }
 
+  #restore() {
+    const now = this.now();
+    const saved = this.state.battlePermits;
+    if (!saved || typeof saved !== 'object') return;
+    let dropped = false;
+    for (const [pid, p] of Object.entries(saved)) {
+      if (!p || typeof p !== 'object') { dropped = true; continue; }
+      // 过期（含已消费后过 TTL）的凭证不恢复：等价于进程内 #prune。
+      if (now - Number(p.issuedAt || 0) > Number(p.ttlMs || this.ttlMs)) {
+        dropped = true;
+        continue;
+      }
+      this.byPid.set(String(pid), p);
+    }
+    // 恢复时顺手把过期项从快照里清掉，避免陈旧数据无限累积。
+    if (dropped) this.#save();
+  }
+
+  #save() {
+    if (!this.persist) return;
+    const out = {};
+    for (const [pid, p] of this.byPid) out[pid] = p;
+    this.state.battlePermits = out;
+    this.saveFn();
+  }
+
+  /** @returns {boolean} 是否删掉了过期项（用于决定要不要落盘） */
   #prune() {
     const now = this.now();
+    let changed = false;
     for (const [pid, p] of this.byPid) {
       if (now - Number(p.issuedAt || 0) > Number(p.ttlMs || this.ttlMs)) {
         this.byPid.delete(pid);
+        changed = true;
       }
     }
+    return changed;
   }
 
   /**
@@ -62,6 +105,7 @@ export class BattlePermitStore {
       p.issuedAt = now;
       p.ttlMs = ttl;
       p.expiresAt = now + ttl;
+      this.#save();
       return { ...p };
     }
 
@@ -78,6 +122,7 @@ export class BattlePermitStore {
       consumedAt: null,
     };
     this.byPid.set(key, p);
+    this.#save();
     return { ...p };
   }
 
@@ -93,11 +138,14 @@ export class BattlePermitStore {
    */
   verify(pid, { mapId = null, groupId = null, seed = null } = {}) {
     const key = String(pid ?? '0');
+    // ★ 不能先 #prune：否则过期凭证会变成 'missing'，丢掉 'expired'
+    //   这个对客户端/排障有意义的判定（历史测试也锁了这一点）。
     const p = this.byPid.get(key);
     if (!p) return { ok: false, reason: 'missing' };
     const now = this.now();
     if (now > Number(p.expiresAt || 0)) {
       this.byPid.delete(key);
+      this.#save();
       return { ok: false, reason: 'expired' };
     }
     if (p.consumed) return { ok: false, reason: 'consumed', permit: { ...p } };
@@ -134,11 +182,13 @@ export class BattlePermitStore {
     if (p.mapId == null && opts.mapId != null) p.mapId = Number(opts.mapId);
     p.consumed = true;
     p.consumedAt = this.now();
+    this.#save();
     return { ok: true, permit: { ...p } };
   }
 
   clear(pid) {
     this.byPid.delete(String(pid ?? '0'));
+    this.#save();
   }
 
   stats() {
@@ -147,7 +197,7 @@ export class BattlePermitStore {
   }
 }
 
-export const battlePermits = new BattlePermitStore();
+export const battlePermits = new BattlePermitStore({ persist: true });
 
 /** 环境变量：strict（默认）/ warn（只记日志）/ off（兼容旧客户端） */
 export function battlePermitMode(env = process.env) {

@@ -423,9 +423,19 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - 生产单例开 persist；测试默认关闭，测试用例用独立 state 注入避免竞态。
 - `test/battle-persistence.test.js`（4 项）：重启恢复/幂等跨重启/end 清理/非持久化隔离。
 
+### 5.38 战斗凭证/竞技场配对持久化（PROTOCOL.md §27）
+
+- `BattlePermitStore({persist,state,save})`：permit 快照到 `state.battlePermits`，
+  issue/consume/clear/过期删除都落盘；重启后未消费凭证仍可用、已消费不复活；
+  `verify` 对过期项仍返回 `expired`。
+- `PvpPendingStore`（新文件 src/pvpPending.js）：配对关系 + notified 标记快照到
+  `state.pvpPending`（120s TTL），重启后不重复推泡泡、r35 仍认配对结果。
+- `test/battle-permit-persistence.test.js`（4 项）、`test/pvp-pending-persistence.test.js`
+  （4 项）；两文件都用注入 state，避免与其它用例串味。
+
 ### 6. 验证
 
-- server：**556 单测（555 通过 + 1 条 PG 按需跳过）**，新增
+- server：**564 单测（563 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、
