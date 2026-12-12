@@ -520,7 +520,7 @@ function targetName(id) {
  * 任务 → 客户端行（az 语义，见 protocol.missionRow 注释）：
  *   p=目标 id、q=目标文本、r=需求数量、s=当前进度。
  */
-function questWireRow(def = {}, st = null) {
+export function questWireRow(def = {}, st = null) {
   const targetId = Number((def.targetDefIds || [])[0])
     || Number(def.npcId) || Number(def.mapId) || 0;
   const rw = def.reward || {};
@@ -533,6 +533,20 @@ function questWireRow(def = {}, st = null) {
     r: Math.min(99, Number(def.count) || 0),
     s: Math.min(99, Number(st?.progress) || 0),
     ap: Number(def.chainNextId) || 0,
+    // 前置条件（客户端任务条目的门禁，见 protocol.missionRow 注释）：
+    // 只从内容里**确实存在**的字段生成，避免造出不存在的限制。
+    prereqs: (() => {
+      const out = [];
+      const lv = Number(def.minLevel ?? def.level ?? 0) || 0;
+      if (lv > 1) out.push({ code: 10, op: 0, expected: lv, param: 0 });        // 等级 ≥ lv
+      const need = (def.requiresItems || [])[0];
+      if (need && Number(need.defId)) {
+        out.push({ code: 83, op: 0, expected: Number(need.count) || 1, param: Number(need.defId) });
+      }
+      const prev = Number(def.requiresQuest ?? def.chainPrevId ?? 0) || 0;
+      if (prev) out.push({ code: 87, op: 1, expected: 1, param: prev });        // 前置任务已接
+      return out.slice(0, 3);
+    })(),
     // 奖励（bp.java:1112-1145）：经验/银币/铜币 + 最多 4 件物品。
     // ★ 金币没有对应字段（客户端任务窗只画这几种），金币仍由服务端 grantGold 发放。
     exp: Number(rw.exp) || 0,
