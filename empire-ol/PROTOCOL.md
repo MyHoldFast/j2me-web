@@ -1422,3 +1422,17 @@ ce.b(ah.f, ah.g, pid, ah.e)   // 4 参重载 o=4 → e=ah.f, f=ah.g, m=ah.e
 - `dispatchCommands` 先用 `isMap`（真实地图 id 集合，**不能用 world.getMap**——
   它对未知 id 回落到 maps[0]，会把活动 id 当地图）判定，命中则
   `pendingMaps = {map, x=e*24, y=f*24}`，下一次 r=13 生效。
+
+
+### 14.11 r=91 op=2/3：活动选项（投票/报名）
+
+- **op=2**（`ai.n(aid)` 为真、即 id≥10000）返回 `(i,j)` 选项对：
+  `i` = 选项 id，`j` = 标签；客户端把它做成窗口 164 的菜单
+  （`bi.java:6774` `a(ah)`：第一项是 `av.d(961)` 取消、id=-1）。
+- **op=3**：选中后发 `r=91&aid=&op=3&arg=<选项 id>`
+  （`bi.java:1335-1345`）；`arg<=0` = 取消项。
+- 响应 mode 3 只读 `a(i16) + d(UTF) + k(UTF)`，`k` 用标题
+  `av.d(962)="Vote"` 弹框（`bi.java:8163-8172`）。
+- 服务端：`activities.detailOf` 的 `entries` 来自内容 `options:[{id,label}]`；
+  `activities.submitOption` 记录 `player.activities[id].vote`（`arg<=0` 清空），
+  非法选项/未知活动回 `k="操作失败"` 且不写状态。

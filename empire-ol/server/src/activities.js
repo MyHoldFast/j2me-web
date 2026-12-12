@@ -417,10 +417,37 @@ export function detailOf(id) {
   }
   const a = activityDef(id);
   if (!a) return null;
+  // op=2 的 (i,j) 选项列表：客户端 cq 窗口 164 的「投票/报名」按钮
+  // （bi.java:6774 `a(ah)`：stringArray[0]=av.d(961) 取消(-1)，其余=选项标签）。
+  const options = Array.isArray(a.options) ? a.options : [];
   return {
     a: Number(a.id) & 0x7fff,
     d: a.desc || a.name || '',
     k: a.details || '',
-    entries: [],
+    entries: options.map((o, i) => ({ i: Number(o.id ?? i + 1) || 0, j: String(o.label ?? o.name ?? '') })),
   };
+}
+
+/**
+ * r=91 op=3：提交活动选项（客户端「Vote」按钮，bi.java:1335-1345 / f(s,int)）。
+ * 请求带 `&arg=<选项 id>`；arg<=0 来自列表第一项 av.d(961)（取消）。
+ * 服务端只记录选择（st.vote），并回一条消息由客户端弹框显示。
+ */
+export function submitOption(player, id, arg) {
+  const n = Number(id) || 0;
+  const def = activityDef(n);
+  if (!def) return { ok: false, reason: 'unknown_activity' };
+  const pick = Number(arg) || 0;
+  const st = box(player)[String(def.id)] || (box(player)[String(def.id)] = { state: 'available' });
+  if (pick <= 0) {
+    delete st.vote;
+    delete st.votedAt;
+    return { ok: true, cancelled: true, message: '已取消选择' };
+  }
+  const options = Array.isArray(def.options) ? def.options : [];
+  const opt = options.find((o, i) => Number(o.id ?? i + 1) === pick);
+  if (options.length && !opt) return { ok: false, reason: 'unknown_option' };
+  st.vote = pick;
+  st.votedAt = Date.now();
+  return { ok: true, vote: pick, message: `已选择：${opt ? (opt.label ?? opt.name ?? pick) : pick}` };
 }

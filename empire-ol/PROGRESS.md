@@ -345,9 +345,17 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - `test/activity-enter-map.test.js`（3 项）：r91 行字段、心跳 type4 进图 →
   r13 头 mapId/坐标、活动 id 不被误传送。
 
+### 5.29 r=91 op=2/3 活动选项（PROTOCOL.md §14.11）
+
+- op=2：返回内容 `options:[{id,label}]` 的 `(i,j)` 列表；客户端第一项自动加
+  「取消」(-1)（bi.java:6774）。
+- op=3：`&arg=<选项 id>` 提交；服务端记录 `player.activities[id].vote`，
+  arg<=0 清空；非法选项/未知活动回 `k="操作失败"` 不写状态。
+- `test/r91-options.test.js`（2 项）：mode2/mode3 逐字节对拍、提交与取消、非法选项。
+
 ### 6. 验证
 
-- server：**531 单测（530 通过 + 1 条 PG 按需跳过）**，新增
+- server：**533 单测（532 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、
