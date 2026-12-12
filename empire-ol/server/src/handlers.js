@@ -15,7 +15,7 @@ import { applyExp, expToNext } from './level.js';
 import { rollLoot } from './loot.js';
 import { unsealBytes } from './tea.js';
 import { battleSeed } from './rng.js';
-import { replayBattle, verifySettlement } from './clientReplay.js';
+import { replayBattle, verifySettlement, verifyBattleClaim } from './clientReplay.js';
 import { fighterOf } from './stats.js';
 import * as skills from './skills.js';
 import { battlePermits, battlePermitMode } from './battlePermit.js';
@@ -2002,6 +2002,10 @@ export function handleBattleEnd(params = {}) {
   // 请求里带 mgid/seed（说明是客户端结算而不是服务端回合）。
   const clientPve = !isPvp && (!serverPve || params.mgid != null || params.seed != null);
 
+  // 结算结果码（1=我方全灭、2=敌方全灭；handlers 后面还会用到 bs）
+  const bs = Number.parseInt(params.bs ?? '0', 10);
+  const victory = bs === 2;
+
   // ── 一次性战斗凭证（12-11 P0）────────────────────────────────────
   // 必须先验 permit 再 claim，避免攻击者用任意 bid 预先占掉幂等键。
   let permit = null;
@@ -2057,14 +2061,64 @@ export function handleBattleEnd(params = {}) {
     }
     permit = consumed.permit;
   }
+  // ── 客户端战斗日志（r=33 的 p，TEA 打包）──────────────────────────
+  // 证据：ai.java:2050-2095 —— p = an(("0"+seed+bZ).getBytes()) 混淆后的
+  //      ce.b(Vector)（每条 4 字节 [type][e][f][g]）。
+  // 解出来的东西就是**整场战斗的动作序列**，配上 seed 可以重放。
+  // 默认只记录不判定（真实客户端样本还没采到），EMPIRE_VERIFY_BATTLE=1 时做基础校验。
+  let battleLog = null;
+  if (params.p) {
+    const seed = params.seed ?? result?.seed ?? '0';
+    const bZ = clientSecrets.get(String(acc?.uid ?? '')) ?? params.s ?? '0';
+    const open = unsealBytes(params.p, seed, bZ);
+    if (open.valid) {
+      const decoded = decodeBattleOrders(open.bytes.toString('hex'));
+      battleLog = {
+        bytes: open.declaredLength,
+        orders: decoded.orders,
+        count: decoded.orders.length,
+      };
+
+      if (process.env.EMPIRE_VERIFY_BATTLE === '1') {
+        // 基础校验：报胜却没有攻击/技能动作，视为可疑（只记日志，不惩罚）
+        const acted = decoded.orders.some(o => o.type === 51 || o.type === 55 || o.type === 56);
+        if (bs === 2 && !acted) {
+          console.warn('[battle] suspicious victory without action:', pid, JSON.stringify(battleLog.orders));
+        }
+      }
+    } else {
+      battleLog = { decodeFailed: true, reason: open.reason };
+      if (process.env.EMPIRE_VERIFY_BATTLE === '1') {
+        console.warn('[battle] p decode failed:', pid, open.reason);
+      }
+    }
+  }
+
+  // ── 结算声明硬校验（12-13）───────────────────────────────────────
+  // 只拒「可证明不可能」的声明：血量越界、报胜却没有出手动作、
+  // （严格模式）报胜却不带战斗日志。判定放在发奖/掉落之前，所以拒绝时无副作用。
+  const claimCheck = verifyBattleClaim({
+    victory,
+    reportedHp: params.ehp,
+    orders: battleLog?.orders || [],
+    hasLog: !!(battleLog && !battleLog.decodeFailed && (battleLog.orders || []).length > 0),
+    strict: process.env.EMPIRE_VERIFY_BATTLE === '1',
+  });
+  if (!claimCheck.ok) {
+    lastBattleLog.set(pid, {
+      at: Date.now(), rejected: 'claim', reason: claimCheck.reason,
+      reportedHp: params.ehp ?? null, bs,
+      logCount: battleLog?.orders?.length ?? 0,
+    });
+    return errorResponse(33, -113, `结算声明无效(${claimCheck.reason})`);
+  }
+
   // permit/幂等都通过后才真正结束服务端战斗会话。
   const result = battles.end(pid);
   const effectiveGroupId = Number(permit?.groupId ?? params.mgid ?? result?.groupId ?? 0) || 0;
   // ★ PvE 战斗由客户端本地模拟（i() 存指令 → cr.a() 播脚本），服务端会话可能
   //   一轮都没跑。真实结果以 r=33 请求里的 bs 为准（cr.c：1=我方全灭 2=敌方全灭
   //   3=同归于尽 4=30回合 5=继续），经验/金币按怪物组定义计算。
-  const bs = Number.parseInt(params.bs ?? '0', 10);
-  const victory = bs === 2;
   let exp = result?.exp || 0;
   let gold = result?.gold || 0;
   const groups = map?.monsterGroups || [];
@@ -2131,39 +2185,6 @@ export function handleBattleEnd(params = {}) {
   }
   // 结算后轮换种子：下一场战斗换一套随机序列
   if (acc) accounts.updatePlayer(acc.id ?? pid, { battleSeed: battleSeed() });
-
-  // ── 客户端战斗日志（r=33 的 p，TEA 打包）──────────────────────────
-  // 证据：ai.java:2050-2095 —— p = an(("0"+seed+bZ).getBytes()) 混淆后的
-  //      ce.b(Vector)（每条 4 字节 [type][e][f][g]）。
-  // 解出来的东西就是**整场战斗的动作序列**，配上 seed 可以重放。
-  // 默认只记录不判定（真实客户端样本还没采到），EMPIRE_VERIFY_BATTLE=1 时做基础校验。
-  let battleLog = null;
-  if (params.p) {
-    const seed = params.seed ?? result?.seed ?? '0';
-    const bZ = clientSecrets.get(String(acc?.uid ?? '')) ?? params.s ?? '0';
-    const open = unsealBytes(params.p, seed, bZ);
-    if (open.valid) {
-      const decoded = decodeBattleOrders(open.bytes.toString('hex'));
-      battleLog = {
-        bytes: open.declaredLength,
-        orders: decoded.orders,
-        count: decoded.orders.length,
-      };
-
-      if (process.env.EMPIRE_VERIFY_BATTLE === '1') {
-        // 基础校验：报胜却没有攻击/技能动作，视为可疑（只记日志，不惩罚）
-        const acted = decoded.orders.some(o => o.type === 51 || o.type === 55 || o.type === 56);
-        if (bs === 2 && !acted) {
-          console.warn('[battle] suspicious victory without action:', pid, JSON.stringify(battleLog.orders));
-        }
-      }
-    } else {
-      battleLog = { decodeFailed: true, reason: open.reason };
-      if (process.env.EMPIRE_VERIFY_BATTLE === '1') {
-        console.warn('[battle] p decode failed:', pid, open.reason);
-      }
-    }
-  }
 
   // 有 p 或种子不符时都留一份可观测记录（排障/校验用）
   if (battleLog || seedMismatch) {

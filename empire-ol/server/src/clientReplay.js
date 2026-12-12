@@ -156,3 +156,45 @@ export function verifySettlement({ predictedHp = null, reportedHp = null, tolera
   const delta = p - r;
   return { consistent: Math.abs(delta) <= Math.max(0, Number(tolerance) || 0), delta };
 }
+
+// ── 结算声明校验（12-13 反作弊）────────────────────────────────────
+// 只做「可证明不可能」的判定，不依赖属性表复刻，因此不会误伤正常玩家。
+//
+// 证据：
+//   - 动作类战斗命令 = cr.java:500-535 的 kind 映射：
+//       51 → kind1（普通攻击）、53 → kind2、54 → kind5/6、55 → kind3（技能）、
+//       56 → kind4、58 → kind7。
+//     这些是战斗过程中必然产生的指令，其余类型（状态/血量同步等）不算「出手」。
+//   - `bs`：1=我方全灭、2=敌方全灭（胜利）、其它=中断/逃跑（handlers.js:2064-2067）。
+//   - `ehp` = 客户端自报的结束血量（ai.java:2089 `&ehp=` + `ai.g.U`）。
+export const ACTION_TYPES = Object.freeze([51, 53, 54, 55, 56, 58]);
+
+/** 日志里是否有任何「出手」动作 */
+export function hasAction(orders = []) {
+  return (orders || []).some(o => ACTION_TYPES.includes(Number(o?.type)));
+}
+
+/**
+ * 校验一条 r=33 的结算声明。
+ * @param {{victory?:boolean, reportedHp?:any, orders?:Array, hasLog?:boolean, strict?:boolean}} p
+ * @returns {{ok:boolean, reason?:string}}
+ */
+export function verifyBattleClaim({
+  victory = false, reportedHp = null, orders = [], hasLog = false, strict = false,
+} = {}) {
+  // ① 血量上界：客户端血量是 16 位属性，超过 32767 一定是伪造
+  if (reportedHp != null && reportedHp !== '' && Number.isFinite(Number(reportedHp))) {
+    const hp = Number(reportedHp);
+    if (hp < 0) return { ok: false, reason: 'hp_negative' };
+    if (hp > 32767) return { ok: false, reason: 'hp_out_of_range' };
+  }
+  if (!victory) return { ok: true };
+
+  // ② 胜利必须有出手记录：日志非空却没有任何动作类命令 → 不可能
+  if (hasLog && !hasAction(orders)) return { ok: false, reason: 'victory_without_action' };
+
+  // ③ 严格模式：胜利却不带战斗日志（自动战斗路径未验证，默认不判）
+  if (strict && !hasLog) return { ok: false, reason: 'victory_without_log' };
+
+  return { ok: true };
+}
