@@ -407,9 +407,16 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - `test/r45-mercenary.test.js`（4 项）：空列表、构造行 30+ 字段全对齐、
   handleMercenary 真实链路、bvEntity 尾部计数。
 
+### 5.36 r=43 宠物/角色详情逐字节复核（PROTOCOL.md §25）
+
+- 复刻 ai.a(dis,true,false) @3632-3712 的完整字段（含 al/am/an 静态读取、
+  bz 高低字节、aq[4]、技能向量 u8 n + n×(u8+bz)）。
+- `test/r43-pet-detail.test.js`（3 项）：构造实体全字段落位、id<=0 的 null 分支、
+  handlePetDetail 真实链路；全部 consumed===total。
+
 ### 6. 验证
 
-- server：**549 单测（548 通过 + 1 条 PG 按需跳过）**，新增
+- server：**552 单测（551 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、

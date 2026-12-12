@@ -1620,3 +1620,32 @@ p(i16) m(u8) q(u8) r(i16) s(u8) t(u8) u(i16) v(u8)`。
 
 `test/r45-mercenary.test.js` 复刻 `ai.e` + `ai.q` 的完整读取（含 bz[]/aq[] 尾部），
 用构造行验证 30+ 个字段逐一落位，并要求 `consumed === total`。
+
+
+## 二十五、r=43 宠物/角色详情的完整字段（12-13 逐字节复核）
+
+### 25.1 报文（ai.a(dis,true,false) @ ai.java:3632-3712）
+
+```
+[u8 43][i16 status]
+i32 id(<=0 → 客户端返回 null)
+UTF name, u8 bzLow, u8 bzHigh, u8 aI, u8 bw(等级), UTF aJ
+i32 W X, i16 as aK, u8 j, i32 b k l
+i16 N O S R Q P
+u8 aL aM aN aO aP aQ
+i16 aT aU aV aZ aY aX aW
+i32 c e g d f h
+UTF al am an          ← 读到 ai 的静态字段（顺序仍要消费）
+u8 aR aS, i32 U, i16 V, i16 aq[4]
+技能：u8 n + n×(u8 w + bzRecord（ai.q @3541）)
+```
+
+注意 `bz = (bzHigh<<8)|bzLow`（先读低字节再读高字节）。
+
+### 25.2 服务端
+
+`protocol.bvDetailEntity` 与上表逐字段一致；`petDetailResponse` = `[43][i16 0]` + 该实体。
+服务端暂不挂宠物技能，`u8 n=0`（客户端不入循环）。
+
+`test/r43-pet-detail.test.js` 用构造实体验证全部字段落位与 `consumed===total`，
+并覆盖 id<=0 的 null 分支与 `handlePetDetail` 真实链路。
