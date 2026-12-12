@@ -400,9 +400,16 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - `test/war-report.test.js`（3 项）：无战争空列表、有战争两行（国库/兵力）、
   mode2/3 空列表且字节消费完；`loot.test.js` 改为断言 r=27 不再出现掉落名。
 
+### 5.35 r=45 完整 bv 行逐字节复核（PROTOCOL.md §24）
+
+- 复刻 ai.e @2262-2340 的完整 bv 读取（bk..ak、丢弃 i32、bz[]=ai.q 技能记录、aq[]），
+  与 protocol.bvEntity 逐项对比一致；尾部两个 0 计数不会让客户端 EOF。
+- `test/r45-mercenary.test.js`（4 项）：空列表、构造行 30+ 字段全对齐、
+  handleMercenary 真实链路、bvEntity 尾部计数。
+
 ### 6. 验证
 
-- server：**545 单测（544 通过 + 1 条 PG 按需跳过）**，新增
+- server：**549 单测（548 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、
