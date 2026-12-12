@@ -1,6 +1,6 @@
 // 协议 handler 实现。每个 handler 的证据写在注释里，指向 decompiled/*.java 行号。
 // 原则：只返回源码证据支持的字节结构，不猜字段值。
-import { loginResponse, stringTableResponse, ok, i16, utf, u8, i32, playerEntity, pListResponse, loginFullResponse, npcEntity, heartbeatResponse, coScene, resourceSegment, propSegment, bxListResponse, bxNameListResponse, inventorySegment, taskListResponse, beListResponse, battleReportResponse, list23Response, list24Response, mailListResponse, mailDetailResponse, bvListResponse, simplePlayerListResponse, searchListResponse, playerDetailListResponse, nationMemberResponse, confirmResponse, equipmentListResponse, profileResponse, warehouseResponse, skillListResponse, combatCommandResponse, itemOpResponse, shopListResponse, shopFarmResponse, nationTextResponse, nationInfoResponse, attributeListResponse, textMessageResponse, moveAckResponse, merchantListResponse, petDetailResponse, skillDetailResponse, itemDetailResponse, commandResultResponse, auctionListResponse, gemListResponse, shopEnterResponse, shopLeaveResponse, mapUpdateResponse, itemUseResponse, skillOpResponse, rankPairListResponse, arenaInfoResponse, arenaDetailResponse, rankListResponse, battleActionResponse, zoneLoginResponse, removePlayerResponse, captchaResponse, skillInfoResponse, sessionCheckResponse, battleStartResponse, versionCheckResponse, accountOpResponse, mapSwitchResponse, marriageBriefResponse, marriageInfoResponse, marriageListResponse, cfListResponse, battleEndResponse, baSegment, monsterGroupsSegment, monsterDefsSegment, battleBvEntity, mapTickBattleResponse, mapTickEmptyResponse, heartbeatBattleResponse, packText, questFlagSegment, questListSegment } from './protocol.js';
+import { loginResponse, stringTableResponse, ok, i16, utf, u8, i32, playerEntity, pListResponse, loginFullResponse, npcEntity, heartbeatResponse, coScene, resourceSegment, propSegment, bxListResponse, bxNameListResponse, inventorySegment, taskListResponse, beListResponse, battleReportResponse, list23Response, list24Response, mailListResponse, mailDetailResponse, bvListResponse, simplePlayerListResponse, searchListResponse, playerDetailListResponse, nationMemberResponse, confirmResponse, equipmentListResponse, profileResponse, warehouseResponse, skillListResponse, combatCommandResponse, itemOpResponse, shopListResponse, shopFarmResponse, nationTextResponse, nationInfoResponse, attributeListResponse, textMessageResponse, moveAckResponse, merchantListResponse, petDetailResponse, skillDetailResponse, itemDetailResponse, commandResultResponse, auctionListResponse, gemListResponse, shopEnterResponse, shopLeaveResponse, mapUpdateResponse, itemUseResponse, skillOpResponse, rankPairListResponse, arenaInfoResponse, arenaDetailResponse, rankListResponse, battleActionResponse, zoneLoginResponse, removePlayerResponse, captchaResponse, skillInfoResponse, sessionCheckResponse, battleStartResponse, versionCheckResponse, accountOpResponse, mapSwitchResponse, marriageBriefResponse, marriageInfoResponse, marriageListResponse, cfListResponse, battleEndResponse, baSegment, monsterGroupsSegment, monsterDefsSegment, battleBvEntity, mapTickBattleResponse, mapTickEmptyResponse, heartbeatBattleResponse, packText, questFlagSegment, questListSegment, missionSegment, ceMissionCommand, ceHandshakeCommand, heartbeatCommands } from './protocol.js';
 import gameStrings from './game-strings.json' with { type: 'json' };
 import { branding, applyBrandText } from './branding.js';
 import { AccountStore } from './accounts.js';
@@ -480,6 +480,11 @@ function noteBattleHandshake(pid, mapId, commands = []) {
   return req;
 }
 
+/** 待下发的任务状态命令（ce type12/e=82），一次性消费后夹进心跳命令块。 */
+function missionChunks(pid) {
+  return push.drainMissions(pid).map(x => ceMissionCommand(pid, x.questId, x.mask));
+}
+
 export function handleHeartbeat(params = {}) {
   // ── 竞技场配对：心跳里**不能**推 head=35（12-13 回归调研修正）────────
   // ★ 证据：r=12 的响应解析器是 ai.k(byte[]) @ ai.java:4432，第一行
@@ -603,14 +608,18 @@ export function handleHeartbeat(params = {}) {
       const i = Number(req.fields?.i ?? 0);
       const owner = Number(req.l ?? pid ?? 1) || 1;
       const m = Number(req.fields?.m ?? 0) | 0;
-      if (i > 0) return heartbeatBattleResponse(Date.now() & 0x7fffffff, owner, i, 2, m);
-      if (i === -5) return heartbeatBattleResponse(Date.now() & 0x7fffffff, owner, -5, 0, m);
+      const extra = missionChunks(pid);
+      const tick = Date.now() & 0x7fffffff;
+      if (i > 0) return heartbeatCommands(tick, [ceHandshakeCommand(owner, i, 2, m), ...extra]);
+      if (i === -5) return heartbeatCommands(tick, [ceHandshakeCommand(owner, -5, 0, m), ...extra]);
     }
   }
   // 会话位置由 recordPosition 按 pid 维护，这里不再用全局 spawn 覆盖，
   // 否则多客户端会互相“拽位”。
 
-  return heartbeatResponse(Date.now() & 0x7fffffff);
+  // ★ 任务状态镜像：ce type12/e=82（客户端 az.a(mask,id)，ce.java:1163）
+  //   必须夹在心跳命令块里下发，且 head 仍为 12（ai.k @ ai.java:4438）。
+  return heartbeatCommands(Date.now() & 0x7fffffff, missionChunks(pid));
 }
 
 // 地图数据（r=13，响应类型 13，解析 ai.n(byte[]) @ ai.java:5068）
@@ -850,7 +859,18 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
       ];
       return bas.length ? baSegment(bas) : i16(0);
     }
-    case 'ba2': return i16(0);                         // bit14 对话表（暂空）
+    case 'ba2': {
+      // ★ value 16384 = ba.a(dis, mask=2)：**任务定义表**（不是空对话表）。
+      //   客户端 `ai.a(az)` 把 def 注册进 ai.bH，并 addElement 进 ba.c 当菜单数据源
+      //   （ba.java:236-243）。缺这段，`az.a(2,id)` 的接任务分支拿不到 def → return -3。
+      const m = world.getMap(mapId);
+      const ents = [];
+      for (const b of m?.bas || []) {
+        const rows = (b.questIds || []).map(id => quests.questDef(id)).filter(Boolean);
+        if (rows.length) ents.push({ id: Number(b.id) || 0, quests: rows });
+      }
+      return missionSegment(ents);
+    }
     case 'tex': return u8(0);                          // ai.f → null → bi.a null 保护
     case 'inventory': {
       // ★ 修正（12-05）：背包是 flag **16（bit4）**，不是 65536。
@@ -1284,6 +1304,32 @@ export function handleInventory(params) {
     if (acc) return beListResponse(mailbox.protocolRows(acc));
     const rows = (m?.listItems || []).map(it => ({ a: it.a, c: it.c, b: it.b }));
     return beListResponse(rows);
+  }
+  // 背包窗：数据源从「地图静态 cfItems」改成**玩家真实背包**。
+  // 行格式 cfListResponse 本就与 ai.b(dis,Vector) @2631 的 cf 读取顺序一致
+  // （[i32 a][i32 b][utf c][utf e][utf f][i32 l..q][i32 h][i16 k][u8 s]
+  //   [i64 丢弃][i64 r][u8 有物品? + bu]）。
+  // 字段语义在客户端渲染层（bi.d(Vector) @9929）未逐一核实，这里只写
+  // **确定**的三项：a=背包行 uid、b=defId、c=名字；h=数量，其余 0。
+  const pid = String(params.pid ?? '0');
+  const acc = pid ? accounts.findPlayer(pid) : null;
+  if (acc) {
+    const rows = (acc.bag || []).map(it => {
+      // 目录优先（服务端启动时 bootstrapContent 注入），单测/无内容包时回退地图清单
+      const def = items.catalogDef(it.defId)
+        || (m?.inventory || []).find(d => Number(d.id) === Number(it.defId))
+        || {};
+      return {
+        a: Number(it.uid) || 0,
+        b: Number(it.defId) || 0,
+        c: def.name ?? `物品#${it.defId}`,
+        e: def.desc ?? '',
+        f: '',
+        h: Number(it.count) || 1,
+        l: 0, m: 0, n: 0, o: 0, p: 0, q: 0, k: 0, s: 0,
+      };
+    });
+    return cfListResponse(rows);
   }
   return cfListResponse(m?.cfItems || []);
 }

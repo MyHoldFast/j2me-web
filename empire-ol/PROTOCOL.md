@@ -668,3 +668,80 @@ NPC 从来不需要单独段位：它就是 bit13 的 `ba` 实体（`kind=0`）�
    需要先核实 `bp.a(bp,ba,az,byte)`（bp.java:941-960）生成的节点被选中后发哪条请求。
 2. r91 活动窗 + `chat:pm` 引导（已可用，但不是原生任务窗）。
 3. `xalter_guide_missionid`（bi.java:19243）改的是引导指针 `ai.bi/bk/bj`，不是接取。
+
+## 十四、接任务的原生入口（12-13 收尾，已打通）
+
+任务闭环由**三件套**组成，缺一不可：
+
+### 14.1 定义下发：bit14（value 16384）
+
+`ai.n case 16384` → `ba.a(dis, mask=2)`：`[i16 实体数]` + 每实体 `[i16 bk][u8 n]` + n×**az 全量**。
+`ba.java:236-243` 会 `ai.a(az3)` **注册进 `ai.bH`**，并 `ba3.c.addElement(az3)` 当菜单数据源。
+不注册就拿不到 def，`az.a(2,id)` 直接 `return -3`。
+
+az 全量字段序（az.java:304-410，`bl=false`）：
+```
+i16 a, utf b, utf c,
+i8 d,e, i32 f, i16 g, i8 h,i, i32 j, i16 k, i8 l,m, i32 n, i16 o,
+i32 p, utf q, i8 r,s, i32 t, utf u, i8 v,w, i32 x, utf y, i8 z,A,
+i32 B, utf al, i8 C, i32 D, utf am, i8 E, i32 F, utf an, i8 G, i32 H, utf ao, i8 I,
+i16 J,K,L, utf M,N,O,P,Q, bool R,S,T,U,
+i16 V, utf W,X, i8 Y,Z, i16 aa, utf ab, i8 ac,ad, bool ae,
+i16 ap, i8,i8, i16 aq, i16 ah, i16 ai,
+i32 af, ag, ar, as, at, au
+```
+
+### 14.2 状态迁移：心跳命令块里的 `ce type12 / e=82`
+
+`ce.java:1155-1166`（`case 12`）：`if (e == 82) az.a((byte)m, i)`。
+12 字节布局（`ce.b(byte[])` 的 `case 12`，ce.java:2206-2212）：
+
+```
+[0]     = 12 (type)
+[1..4]  = l   (i32)  目标实体，ai.f(l) 必须非空 → 填玩家自己 pid
+[5..8]  = m   (i32)  mask
+[9]     = e   (u8)   82
+[10..11]= i   (i16)  任务 id
+```
+
+mask（az.java:350-400）：`bit0(1)` 清已接、**`bit1(2)` 接任务**、`bit2(4)` 清完成、**`bit3(8)` 完成/交付**。
+接任务分支会自己把 def 放进 `aj`（10 槽上限）、置位、`ai.E(1)` 刷新 UI；完成分支 `ai.E(2)`。
+
+★ 命令必须夹在 r=12 响应的命令块里（`[i16 blobLen]` + `[u8 块长度][12B…]`），head 仍是 12。
+服务端实现：`protocol.ceMissionCommand()` + `heartbeatCommands()`；`quests.accept/claim` 成功后
+`push.mission(pid, id, 2|8)`，下一次心跳下发（一次性、每 pid 上限 16）。
+
+### 14.3 状态回读：bit2（ak）/ bit3（aj）
+
+见 §13。客户端接取后自己置位；服务端仍是权威，两端靠这两段对齐。
+
+**结论**：`options.p` 不需要放任务 id——任务走 bit14 定义 + type12 命令，`options` 只服务进战。
+
+## 十五、r20 背包窗（12-13 收尾）
+
+`bi.b case 20`（bi.java:7229）：`ai.bg == 100` → 邮件（be 列表，`ai.x`）；
+否则 → `ai.w(byte[],Vector)` @ ai.java:4568 → `[u8 head][i16 status][cf 行]` → `bi.d(vector)` 开窗。
+
+cf 行（ai.java:2631-2662）：
+```
+i32 a, i32 b, utf c, utf e, utf f,
+i32 l, m, n, o, p, q, i32 h, i16 k, u8 s,
+i64（读掉）, i64 r,
+u8 有物品? → 非 0 再跟一个 bu（ai.b(dis)）
+```
+服务端数据源已从「地图静态 `cfItems`」改为**玩家真实背包**：
+`a`=背包行 uid、`b`=defId、`c`=名字、`e`=描述、`h`=数量，其余 0。
+渲染层（`bi.d` @9929 / `bi.z()`）对 `l..q/k/s` 的用法未逐一核实，所以不给猜测值。
+
+## 十六、三币种：已知证据与缺口（未交付）
+
+- 客户端三币种就是 `bv` 的 **attr 15/16/17**（`bv.J/K/L`），attr **109 → `bv.M`**
+  （`bv.a(byte attr, int delta)` @ bv.java:1168-1200，可见值按 `(byte)` 截断后回绕保护）。
+- 本地扣费发生在 type15 分支：`ce.java:1280-1299` 直接 `playerBv.a((byte)15/16/17/109, -cost*n)`，
+  即**客户端先扣**，服务端账本若不同步就必然回跳。
+- 缺口（必须先确认再动）：
+  1. 服务端 → 客户端的**货币增量通道**。`ce type12` 的 `e=99` 分支调用 `ai.a(entity, i, m)`
+     （ce.java:1160-1164），`ai.a(bx,int,int)` 的具体实现尚未定位，是否就是 `bv.a(attr,delta)` 待证。
+  2. 兑换命令 `xexchangemoney*` 的参数布局：客户端里没有字面量（来自 t4/t5 字符串表），
+     需要先 dump 字符串表或用抓包确认参数顺序。
+- 结论：**本轮不做三币种**，避免出现「服务端有账本、客户端显示对不上」的第三种状态。

@@ -73,26 +73,49 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
   也就是说**在地图上根本不可交互**（bit13 才是实体段）。
 - 对拍测试 `test/quest-protocol.test.js`（5 项）：位图打包不串扰、az 轻格式字节恰好消费完、
   10 槽上限、接任务后 r13 bit2/bit3 真下发。
-- 仍差最后一环：`options.p` 被 `ai.C(怪物组)` 占用，「接任务」得走 bit14 的 `ba.c`（az 全量格式），
-  需要先核实 `bp.a(bp,ba,az,byte)`（bp.java:941-960）生成的节点选中后发哪条请求。
+
+**接任务最后一环也打通了**（PROTOCOL.md §14）：
+- 定义下发：`bit14` → `ba.a(dis,2)`，客户端 `ai.a(az)` 注册进 `ai.bH` + `ba.c` 当菜单源
+  （ba.java:236-243）。不注册的话 `az.a(2,id)` 直接 `return -3`。新增 `missionSegment()`（az 全量）。
+- 状态迁移：`ce type12 / e=82` → `az.a((byte)m, i)`（ce.java:1155-1166），
+  12 字节布局 `[0]=12 [1..4]=l [5..8]=m(mask) [9]=e [10..11]=i`（ce.java:2206-2212）；
+  `mask=2` 接任务（客户端自己放进 `aj`、置位、刷新）、`mask=8` 完成/交付。
+  新增 `ceMissionCommand()` + `heartbeatCommands()`；`quests.accept/claim` 成功后
+  `push.mission(pid,id,2|8)`，心跳命令块一次性下发（head 仍 12）。
+- 于是 `options.p` 不必再被任务占用——`options` 只服务进战，任务走「bit14 定义 + type12 命令」。
+- `test/mission-accept.test.js`（6 项）：12 字节布局、az 全量逐字节对拍、按 NPC 分组、
+  接取/交付命令真出现在心跳里且不重复、bit14 真下发。
+
+### 5.5 r20 背包窗数据源（PROTOCOL.md §15）
+
+`bi.b case 20` 非 100 分支 → `ai.w` → `ai.b(dis,Vector)` 的 **cf 行**（ai.java:2631-2662）。
+布局本来就是对的（`cfListResponse`），坏在数据源：一直返回地图静态 `cfItems`，
+玩家捡到的东西在背包窗里看不到。现在改成**玩家真实背包**
+（`a`=行 uid、`b`=defId、`c`=名字、`e`=描述、`h`=数量，其余 0；`l..q/k/s` 的渲染语义未核实不猜）。
+`test/bag-window.test.js`（3 项）：cf 行逐字节对拍、真实背包替代静态清单、空背包不打不开窗。
 
 ### 6. 验证
 
-- server：**445 单测（444 通过 + 1 条 PG 按需跳过）**，新增
+- server：**454 单测（453 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、
   `test/quest-protocol.test.js`（5 项：ak 位图不串扰、az 轻格式字节恰好消费完、
-  10 槽上限、接任务后 bit2/bit3 真下发）。
+  10 槽上限、接任务后 bit2/bit3 真下发）、`test/mission-accept.test.js`（6 项：ce12 布局、
+  az 全量对拍、bit14 定义下发、接取/交付命令进心跳）、
+  `test/bag-window.test.js`（3 项：cf 行对拍、真实背包、空背包）。
 - `tools/verify-http-flow.mjs` 增加聊天编码 + 竞技场 head 两组断言，全部通过；
   `verify-ws-flow.mjs` 全通；studio typecheck + 21 测试通过；`content:check` 通过。
 
 ### 7. 仍未闭环
 
-- 任务承接还没有客户端入口（`p` 被怪物组占用）：需要走 `ba.c`（bit14 的 az 交互表）
-  或 r91/r107 + `chat:pm` 引导，二选一后再实现。
-- 背包窗数据源（`r20` 非 100 分支返回静态 `cfItems`）与三币种账本。
+- **三币种账本（本轮明确不做，原因见 PROTOCOL.md §16）**：已知客户端三币种 = `bv` 的
+  attr 15/16/17（`bv.J/K/L`）、109 → `bv.M`，且 type15 分支在本地先扣（ce.java:1280-1299）。
+  缺两块证据：① 服务端→客户端的货币增量通道（`ce type12` 的 `e=99` → `ai.a(entity,i,m)`，
+  该函数实现未定位）；② `xexchangemoney*` 的参数布局（客户端里没有字面量，来自 t4/t5 字符串表）。
+  硬做只会产生「服务端有账本、客户端显示对不上」的第三种坏状态。
 - `bi.a(short)` 代号表只核实了常用一部分（23/25/26/36/37/42 未展开），用前需自读。
+- 背包窗 `l..q/k/s` 的渲染语义未核实（名字/数量已对，属性列仍为 0）。
 - PvE 反作弊仍只记录；断线重连/多实例 Redis/支付/运行时 i18n 未做。
 
 ## 上一版（2026-12-13 回归调研：修掉两个「假接通」）
