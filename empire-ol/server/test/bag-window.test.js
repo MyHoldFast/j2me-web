@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cfListResponse } from '../src/protocol.js';
-import { accounts, handleInventory, handleMap, playerFor } from '../src/handlers.js';
+import { accounts, handleInventory, handleMap, handleHeartbeat, playerFor } from '../src/handlers.js';
 import { world } from '../src/world.js';
 import * as items from '../src/items.js';
 import * as push from '../src/push.js';
@@ -98,6 +98,9 @@ test('r20 背包窗下发的是玩家真实背包，不是地图静态 cfItems',
   assert.equal(gem.c, '红宝石', '名字来自目录，不是空串');
   assert.equal(gem.h, 2, '数量写在 i32 h');
   assert.equal(potion.h, 5);
+  // 状态位 s：0 会被渲染成 "(Unread)"，普通物品必须是 1（bi.z() + 字符串 572-574）
+  assert.equal(gem.s, 1, '普通物品 s=1（无状态后缀）');
+  assert.ok(gem.r > 0n, 'r 是获得时间 ms（客户端渲染成 月/日 时:分）');
 
   // 地图静态 cfItems 里不该出现我们造的两件物品
   const statics = (map?.cfItems || []).length;
@@ -144,4 +147,57 @@ test('同一 defId 多次扣减合并成一条；正增量被拒绝', () => {
   while ((idx = buf.indexOf(needle, idx)) !== -1) { hits += 1; idx += needle.length; }
   assert.equal(hits, 1, '同周期应合并为一条');
   assert.ok(buf.includes(packText('xalter_bag_change 20001 -3')), '合并后总量 -3');
+});
+
+// ── 背包新增增量：ce type14 / e=1（ce.java:1484-1560）──────────────
+
+/** 从心跳命令块解出 12B 命令 */
+function cmdsOf(buf) {
+  assert.equal(buf[0], 12);
+  let p = 1;
+  p += 4;                                   // tick
+  p += 2;                                   // 实体数
+  const total = buf.readInt16BE(p); p += 2;
+  const out = [];
+  while (p < 9 + total) {
+    const len = buf.readUInt8(p);           // [u8 块长度]
+    const body = p + 1;                     // 块内容紧跟长度字节
+    for (let off = 0; off + 12 <= len; off += 12) {
+      const c = buf.subarray(body + off, body + off + 12);
+      out.push({ type: c[0], l: c.readInt32BE(1), m: c.readInt32BE(5), e: c.readUInt8(9), f: c.readInt8(10), g: c.readUInt8(11) });
+    }
+    p = body + len;
+  }
+  return out;
+}
+
+test('获得物品会下发 ce type14/e=1（m=defId, f=数量）', () => {
+  const a = newPlayer('bag-add');
+  handleMap({ pid: a.pid, map: String(map.id) });
+  push.clearBagAdds(a.pid);
+  push.clearMissions(a.pid);
+
+  items.addItem(a.player, 513, 2);
+  accounts.updatePlayer(a.pid, { bag: a.player.bag });
+
+  const cmds = cmdsOf(handleHeartbeat({ pid: a.pid, map: String(map.id) }));
+  const hit = cmds.find(c => c.type === 14 && c.e === 1 && c.m === 513);
+  assert.ok(hit, `应有 type14/e=1 加物品命令：${JSON.stringify(cmds)}`);
+  assert.equal(hit.f, 2, 'f = 数量');
+  assert.equal(hit.l, Number(a.pid), 'l = 玩家实体');
+});
+
+test('同 defId 叠加合并；超过 127 自动拆条', () => {
+  const a = newPlayer('bag-add-merge');
+  handleMap({ pid: a.pid, map: String(map.id) });
+  push.clearBagAdds(a.pid); push.clearMissions(a.pid);
+
+  items.addItem(a.player, 20001, 100);
+  items.addItem(a.player, 20001, 60);
+  accounts.updatePlayer(a.pid, { bag: a.player.bag });
+
+  const cmds = cmdsOf(handleHeartbeat({ pid: a.pid, map: String(map.id) }))
+    .filter(c => c.type === 14 && c.e === 1 && c.m === 20001);
+  assert.equal(cmds.length, 2, '160 应拆成两条（127 + 33）');
+  assert.deepEqual(cmds.map(c => c.f).sort((x, y) => y - x), [127, 33]);
 });

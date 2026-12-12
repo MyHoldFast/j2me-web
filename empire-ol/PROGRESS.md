@@ -116,9 +116,17 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - **背包增量**：`xalter_bag_change <defId> <负增量>`（bi.java:19526-19530 → am.a），
   `items.removeItem()` 自动镜像；只支持负增量，新增物品仍走 bit4 整段。
 
+### 5.8 背包窗显示修正 + 新增物品增量（PROTOCOL.md §15.1–15.2）
+
+- `bi.z()`（背包窗渲染）读 `cf.s` 当状态位：**0=Unread**、2=已接收、3=已删除、4=已拒收
+  → 我们一直传 0，所以**每件物品都带 "(Unread)"**；`cf.r` 是获得时间，传 0 显示 1970。
+  现在 `items.addItem` 记 `at`，`cfListResponse` 写 i64 时间，`s` 固定 1。
+- `ce type14 / e=1` 是**加物品**的增量命令（`f>0 → am.a(itemDef,count)`，f 是 i8），
+  与只能扣的 `xalter_bag_change` 互补；`items.addItem` 自动排队，按 127 拆条、按 defId 合并。
+
 ### 6. 验证
 
-- server：**468 单测（467 通过 + 1 条 PG 按需跳过）**，新增
+- server：**470 单测（469 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、

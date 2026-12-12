@@ -190,6 +190,37 @@ export function clearProgress(pid) {
   if (pid == null) return progress.clear();
   return progress.delete(pidKey(pid));
 }
+// ── 背包新增（ce type14 / e=1）──────────────────────────────────
+// 证据：ce.java:1484-1560 子命令 1/12 的 `f>0 → am.a(itemDef,count)`。
+// 与 xalter_bag_change 互补：那条只能扣，这条只能加。
+const bagAdds = new Map();                 // pid -> Map(defId -> 累计数量)
+
+export function bagAdd(pid, defId, count) {
+  const k = pidKey(pid);
+  const id = Number(defId) | 0;
+  const n = Math.max(0, Math.trunc(Number(count) || 0));
+  if (!k || k === '0' || !id || !n) return false;
+  const m = bagAdds.get(k) || new Map();
+  m.set(id, (m.get(id) || 0) + n);
+  // 单人单周期最多 24 种物品，超出丢最旧（避免一次发几十件把心跳撑大）
+  if (m.size > 24) { const first = m.keys().next().value; if (first != null) m.delete(first); }
+  bagAdds.set(k, m);
+  return true;
+}
+
+export function drainBagAdds(pid) {
+  const k = pidKey(pid);
+  const m = bagAdds.get(k);
+  if (!m?.size) return [];
+  bagAdds.delete(k);
+  return [...m.entries()].map(([defId, count]) => ({ defId, count }));
+}
+
+export function clearBagAdds(pid) {
+  if (pid == null) return bagAdds.clear();
+  return bagAdds.delete(pidKey(pid));
+}
+
 // ── 背包槽增量（xalter_bag_change）────────────────────────────────
 // 证据：bi.java:19526-19530 `xalter_bag_change <defId> <delta>` →
 //   `if (delta < 0) ai.g.bN.a(defId, -delta)` → `am.a(int defId, int count)` @ am.java:262-287：

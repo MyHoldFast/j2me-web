@@ -60,7 +60,7 @@ function parseAzFull(dis) {
 /** ce.b(byte[12]) 的 case 12 复刻 */
 function parseCe12(chunk) {
   assert.equal(chunk.length, 12, '一条 ce 命令必须恰好 12 字节');
-  assert.equal(chunk[0], 12);
+  // 命令块里可能混着多种 type（12 任务 / 14 背包 / 50 进场），这里只解析不挑类型
   return {
     type: chunk[0],
     l: chunk.readInt32BE(1),

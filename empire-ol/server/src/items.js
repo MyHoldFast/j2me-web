@@ -194,9 +194,12 @@ export function addItem(player, defId, count = 1, opts = {}) {
   const row = player.bag.find(x => sameDef(x, id) && Boolean(x.bound) === bound);
   if (row) {
     row.count = (Number(row.count) || 0) + n;
+    try { push.bagAdd(player.id, id, Math.min(127, n)); } catch { /* 忽略 */ }
     if (row.bound === undefined) row.bound = bound;
   } else {
-    player.bag.push({ uid: nextUid(), defId: id, count: n, bound });
+    player.bag.push({ uid: nextUid(), defId: id, count: n, bound, at: Date.now() });
+    // 新获得的物品用 ce type14/e=1 增量推给客户端（f 是 i8，最多 127/条）
+    try { push.bagAdd(player.id, id, Math.min(127, n)); } catch { /* 忽略 */ }
   }
   return player.bag.find(x => sameDef(x, id) && Boolean(x.bound) === bound);
 }

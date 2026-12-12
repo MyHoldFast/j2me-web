@@ -9,6 +9,7 @@ import { sessionBindings } from '../src/sessionBinding.js';
 import { assertEnvelope, assertSegmentOrder, minimalOk, withValidation } from '../src/validate.js';
 import { register, handle, setFallback } from '../src/router.js';
 import { handleHeartbeat, accounts, playerFor } from '../src/handlers.js';
+import * as push from '../src/push.js';
 
 const fakeAccounts = {
   players: new Map([
@@ -139,6 +140,13 @@ test('段顺序断言：r13 段位必须严格升序', () => {
 test('r=12 心跳必须保留命令队列回执（不能拆成纯 ping/pong）', () => {
   const p = accounts.createPlayer(`hb-${Date.now()}`, '心跳甲');
   playerFor(p.player.id, { inventory: [], equipment: [] });
+  // 建角可能排了背包/任务推送，先清干净，才能只比「命令队列回执」的差异
+  push.clear(String(p.player.id));
+  push.clearBagAdds(String(p.player.id));
+  push.clearBag(String(p.player.id));
+  push.clearMoney(String(p.player.id));
+  push.clearMissions(String(p.player.id));
+  push.clearProgress(String(p.player.id));
 
   const empty = handleHeartbeat({ r: '12', pid: p.player.id, map: '1', d: '' });
   const withQueue = handleHeartbeat({ r: '12', pid: p.player.id, map: '1', d: '0000004532FFFFFFFF00FFFB' });
