@@ -594,7 +594,24 @@ i16 条数
 | 47 / 48 / 51 | 客户端自发 `xwedding_ready` / `xwedding_candy` / `xwedding_restart` |
 | 49 | **家园仓库窗**（win 221，菜单：Browse/Upgrade home warehouse） |
 | 50 | **温泉窗**（win 223，菜单：Upgrade Home Spa / Get spa items） |
-| 其它 | 兜底 `MainMidlet.c.a(t)`；未展开核实的代号（23/25/26/36/37/42/33…）用前必须自己读一遍 |
+| 23 | 开 **类型 61** 的列表窗，条目 = `av.aq`（7 项拍卖标签：我的寄售/寄售物品/我的订单/已购/代购/补给/最新成交，字符串 816-822） |
+| 25 | `bi.a(0, (byte)0)`（某列表请求） |
+| 26 | `ai.d(-1,(byte)0)` 请求 → 状态 91 |
+| 27 / 28 | `ce.b(30,0,pid,4)` + `ai.c(s2, ce.a(true))` → 状态 97 |
+| 33 / 34 | 开 `w`(win 133) / `cc`(win 134) |
+| 36 | `this.C()`（内部刷新） |
+| 37 | 开 `bd` 窗口 |
+| 42 | `this.r(0)` |
+| 3999 | `ai.K()` 门禁 + `ai.q(3)` 请求 → 状态 42 |
+| 其它 | 兜底 `MainMidlet.c.a(t)`；未核实的代号用前必须自己读一遍 |
+
+★ **代号 23 是「半残」入口**：窗口类型是 **61**，而 `case 61` 的点击处理器
+（bi.java:12268 → `bi.a(s,String,int)` @13064）是按**主菜单标签**分派的
+（`"Home"` / `av.d(0)` / `av.d(2)` / `av.d(782)` …），`av.aq` 的拍卖标签在里面没有分支。
+也就是说：**挂上 23 会打开一个点不动的拍卖列表**。拍卖要走已验证的通道
+（`/api/auction`、r=95 列表、`xalteropenmail` 通知），不要指望这个代号。
+代号 32 用的是 `av.ar` = [See fighting, Information base]（字符串 916/917），
+窗口同理需要确认点击分支，用前先读。
 
 → 服务端把 NPC 的 `windows: [{name, code}]` 写进 extra 组，就能让老客户端打开这些**内置窗口**，
 不用新造 UI。r20 内容里已给守林人配了 `attackGroupIds`，内置图配了 `野猪林·挑战`。
