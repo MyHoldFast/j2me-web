@@ -85,9 +85,11 @@ test('handleMap 头部与 flags 正确（必须含 bit 256 才能让 ai.n 返回
   assert.equal(b.readInt32BE(1), 0);        // n2 版本
   assert.equal(b.readInt32BE(5), 1);        // n3 mapId
   // 12-11：bit13(ba 怪物) + bit16(怪物组) + bit17(怪物定义) 必须三件套一起下发
-  const expectedFlags = 2 | 8 | 16 | 256 | 2048 | 8192 | 0x10000 | 0x20000 | 0x100000 | 524288;
+  // 12-13：追加 value 4（az.ak 任务状态位图）——不整块下发，客户端会留着上次的位
+  const expectedFlags = 2 | 4 | 8 | 16 | 256 | 2048 | 8192 | 0x10000 | 0x20000 | 0x100000 | 524288;
   assert.equal(b.readInt32BE(29), expectedFlags);
-  assert.ok(b.length > 33);                 // 含玩家实体 + NPC
+  assert.ok(b.length > 33);                 // 含玩家实体 + ba 物件
+  // NPC 只来自 bit13 的 ba 实体（bit3 是已接任务列表，不是 NPC 列表）
   assert.ok(b.includes(Buffer.from('商人')));
   // 末段：bit20 资源段（服务端下发 PNG 贴图）— 含资源计数字节
   assert.ok(b.length > 500, '应含服务端下发的 PNG 资源');
@@ -1402,16 +1404,30 @@ test('r13 背包用 bit4，属性表用 bit16，且段按 bit 升序', () => {
   const flags = b.readInt32BE(29);
   assert.ok(flags & 16, '必须包含 bit4（flag=16 背包）');
   assert.ok(flags & 0x10000, '包含 bit16（flag=65536 空属性表）');
+  assert.ok(flags & 4, 'BASE 必须带 value 4（az.ak 任务状态位图，ai.java:5195）');
 
-  // 按客户端顺序走：bit1 player → bit3 npc → bit4 inventory
+  // 按客户端 ai.n 的升序走：
+  //   bit1 player → bit2 questflags(1000B) → bit3 quests(u8 条数 + az 轻格式×N) → bit4 inventory
   let p = 33;
   p += 4 + 12 + 4 + 2 + 2 + 2 + 1 + 20 + 4 + 8 + 4 + 1 + 16 + 1 + 8 + 1 + 8 + 3 + 3 + 8;
   p += 2 + b.readUInt16BE(p);      // player name
   assert.equal(b.readInt32BE(p), 0, 'player skins = null'); p += 4;
-  const npcCount = b.readUInt8(p++);
-  p += npcCount * 75;              // 当前 NPC 实体固定 75B（字段对齐由 r13 测试保证）
-  const invCountPos = p;
-  assert.equal(b.readUInt8(p), 3, `inventory 必须在 bit4 位置（offset ${invCountPos}）`);
+  assert.ok(b.length > p + 1000, 'ak 段应为整块 1000 字节');
+  p += 1000;
+  const questCount = b.readUInt8(p++);
+  // 逐条跳过 az 轻格式（顺序必须与 ai.java:5158 → az.a(dis,true) 的读取一致）
+  const skipUtf = () => { const n = b.readUInt16BE(p); p += 2 + n; };
+  for (let i = 0; i < questCount; i++) {
+    p += 2; skipUtf(); skipUtf();          // a, b, c
+    p += 4; skipUtf(); p += 1 + 1;         // p, q, r, s
+    p += 4; skipUtf(); p += 1 + 1;         // t, u, v, w
+    p += 4; skipUtf(); p += 1 + 1;         // x, y, z, A
+    p += 2; skipUtf(); skipUtf();          // V, W, X
+    p += 1 + 1 + 2; skipUtf();             // Y, Z, aa, ab
+    p += 1 + 1 + 1;                        // ac, ad, ae
+    p += 24;                               // af ag ar as at au
+  }
+  assert.equal(b.readUInt8(p), 3, `inventory 必须在 bit4 位置（offset ${p}）`);
 });
 
 test('r12 心跳里的 d 队列也推动服务端坐标（实机链路）', () => {
@@ -1684,8 +1700,12 @@ test('bit13 ba 含怪物 ba；bit16 组表 / bit17 定义表按客户端读取�
     bas.push({ id, name, kind, x, y, sprite, b, J, F, B, w, x2, y2, options });
   }
   // 当前 map1：1 个 NPC（荒村长者）+ 2 只怪（荒野狼/山贼）
-  assert.equal(baCount, 3, 'NPC 与怪物都要出现在 bit13');
-  assert.deepEqual(bas.map(o => o.kind), [0, 1, 1], '怪物 bj=1');
+  // 12-13：商人从「bit3 NPC 列表」迁到 bit13（bit3 实为已接任务列表 az.aj），
+  // 所以 NPC 由 1 个变 2 个：长者 + 商人。
+  assert.equal(baCount, 4, 'NPC×2 与怪物×2 都要出现在 bit13');
+  assert.deepEqual(bas.map(o => o.kind), [0, 0, 1, 1], 'NPC kind=0、怪物 bj=1');
+  assert.deepEqual(bas.filter(o => o.kind === 0).map(o => o.name), ['荒村长者', '商人']);
+  assert.ok(bas.find(o => o.name === '商人')?.options !== undefined, '商人 ba 需带 options 字段');
   assert.deepEqual(bas.filter(o => o.kind === 1).map(o => o.id), [1001, 1002]);
   assert.deepEqual(bas.filter(o => o.kind === 1).map(o => o.options[0]?.id), [1, 2], 'p[0]=怪物组 id（按 mob.groupId）');
   assert.ok(bas.filter(o => o.kind === 1).every(o => o.b === 3), '怪物 b=3：客户端靠近/踩格触发');

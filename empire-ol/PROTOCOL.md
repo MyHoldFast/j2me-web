@@ -614,3 +614,57 @@ EMPIRE_CONTENT_FILE  >  <EMPIRE_DATA_DIR|server/.data>/world.json  >  world.js �
 
 实测：默认（PG 生效）时 r13 bit13 里没有新加的菜单条目；
 `EMPIRE_WORLD_SOURCE=content` 后内置图的 `野猪林·挑战`、内容包的 `荒野狼群` 都出现在响应字节里。
+
+## 十三、任务系统的客户端侧模型（12-13 B 线续）
+
+客户端把任务状态**存在自己身上**，服务端靠 r13 的两个段位驱动它：
+
+| value | 位 | 客户端行为 | 载荷 |
+|---|---|---|---|
+| 4 | bit2 | `case 4:` 整块 `read(byte[1000])` → **`az.ak` 状态位图**（ai.java:5195-5200） | 固定 1000 字节，必须整块发（少发会残留上一张图的位） |
+| 8 | bit3 | `case 8:` `u8 条数` + N×`az.a(dis, true)` → **`az.aj` 已接列表**（ai.java:5158-5192） | 最多 10 条（`aj = new az[10]`） |
+
+### 13.1 `az.ak` 的 2 bit 语义（az.java:356-372 写 / 411-424 读）
+
+```
+index = id >> 2 ; shift = (id & 3) << 1 ; bits = ak[index] >> shift & 3
+bit0 = 已接（az.d）      bit1 = 已完成（az.a）
+```
+菜单分支（bp.java:863-870）：
+- `已接 && !已完成` → **交付**条目（type 2）
+- `已接` → 进度条目（type 4）
+- `未接` → 可接条目（type 3）
+- `!T && 已完成` → 直接跳过（不再出现在菜单里）
+
+服务端映射：`available→0`、`active/done→1`、`claimed→3`（`protocol.questFlagSegment`）。
+
+### 13.2 `az` 轻格式（`az.a(dis, bl=true)`，az.java:304-410）
+
+`bl=true` 会跳过 `d..o`、`B..U`、`ap/aq/ah/ai` 三段，实际读取顺序：
+
+```
+i16 a, utf b, utf c,
+i32 p, utf q, i8 r, i8 s, i32 t, utf u, i8 v, i8 w, i32 x, utf y, i8 z, i8 A,
+i16 V, utf W, utf X, i8 Y, i8 Z, i16 aa, utf ab, i8 ac, i8 ad, bool ae,
+i32 af, i32 ag, i32 ar, i32 as, i32 at, i32 au
+```
+`a`=任务 id、`b`=名、`c`=描述（其余字段语义未逐一核实，服务端只写 id/名/描述 + 进度进 `p`，
+其它一律 0/空）。实现 `protocol.questListSegment`，对拍见 `test/quest-protocol.test.js`
+（要求「字节恰好消费完」）。
+
+### 13.3 修正：value 8 过去被当成 NPC 列表
+
+`MAP_SEGMENTS` 里 `[3,'npc']` 会把 `m.npcs` 用 `npcEntity` 写进 value 8 —— 而客户端在
+value 8 上装载的是**已接任务表**，于是这些字节被按 az 轻格式解析成垃圾任务条目塞进 `az.aj`。
+NPC 从来不需要单独段位：它就是 bit13 的 `ba` 实体（`kind=0`）。
+本轮把 bit3 改为下发任务列表，并把内置图 1 的「商人」补成 bit13 的 ba 实体
+（此前它只挂在 bit3，实际在地图上不可交互）。
+
+### 13.4 任务承接还差的一环
+
+`options.p` 被 `ai.C()` 占用（怪物组 id），所以「接任务」不能走 options 组。
+剩余可行路径（按性价比）：
+1. `ba.c`（bit14 的 `az` 交互表，`az.a(dis,false)` 全量格式）→ 走 13.1 的菜单分支；
+   需要先核实 `bp.a(bp,ba,az,byte)`（bp.java:941-960）生成的节点被选中后发哪条请求。
+2. r91 活动窗 + `chat:pm` 引导（已可用，但不是原生任务窗）。
+3. `xalter_guide_missionid`（bi.java:19243）改的是引导指针 `ai.bi/bk/bj`，不是接取。
