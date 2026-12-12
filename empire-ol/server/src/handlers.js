@@ -2697,9 +2697,21 @@ export function handleSkillInfo(params = {}) {
       : (m?.skillInfoExtra || { a: aid, d: '活动详情' }));
   }
   if (mode === 3) {
+    // op=3 带 `&arg=<选项 id>`（bi.java:1335-1345）：提交投票/报名选项。
+    // 客户端拿到 k 后弹框（标题 av.d(962)="Vote"）；arg<=0 = 取消。
+    const arg = Number.parseInt(params.arg ?? '0', 10) || 0;
+    let k = detail?.k ?? '';
+    if (acc && aid) {
+      const r = activities.submitOption(acc, aid, arg);
+      if (!r.ok) {
+        return skillInfoResponse(3, [], { a: aid, d: detail?.d ?? '活动', k: '操作失败' });
+      }
+      accounts.updatePlayer(pid, { activities: acc.activities });
+      k = r.message || k;
+    }
     return skillInfoResponse(3, [], detail
-      ? { a: detail.a, d: detail.d, k: detail.k }
-      : (m?.skillInfoExtra || { a: aid, d: '活动', k: '' }));
+      ? { a: detail.a, d: detail.d, k }
+      : (m?.skillInfoExtra || { a: aid, d: '活动', k }));
   }
   return skillInfoResponse(1, [], detail
     ? { a: detail.a, d: detail.d }
