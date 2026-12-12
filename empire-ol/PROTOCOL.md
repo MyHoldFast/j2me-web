@@ -759,6 +759,48 @@ mask（az.java:350-400）：`bit0(1)` 清已接、**`bit1(2)` 接任务**、`bit
 `p` 落在 10000..59999（物品 id 段）时客户端会额外画物品图标，数量取 `r`
 （bp.java:1100-1110）——所以收集任务把物品 id 写进 `p` 就能显示图标。
 
+### 14.6 任务前置条件：`d..o` 三组门禁的真实语义
+
+`az` 全量里的 `d,e,f,g` / `h,i,j,k` / `l,m,n,o` 是三组**前置条件**，不是随便填的
+（`bp.java:981-1013` 把它们装进 `bp` 的 14 参工厂，`bp.java:771-792`）：
+
+```
+组 i：code(i8) op(i8) param(i32) expected(i16)
+```
+
+- 客户端只把 `code > 0` 的组算进条件数（`s7`），所以**写 0 等于该组不启用**
+  （门禁 `bp.java:457`：`if (by2 <= 0) return true;`）。
+- `op`（`bp.java:549-577`）：**0 = ≥、1 = ==、2 = ≤**；其它值恒 false。
+- `code` 是条件码，**默认分支就是属性 id**（`bp.java:530-543`：`object.c(code)`），
+  所以 `10`=等级、`4`=力量、`41`=护甲……与 `bv.c(byte)` 同一个 id 空间。
+- 特殊条件码：
+
+| code | 取值 | 证据 |
+|---|---|---|
+| 82 | `az.h(param)`（任务状态位，见 §13） | bp.java:471 |
+| 83 | 背包里 `param` 物品的数量 | bp.java:465（`am.d`） |
+| 84/85/86 | 任务状态 1/2/3（`az.a(code−84+1)`） | bp.java:500 |
+| 87 | `az.d(param)`：该任务**已接**（`aj` 列表） | bp.java:475 |
+| 88 | `az.a(param)`：该任务**已完成**（`ak` 位图） | bp.java:481 |
+| 89 | `am.c()`：背包**已用格数** | bp.java:508 |
+| 108 | `ai.T()` | bp.java:515 |
+| 110 | `ai.K()`（是否在城里/安全区） | bp.java:519 |
+| 111 | `ai.G()` | bp.java:525 |
+
+- 另有特例（`bp.java:534-537`）：`code == 13 || code == 14` 且 `expected == 0` → 直接通过。
+- `code == 94` 且 `ai.V() && !ai.W()` 时**强制不通过**（`bp.java:579-581`）。
+
+服务端实现：`protocol.missionRow()` 按上面的字节序写三组；
+`handlers.questWireRow()` 只从内容里**确实存在**的字段生成条件，避免凭空造限制：
+
+| 内容字段 | 生成条件 |
+|---|---|
+| `minLevel`（>1，或 `level`） | `{code:10, op:0, expected:lv}` 等级 ≥ lv |
+| `requiresItems[0]` | `{code:83, op:0, param:defId, expected:count}` 持有道具 |
+| `requiresQuest`（或 `chainPrevId`） | `{code:87, op:1, param:id, expected:1}` 前置任务已接 |
+
+没有这三类字段时三组全写 0（= 不设限制），因此不会把老内容意外锁死。
+
 **结论**：`options.p` 不需要放任务 id——任务走 bit14 定义 + type12 命令，`options` 只服务进战。
 
 ## 十五、r20 背包窗（12-13 收尾）

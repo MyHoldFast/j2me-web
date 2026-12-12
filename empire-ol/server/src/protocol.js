@@ -467,8 +467,21 @@ export function missionRow(def = {}) {
   //   负数数量在客户端是「选择奖励物品」，正数是「固定奖励物品」（bp.java:1146-1180）。
   return Buffer.concat([
     i16(def.id ?? 0), utf(def.name ?? ''), utf(def.desc ?? ''),
-    // d..o（未核实语义的三组前置条件，保持 0）
-    u8(0), u8(0), i32(0), i16(0), u8(0), u8(0), i32(0), i16(0), u8(0), u8(0), i32(0), i16(0),
+    // 三组前置条件（bp.java:452-586 门禁 + bp.java:962-1010 组装）：
+    //   每组 = (code, op, param(i32), expected(i16))，三组依次 d,e,f,g / h,i,j,k / l,m,n,o。
+    //   code: 3 位数字条件码或**属性 id**（默认分支 `entity.c(code)`，所以 10=等级 4=力量…）
+    //   op:   0 = ≥、1 = ==、2 = ≤（其它值恒 false）
+    //   param: 条件参数（82/83/87/88 是任务/物品 id；属性条件填 0）
+    //   expected: 期望值（i16）
+    //   code<=0 表示该组不启用（门禁 `by2 <= 0 → true`）。
+    ...[0, 1, 2].flatMap(i => {
+      const g = (def.prereqs || [])[i] || {};
+      const code = Math.max(0, Math.min(255, Number(g.code) || 0));
+      const op = Math.max(0, Math.min(2, Number(g.op) || 0));
+      const param = Math.trunc(Number(g.param) || 0);
+      const expected = Math.max(-32768, Math.min(32767, Math.trunc(Number(g.expected) || 0)));
+      return [u8(code), u8(op), i32(param), i16(expected)];
+    }),
     // 目标 1/2/3
     i32(def.p ?? 0), utf(def.q ?? ''), u8(clamp(def.r)), u8(clamp(def.s)),
     i32(0), utf(''), u8(0), u8(0),
