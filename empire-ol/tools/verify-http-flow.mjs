@@ -118,19 +118,27 @@ async function main() {
   ok(cp === cats.length, 'r=56 字节完全消费');
   const goldCat = catRows.find(([, n]) => n === '金币榜');
   ok(!!goldCat, 'r=56 含金币榜分类', JSON.stringify(catRows));
-  const rank = await req(`r=55&pid=${a.pid}&type=${goldCat ? goldCat[0] : 3}&page=0&psize=20&sort=0&f=0`);
-  ok(rank[0] === 55 && rank.readInt16BE(1) === 0, 'r=55 排行榜响应', rank.readInt16BE(1));
-  let rp = 5;
-  const rankRows = [];
-  const rn = rank.readInt16BE(3);
-  for (let i = 0; i < rn; i++) {
-    const id = rank.readInt32BE(rp); rp += 4;
-    const nm = readUtf(rank, rp); rp = nm.next;
-    const value = rank.readInt32BE(rp); rp += 4;
-    rankRows.push({ id, name: nm.s, value });
+  // 金币榜可能已有大量角色（PG 持久化时 pid 不在第一页），逐页找自己。
+  let found = null;
+  let consumedOk = true;
+  for (let page = 0; page < 20 && !found; page++) {
+    const rank = await req(`r=55&pid=${a.pid}&type=${goldCat ? goldCat[0] : 3}&page=${page}&psize=20&sort=0&f=0`);
+    ok(rank[0] === 55 && rank.readInt16BE(1) === 0, `r=55 排行榜响应 page=${page}`, rank.readInt16BE(1));
+    let rp = 5;
+    const rn = rank.readInt16BE(3);
+    const rows = [];
+    for (let i = 0; i < rn; i++) {
+      const id = rank.readInt32BE(rp); rp += 4;
+      const nm = readUtf(rank, rp); rp = nm.next;
+      const value = rank.readInt32BE(rp); rp += 4;
+      rows.push({ id, name: nm.s, value });
+    }
+    if (rp !== rank.length) consumedOk = false;
+    found = rows.find(r => r.id === a.pid && r.value > 0) || null;
+    if (!rows.length) break;
   }
-  ok(rp === rank.length, 'r=55 字节完全消费');
-  ok(rankRows.some(r => r.id === a.pid && r.value > 0), '金币榜含刚结算的角色且 value>0');
+  ok(consumedOk, 'r=55 字节完全消费');
+  ok(!!found, '金币榜含刚结算的角色且 value>0');
 
   const b = await createPlayer(`b${tag}`);
   const map2 = await req(`r=13&pid=${b.pid}&map=1&b=2304&t=1`);
