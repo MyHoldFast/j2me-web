@@ -160,7 +160,7 @@ export const GUARDS = {
   [CMD.BROADCAST]: [requirePlayer, requirePidOwner],
   [CMD.EQUIPMENT]: [requirePlayer, requirePidOwner],
   [CMD.PROFILE]: [requirePlayer, requirePidOwner],
-  [CMD.SKILL_LIST]: [requirePlayer, requirePidOwner],
+  [CMD.RANK_LIST]: [requirePlayer, requirePidOwner],
   [CMD.ATTRIBUTES]: [requirePlayer, requirePidOwner],
   [CMD.ITEM_OP]: [requirePlayer, requirePidOwner],
   [CMD.ITEM_USE]: [requirePlayer, requirePidOwner],
@@ -175,8 +175,10 @@ export const GUARDS = {
   [CMD.SESSION_CHECK]: [requireSession],
   // ── 运营系统（12-11）────────────────────────────────────────────
   // r94 是商店购买/出售/撤单（客户端 ai.q），必须绑定 pid 归属。
-  [CMD.SKILL_INFO]: [requirePlayer, requirePidOwner],
-  [CMD.SKILL_OP]: [requirePlayer, requirePidOwner],
+  [CMD.ACTIVITY]: [requirePlayer, requirePidOwner],       // r91 活动列表/详情
+  [CMD.AUCTION_SEARCH]: [requirePlayer, requirePidOwner], // r93 寄售搜索
+  [CMD.ITEM_OP]: [requirePlayer, requirePidOwner],        // r94 物品/商店操作
+  [92]: [requirePlayer, requirePidOwner],                 // r92 寄售/购买确认（无 CMD 常量，见 rcommands 注释）
   [CMD.SHOP]: [requirePlayer, requirePidOwner],
   [CMD.AUCTION]: [requirePlayer, requirePidOwner],
   [CMD.GEM]: [requirePlayer, requirePidOwner],

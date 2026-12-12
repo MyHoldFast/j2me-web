@@ -1155,3 +1155,68 @@ permit 层面的图/组/种子不符仍是 `-112`（§10.2，默认就是 strict
   （与 `ai.e` 的字段序完全同构）。
 - `handlers.handleRankList()` → `rankRowsResponse(...)`，固定 20/页，未知 code 回退等级榜。
 - 测试：`test/rankings.test.js`（7 项，逐字节对拍 `consumed === total`）。
+
+
+## 二十、游戏内寄售/拍卖闭环：r=93 搜索 → r=92 确认（12-13 语义修正）
+
+### 20.1 触发链（bi.java）
+
+```
+寄存菜单 av.d(816)="Consignment items" → cg(14) 对话框（选物品+数量+三币种价格）
+  → 确认（bi.java:2771）→ r=92&sl=<19B hex>&type=1      （上架）
+"My consignment items" av.d(820) → r=93&type=1            （我的挂单）
+搜索框确定（bi.java:2823）        → r=93&type=2&name=..   （按名搜索）
+结果框翻页（bi.java:15778）       → r=93&type=2/3&page=..
+点结果行 → cg(46) 购买对话框 → 确认（bi.java:2870）→ r=92&type=2（购买）
+撤单：bi.java:1198 → r=94&op=4&mid=<au.a>
+```
+
+### 20.2 r=92 的 `sl` 是 19 字节命令的 hex
+
+`ai.a(byte,short,int,int,int,int) @ ai.java:1264`（`av.d(byte[]) @ av.java:819` 转大写 hex）：
+
+```
+[0]      byte  物品 i（客户端内部字段；byte 截断，服务端不用）
+[1..2]   u16   数量        （bu.aa）
+[3..6]   i32   金          （bu.ab）
+[7..10]  i32   银          （bu.ac）
+[11..14] i32   铜          （bu.ad）
+[15..18] i32   物品定义 id （bu.l = 行首 u16，av.c(short)）
+```
+
+价格由 `bu.a(g,s,c,count) @ bu.java:611` 写入（ab/ac/ad=三币种、aa=数量），
+确认前客户端用 `av.b(g,s,c)` 归一化并校验 `ai.g.J/K/L`（金/银/铜，attr 15/16/17）。
+服务端按 `1 金 = 100 银 = 10000 铜`（`economy.EXCHANGE_RATES`）折成金币价。
+
+### 20.3 r=92 响应（ai.k @ ai.java:6333）
+
+```
+[u8 92][i16 status][UTF msg][u8 result][i16 n][12B × n]
+```
+- **UTF msg 在 status 判断之前读取**：即使 `status<0` 也必须有 UTF（客户端据此弹框并关窗）。
+- `result`：客户端在 `<0 或 ==2` 时关窗；成功给 0。
+- `n` 是附带命令（类型 14 的背包变更等），可给 0。
+
+### 20.4 r=93 搜索（ai.a(Vector,byte[]) @ ai.java:6377）
+
+```
+[u8 93][i16 status][u8 标记][u8 n]
+  n × ( bu, i32 ae, UTF, u8 aa, i32 ab, i32 ac, i32 ad )
+```
+- **status 必须为 1**：客户端只有 `status==1` 才打开结果框（bi.java:8188）；
+  空结果由客户端自己提示（av.d(1238)）。
+- `ae` 只展示、不回传（r=92 的 19 字节里没有挂单 id），服务端给稳定序号即可；
+  真正成交按 **(物品, 数量, 总价)** 精确匹配挂单——客户端也没有更多信息可用。
+- `type`：1=我的寄售、2=按名搜索、3=翻页/过滤（客户端 psize 恒 30）。
+
+### 20.5 更正：r=92 以前被当成「技能学习」
+
+| 命令 | 以前的实现 | 实际语义 |
+|---|---|---|
+| r=92 | 解析 `sl` 当技能 id 列表，type=1 学会 / type=2 升级 | **寄售上架 / 购买确认** |
+| r=93 | 回商店商品列表（itemDetails） | **寄售/拍卖搜索**（我的挂单/按名搜索） |
+
+★ 技能学习根本不走 r=92：它是 `ce.b(f,g,pid,e)` 排进心跳命令块（bi.java:16714）。
+这条错误的另一个副作用是**给了外部一个无鉴权的写技能通道**（`sl=1,2,3` + type=0），
+现在已删除；`middleware.GUARDS` 也补上了 55/91/92/93/94 ——
+改名时曾有 3 个键算成 `undefined` 合并，等于静默丢鉴权，测试已锁死。
