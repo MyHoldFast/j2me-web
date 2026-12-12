@@ -33,7 +33,7 @@ import {
   handleStringTable, handleLogin, handleMainLogin,
   handleHeartbeat, handleMap, handleMerchant, handleNoticeText, handlePList, handleGeneric, handleServerList, handleCreatePlayer,
   handleMove, handleBroadcast, handleInventory, handleItemOp, handleAttack, handleList23, handleBattleReport, handleQuery28, handleTaskList, handleMail, handleMercenary, handleNation, handlePetDetail,
-  handleProfile, handleEquipment, handleWarehouse, handleSkillList, handleShop, handleShopFarm,
+  handleProfile, handleEquipment, handleWarehouse, handleRankList, handleShop, handleShopFarm,
   handleNationText, handleNationInfo, handleAttributes, handleTextMessage,
   handleSkillDetail, handleItemDetail, handleCommandResult, handleAuction, handleGem,
   handleShopEnter, handleShopLeave, handleMapUpdate, handleItemUse, handleSkillOp,
@@ -92,7 +92,7 @@ try {
 
 // 注册已实现的协议 handler（证据见 handlers.js 注释）
 register('r59', handleServerList);   // 网络配置/服务器列表（ai.o @ ai.java:5611）
-register('r56', handleStringTable);  // 字符串表（bi.b() case 56）
+register('r56', handleStringTable);  // Top 菜单分类表（ai.e @ ai.java:4129）
 register('r25', handlePList);        // p 列表（ai.q @ ai.java:3869）
 register('r26', handlePList);
 register('r60', handleLogin);
@@ -123,7 +123,7 @@ register('r28', handleQuery28);
 register('r41', handleProfile);       // 角色详情（ai.p @ ai.java:5651）
 register('r40', handleEquipment);     // 装备列表（ai.B @ ai.java:5536）
 register('r42', handleWarehouse);     // 仓库（ai.y @ ai.java:4788）
-register('r55', handleSkillList);     // 技能列表（ai.C @ ai.java:5561）
+register('r55', handleRankList);      // 排行榜一页（ai.C @ ai.java:5561，type 来自 r=56）
 register('r80', handleShop);          // 商店列表（ai.g @ ai.java:4729）
 register('r105', handleShopFarm);     // 商店/农场/建筑（ai.p @ ai.java:3798）
 register('r83', handleNationText);    // 国家/频道文本（ai.a @ ai.java:4918）

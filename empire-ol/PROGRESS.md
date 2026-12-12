@@ -221,9 +221,21 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
   `requiresQuest→(87,==,任务id)`；没有这些字段就写 0，不凭空造限制。
 - `test/quest-prereqs.test.js`（3 项）：三组字节对拍、全 0 时门口恒通过、字段→条件映射与上限 3 组。
 
+### 5.18 Top 菜单语义修正：r=56 是分类表、r=55 是排行榜（PROTOCOL.md §19）
+
+- 读通触发链：`av.d(780)="Top"` → r=56 → 窗口 29 分类菜单 → 点分类发 r=55 →
+  窗口 30 两列列表（name | value，20/页）→ 点行再换分类。
+- **纠错**：以前 r=56 回 256 条 UI 文案（Top 会弹出 256 条乱分类）、r=55 回已学技能
+  （点分类看到自己的技能）。UI 文案其实来自 JAR 资源 `/t4`、`/t5`（`bs.a/bs.b`），
+  技能列表/详情走 r=91；客户端**从不发 r=79**（全码无 `"r=79"`）。
+- 新增 `server/src/rankings.js`：分类表（等级/战力/金币/竞技场）+ 分页行；
+  `handleStringTable` 改回分类表，`handleSkillList` → `handleRankList`（旧名留别名）。
+- `test/rankings.test.js`（7 项）：r=56/r=55 逐字节对拍（consumed===total）、
+  金币/等级/竞技场/战力口径、20 条分页与越界页、handler 端本角色出现在正确页。
+
 ### 6. 验证
 
-- server：**500 单测（499 通过 + 1 条 PG 按需跳过）**，新增
+- server：**507 单测（506 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、

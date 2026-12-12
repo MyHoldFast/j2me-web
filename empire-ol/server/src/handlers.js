@@ -1,6 +1,6 @@
 // 协议 handler 实现。每个 handler 的证据写在注释里，指向 decompiled/*.java 行号。
 // 原则：只返回源码证据支持的字节结构，不猜字段值。
-import { loginResponse, stringTableResponse, ok, i16, utf, u8, i32, playerEntity, pListResponse, loginFullResponse, npcEntity, heartbeatResponse, coScene, resourceSegment, propSegment, bxListResponse, bxNameListResponse, inventorySegment, taskListResponse, beListResponse, battleReportResponse, list23Response, list24Response, mailListResponse, mailDetailResponse, bvListResponse, simplePlayerListResponse, searchListResponse, playerDetailListResponse, nationMemberResponse, confirmResponse, equipmentListResponse, profileResponse, warehouseResponse, skillListResponse, combatCommandResponse, itemOpResponse, shopListResponse, shopFarmResponse, nationTextResponse, nationInfoResponse, attributeListResponse, textMessageResponse, moveAckResponse, merchantListResponse, petDetailResponse, skillDetailResponse, itemDetailResponse, commandResultResponse, auctionListResponse, gemListResponse, shopEnterResponse, shopLeaveResponse, mapUpdateResponse, itemUseResponse, skillOpResponse, rankPairListResponse, arenaInfoResponse, arenaDetailResponse, rankListResponse, battleActionResponse, zoneLoginResponse, removePlayerResponse, captchaResponse, skillInfoResponse, sessionCheckResponse, battleStartResponse, versionCheckResponse, accountOpResponse, mapSwitchResponse, marriageBriefResponse, marriageInfoResponse, marriageListResponse, cfListResponse, battleEndResponse, baSegment, monsterGroupsSegment, monsterDefsSegment, battleBvEntity, mapTickBattleResponse, mapTickEmptyResponse, heartbeatBattleResponse, packText, questFlagSegment, questListSegment, missionSegment, ceMissionCommand, ceMissionProgress, ceBagAdd, ceHandshakeCommand, heartbeatCommands } from './protocol.js';
+import { loginResponse, stringTableResponse, ok, i16, utf, u8, i32, playerEntity, pListResponse, loginFullResponse, npcEntity, heartbeatResponse, coScene, resourceSegment, propSegment, bxListResponse, bxNameListResponse, inventorySegment, taskListResponse, beListResponse, battleReportResponse, list23Response, list24Response, mailListResponse, mailDetailResponse, bvListResponse, simplePlayerListResponse, searchListResponse, playerDetailListResponse, nationMemberResponse, confirmResponse, equipmentListResponse, profileResponse, warehouseResponse, rankRowsResponse, combatCommandResponse, itemOpResponse, shopListResponse, shopFarmResponse, nationTextResponse, nationInfoResponse, attributeListResponse, textMessageResponse, moveAckResponse, merchantListResponse, petDetailResponse, skillDetailResponse, itemDetailResponse, commandResultResponse, auctionListResponse, gemListResponse, shopEnterResponse, shopLeaveResponse, mapUpdateResponse, itemUseResponse, skillOpResponse, rankPairListResponse, arenaInfoResponse, arenaDetailResponse, rankListResponse, battleActionResponse, zoneLoginResponse, removePlayerResponse, captchaResponse, skillInfoResponse, sessionCheckResponse, battleStartResponse, versionCheckResponse, accountOpResponse, mapSwitchResponse, marriageBriefResponse, marriageInfoResponse, marriageListResponse, cfListResponse, battleEndResponse, baSegment, monsterGroupsSegment, monsterDefsSegment, battleBvEntity, mapTickBattleResponse, mapTickEmptyResponse, heartbeatBattleResponse, packText, questFlagSegment, questListSegment, missionSegment, ceMissionCommand, ceMissionProgress, ceBagAdd, ceHandshakeCommand, heartbeatCommands } from './protocol.js';
 import gameStrings from './game-strings.json' with { type: 'json' };
 import { branding, applyBrandText } from './branding.js';
 import { AccountStore } from './accounts.js';
@@ -31,6 +31,7 @@ import * as arena from './arena.js';
 import * as auction from './auction.js';
 import * as gems from './gems.js';
 import * as activities from './activities.js';
+import * as rankings from './rankings.js';
 import * as xcommands from './xcommands.js';
 import * as chat from './chat.js';
 import * as push from './push.js';
@@ -85,7 +86,9 @@ const STRINGS = gameStrings
 // 字符串表响应（r=56 → ai.z()，证据 bi.b() case 56 @ bi.java:8376，
 // 解析 ai.e(byte[]) @ ai.java:4129）
 export function handleStringTable() {
-  return stringTableResponse(STRINGS, 56);
+  // ★ r=56 是 "Top" 菜单的**分类表**，不是 UI 字符串表（见 rankings.js 头部证据）。
+  //   客户端把 (code,name) 做成窗口 29 的菜单，点一项才发 r=55。
+  return stringTableResponse(rankings.categoryEntries(), 56);
 }
 
 // 用户名密码登录（r=60，证据 ai.v() @ ai.java:1661）
@@ -2744,17 +2747,17 @@ export function handleWarehouse(params = {}) {
 }
 
 // r=55 技能列表（ai.C(byte[],Vector) @ ai.java:5561）
-export function handleSkillList(params = {}) {
-  const m = mapOf(params);
-  const acc = accounts.findPlayer(String(params.pid ?? '0'));
-  if (!acc) return skillListResponse(playerDataFor(params.pid, m).skills);
-  const rows = skills.learnedOf(acc).map(s => ({
-    id: s.id,
-    name: skills.skillDef(s.id)?.name ?? '',
-    value: s.level,
-  }));
-  return skillListResponse(rows.length ? rows : playerDataFor(params.pid, m).skills);
+export function handleRankList(params = {}) {
+  // r=55：排行榜一页（客户端固定 20/页；type 来自 r=56 分类表）。
+  // 以前这里回的是「已学技能」，语义完全不对——技能走 r=91。
+  const code = Number.parseInt(params.type ?? '0', 10) || 0;
+  const page = Number.parseInt(params.page ?? '0', 10) || 0;
+  const players = accounts.state?.players || [];
+  return rankRowsResponse(rankings.rowsOf(code, players, { page, size: 20 }));
 }
+
+// 旧名保留，避免外部调用点断裂。
+export const handleSkillList = handleRankList;
 
 // r=80 商店列表（ai.g(byte[],StringBuffer) @ ai.java:4729）
 // 商品来自当前地图的 shopItems；带上玩家持有数量，价格走 shop.priceOf。

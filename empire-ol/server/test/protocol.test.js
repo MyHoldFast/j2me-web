@@ -765,12 +765,14 @@ test('r42 仓库：[42][status][mode][count] + bu 完全消费', () => {
   assert.ok(b.length > 4);
 });
 
-test('r55 技能列表：[55][0][n] + id/name/value', () => {
-  const b = handleSkillList({});
+test('r55 排行榜一页：[55][0][n] + id/name/value（不是技能表）', () => {
+  // 语义见 rankings.js：r=55 是 Top 菜单列表（ai.C @5561），技能走 r=91。
+  // 这里只锁结构；行为测试在 test/rankings.test.js。
+  const b = handleSkillList({ r: '55', type: '1', page: '0' });
   assert.equal(b[0], 55);
   assert.equal(b.readInt16BE(1), 0);
   const n = b.readInt16BE(3);
-  assert.ok(n >= 1);
+  assert.ok(n >= 0);
   const p = reader(b, 5);
   for (let i = 0; i < n; i++) { p.i32(); p.utf(); p.i32(); }
   assert.equal(p.pos, b.length, 'r55 字节完全消费');

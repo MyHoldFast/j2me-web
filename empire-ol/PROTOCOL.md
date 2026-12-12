@@ -1096,3 +1096,62 @@ permit 层面的图/组/种子不符仍是 `-112`（§10.2，默认就是 strict
 **拿到样本后就能做等价验证**：挑一场带 `p` 的 r=33，找它前后同 pid 的 `r13&b=2`（玩家实体）
 与 `r87`（属性），用 `clientFighter()` 还原输入 → 跑 `replayBattle` → 对比 `ehp`。
 全等再谈把 `EMPIRE_VERIFY_BATTLE` 从「记录」升级为「拒绝」。
+
+
+## 十九、Top 菜单：r=56 分类表 + r=55 排行榜（12-13 语义修正）
+
+### 19.1 触发链（bi.java）
+
+"Top" 菜单项是 `av.d(780)`（字符串 780 = `"Top"`）：
+
+```
+点击 Top（bi.java:13220）
+  → 本地有 ai.br/ai.bs 就直接用，否则发 r=56（ai.z() @ ai.java:2135）
+  → 响应做成窗口 29 的分类菜单（bi.b(String[],int[]) @ bi.java:19677）
+  → 点分类（bi.D(s,int) @ bi.java:12590）→ r=55&type=<code>&page=0&psize=20
+  → 列表点某行（bi.f(ae,int) @ bi.java:14620）→ 窗口 31 再换分类（ai.g(name) → code）
+```
+
+### 19.2 两个载荷（客户端解析器）
+
+**r=56 分类表** —— `ai.e(byte[]) @ ai.java:4129`：
+
+```
+[u8 56][i16 count][(u8 code, UTF name) × count]
+```
+- 填入 `ai.bs`（code[]）/ `ai.br`（name[]）——这是它们**唯一**的数据源。
+- `ai.b(byte)` 用 code 查分类名，r=55 列表的标题就是它（后接 ` (起-止)`）。
+- `ai.g(String)` 做 name→code 反查（窗口 31 换分类用）。
+- code 是 **u8**；落成 i8 时必须 >0，否则 `ai.g` 返回 ≤0 被当作无效。
+
+**r=55 排行榜一页** —— `ai.C(byte[],Vector) @ ai.java:5561`：
+
+```
+[u8 55][i16 status][i16 count][(i32 id, UTF name, i32 value) × count]
+```
+- 渲染（`bi.b(byte,Vector) @ bi.java:9798`）：两列 `name | value`，
+  标题 = `ai.b(type) + " (" + (page*20+1) + "-" + (page*20+count) + ")"`。
+- 分页固定 20/页；`sort`/`f` 客户端恒发 0。
+
+### 19.3 更正：以前这两个命令都接错了
+
+| 命令 | 以前的实现 | 实际语义 | 后果 |
+|---|---|---|---|
+| r=56 | 256 条 UI 文案（`game-strings.json`） | Top 分类表 (code,name) | 点 Top 弹出 256 条乱分类 |
+| r=55 | 玩家**已学技能**（id/name/level） | 排行榜一行 (角色/分数) | 点分类看到自己的技能 |
+
+★ UI 文案不来自 r=56：它们在 JAR 资源 `/t4`、`/t5` 里
+（`bi.java:6177` → `bs.a/bs.b`，`av.d(n)` 查这两个数组）。
+★ 技能列表/详情走 **r=91**（`ai.d(int,byte)` @ ai.java:1696，op=0/1/2/3），
+不是 r=55。另：客户端**从不发送 r=79**（全量字节码无 `"r=79"` 字面量），
+服务端的 `r79` 注册只是一条永远走不到的路由。
+
+### 19.4 服务端实现
+
+- `server/src/rankings.js`：`CATEGORIES` + `rowsOf(code, players, {page,size})`。
+  客户端不内置分类，code 表完全由服务端定义，所以四个分类（等级/战力/金币/竞技场）
+  是**内容选择**，不是字节码事实；口径写在模块注释里。
+- `handlers.handleStringTable()` → `stringTableResponse(rankings.categoryEntries(), 56)`
+  （与 `ai.e` 的字段序完全同构）。
+- `handlers.handleRankList()` → `rankRowsResponse(...)`，固定 20/页，未知 code 回退等级榜。
+- 测试：`test/rankings.test.js`（7 项，逐字节对拍 `consumed === total`）。
