@@ -103,6 +103,35 @@ async function main() {
   const gold = end.readInt32BE(14);
   ok(exp > 0 && gold > 0, 'r33 发放经验/金币', `${exp}/${gold}`);
 
+  // ── Top 菜单（12-13 语义修正）：r=56 分类表 → r=55 排行榜 ─────────
+  // 证据：ai.e @4129 / ai.C @5561；见 PROTOCOL.md §19。
+  const cats = await req(`r=56&pid=${a.pid}`);
+  const catCount = cats.readInt16BE(1);
+  ok(cats[0] === 56 && catCount > 0, 'r=56 分类表有内容', String(catCount));
+  let cp = 3;
+  const catRows = [];
+  for (let i = 0; i < catCount; i++) {
+    const code = cats[cp++];
+    const nm = readUtf(cats, cp); cp = nm.next;
+    catRows.push([code, nm.s]);
+  }
+  ok(cp === cats.length, 'r=56 字节完全消费');
+  const goldCat = catRows.find(([, n]) => n === '金币榜');
+  ok(!!goldCat, 'r=56 含金币榜分类', JSON.stringify(catRows));
+  const rank = await req(`r=55&pid=${a.pid}&type=${goldCat ? goldCat[0] : 3}&page=0&psize=20&sort=0&f=0`);
+  ok(rank[0] === 55 && rank.readInt16BE(1) === 0, 'r=55 排行榜响应', rank.readInt16BE(1));
+  let rp = 5;
+  const rankRows = [];
+  const rn = rank.readInt16BE(3);
+  for (let i = 0; i < rn; i++) {
+    const id = rank.readInt32BE(rp); rp += 4;
+    const nm = readUtf(rank, rp); rp = nm.next;
+    const value = rank.readInt32BE(rp); rp += 4;
+    rankRows.push({ id, name: nm.s, value });
+  }
+  ok(rp === rank.length, 'r=55 字节完全消费');
+  ok(rankRows.some(r => r.id === a.pid && r.value > 0), '金币榜含刚结算的角色且 value>0');
+
   const b = await createPlayer(`b${tag}`);
   const map2 = await req(`r=13&pid=${b.pid}&map=1&b=2304&t=1`);
   const seed2 = map2.readInt32BE(33 + 59);
