@@ -291,16 +291,38 @@ const pvpPending = new Map();     // pid -> { opponentPid, at } 竞技场配对�
 const chatCursor = new Map();     // pid -> 已下发过的聊天时间戳
 
 /** xenter / 传送门共用：登记目标图，下一次 r13 生效。 */
-function enterMapFor(pid, mapId) {
+function enterMapFor(pid, mapId, pos = null) {
   const dest = world.getMap(Number(mapId) || 0);
   if (!dest) return { ok: false, reason: 'unknown_map' };
   const entry = dest.entry || dest.spawn || { x: 48, y: 48, dir: 0 };
+  // pos 是像素坐标（type4 的 e/f 是格坐标，调用方已 ×24）
+  const px = Number(pos?.x);
+  const py = Number(pos?.y);
   pendingMaps.set(String(pid), {
     map: Number(dest.id),
-    x: Number(entry.x) || 48,
-    y: Number(entry.y) || 48,
+    x: Number.isFinite(px) && px >= 0 ? px : (Number(entry.x) || 48),
+    y: Number.isFinite(py) && py >= 0 ? py : (Number(entry.y) || 48),
   });
   return { ok: true, map: Number(dest.id) };
+}
+
+/** type4 的 (e,f) 是格坐标（bx.bp/bq），进入地图时换成像素落点。 */
+function enterMapFromGrid(player, mapId, gx, gy) {
+  const has = Number(gx) > 0 || Number(gy) > 0;
+  return enterMapFor(player?.id ?? mapId, mapId, has ? { x: Number(gx) * 24, y: Number(gy) * 24 } : null);
+}
+
+/** dispatchCommands 的地图依赖（心跳与 r=15 共用）。 */
+function activityDeps(map) {
+  return {
+    resolvePlayer: id => accounts.findPlayer(id),
+    persist: p => persistItems(p),
+    map,
+    // ★ 不能用 world.getMap：它对未知 id 会回落到 maps[0]，导致所有
+    //   活动/任务 id 都被当成地图。这里只认真实存在的地图 id。
+    isMap: id => world.allMaps().some(x => Number(x.id) === Number(id)),
+    enterMap: (p, id, gx, gy) => enterMapFromGrid(p, id, gx, gy),
+  };
 }
 
 /** 竞技场配对成功：登记待开局（r=35 会用配对结果覆盖 tid）并排一条私有通知。 */
@@ -679,11 +701,7 @@ export function handleHeartbeat(params = {}) {
     // 执行完立即落库，客户端下次拉 r91/r107/r47/r95 就能看到新状态。
     const actPlayer = pidMismatch ? null : playerFor(pid, map);
     if (actPlayer) {
-      const actResults = activities.dispatchCommands(actPlayer, q.commands, {
-        resolvePlayer: id => accounts.findPlayer(id),
-        persist: p => persistItems(p),
-        map,
-      });
+      const actResults = activities.dispatchCommands(actPlayer, q.commands, activityDeps(map));
       if (actResults.length) {
         persistItems(actPlayer);
         accounts.updatePlayer(actPlayer.id, {
@@ -1337,11 +1355,7 @@ export function handleMove(params) {
       if (xp) {
         if (decoded.commands?.length) {
           noteBattleHandshake(mpid, map.id, decoded.commands);
-          actResults = activities.dispatchCommands(xp, decoded.commands, {
-            resolvePlayer: id => accounts.findPlayer(id),
-            persist: p => persistItems(p),
-            map,
-          });
+          actResults = activities.dispatchCommands(xp, decoded.commands, activityDeps(map));
         }
         if (params.cmd) {
           xResult = xcommands.dispatchXCommand(xp, params.cmd, {

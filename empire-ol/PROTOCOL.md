@@ -1395,3 +1395,30 @@ ce.b(byte e, byte f, int pid, int m)        @ ce.java:570     → o=4
 
 服务端存的是**总价**（挂单/求购的 `price`），显示时按 `ceil(total/count)` 折成单价。
 kind=3 也从「最新成交」纠正为「别人的求购单列表」（标题 `av.d(832)` Demand order）。
+
+
+### 14.10 type15 e=4/e=5 与「进入活动地图」的落点
+
+`ce type15` 剩余两个子码（`ce.java:1366-1418`）：
+
+| e | 客户端行为 | 结论 |
+|---|---|---|
+| 4 | `bv.e(j)` 取技能 `bz`；`f==1` 时目标换成坐骑/宠物（`bL`）；校验后 `a((byte)78, c)`（attr 78=技能点）并执行技能 | **使用技能**（含宠物）；技能效果引擎未在服务端复刻，暂不镜像 |
+| 5 | `av.d(1010)`「Close shop」：`entity.bn=0` + `bag.bN.a()` 清理 | **关闭商店的本地清理**；服务端无对应状态，返回 null |
+
+★ 注意区分：`case 4/5` 在 `ce.java:859` 的**顶层** switch 里是 type 4/type 5 的执行；
+`case 15` 内部再嵌套一层 e 的 switch（1248-1478）。「关闭商店」命令由
+`ce.b(5,0,0,0,0,pid)`（o=15，`bi.java:13270`）构造，`5` 是 e 而不是 type。
+
+**「Enter event map」的落点**（cq.java:151 / bi.java:16714）：
+
+```
+ce.b(ah.f, ah.g, pid, ah.e)   // 4 参重载 o=4 → e=ah.f, f=ah.g, m=ah.e
+```
+- `ah.e` = **目标地图 id**（`ah.e > 0` 才会显示「Enter event map」，cq.java:100-106）；
+- `ah.f/ah.g` = **进入格坐标**（type4 执行 `bx.b(e,f)`，br=*24）；
+- 服务端 `activities.r91Rows` 从内容读 `enterMap/mapId/targetMap` 与
+  `enterX/enterY`，没配就发 0（客户端自动隐藏入口）；
+- `dispatchCommands` 先用 `isMap`（真实地图 id 集合，**不能用 world.getMap**——
+  它对未知 id 回落到 maps[0]，会把活动 id 当地图）判定，命中则
+  `pendingMaps = {map, x=e*24, y=f*24}`，下一次 r=13 生效。
