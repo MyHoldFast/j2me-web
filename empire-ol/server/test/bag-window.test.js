@@ -5,7 +5,7 @@
 //   cf 行字段序列见 ai.java:2631-2662（末尾 u8 非 0 时再跟一个 bu）。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cfListResponse } from '../src/protocol.js';
+import { cfListResponse, i16, buItem } from '../src/protocol.js';
 import { accounts, handleInventory, handleMap, handleHeartbeat, playerFor } from '../src/handlers.js';
 import { world } from '../src/world.js';
 import * as items from '../src/items.js';
@@ -200,4 +200,23 @@ test('同 defId 叠加合并；超过 127 自动拆条', () => {
     .filter(c => c.type === 14 && c.e === 1 && c.m === 20001);
   assert.equal(cmds.length, 2, '160 应拆成两条（127 + 33）');
   assert.deepEqual(cmds.map(c => c.f).sort((x, y) => y - x), [127, 33]);
+});
+
+// ── 16 位字段的宽度/默认值（av.c(short) 是无符号；k=-1 才表示永久）──
+
+test('i16 按 u16 截断：32768..65535 的物品 id 能正确往返（av.java:1192）', () => {
+  for (const id of [513, 20001, 32767, 41416, 65535]) {
+    const b = i16(id);
+    const signed = b.readInt16BE(0);
+    const back = signed < 0 ? signed + 65536 : signed;   // av.c(short) 的读法
+    assert.equal(back, id, `id=${id} 往返失败`);
+  }
+});
+
+test('buItem 的 k（过期时间）默认 -1 = 永久，写 0 会变成「立即过期」', () => {
+  const row = buItem({ id: 513, name: '红宝石', type: 12, count: 1 });
+  // 公共头固定 17 字节：i16 l + i16 i + utf m(2+len) + utf q(2+len) + 9 个定长字段
+  const kAt = 2 + 2 + (2 + Buffer.byteLength('红宝石')) + 2 + 1 + 1 + 1 + 4 + 1 + 1;
+  assert.equal(row.readInt16BE(kAt), -1, 'k 必须是 -1（永久）');
+  assert.equal(row.readInt16BE(0) < 0 ? row.readInt16BE(0) + 65536 : row.readInt16BE(0), 513);
 });
