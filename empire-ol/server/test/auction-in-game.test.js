@@ -349,3 +349,24 @@ test('r=93 type=3 过滤器：value = av.e(byte[4])（部位/品质/等级段/�
   assert.equal(none.status, 1);
   assert.equal(none.rows.length, 0);
 });
+
+test('r=94 op=4：撤销我的求购单并退还托管金币（av.d(827)）', () => {
+  const buyer = makePlayer('ord-revoke', { gold: 1000 });
+  const order = handleAuctionConfirm({
+    pid: buyer.id, type: '2', sl: slHex({ count: 1, gold: 300, defId: DEF_ID }),
+  });
+  assert.equal(parseR92(order).status, 0);
+  const mine = auction.listOrders({ buyerPid: buyer.id });
+  assert.equal(mine.length, 1);
+  assert.equal(Number(accounts.findPlayer(buyer.id).gold), 700, '求购托管 300');
+
+  // r=95 kind=1 的 au.a 就是求购单 id
+  const listed = parseR95(handleAuction({ pid: buyer.id, type: '1', page: '0' }));
+  assert.ok(listed.rows.some(r => r.a === Number(mine[0].id)));
+
+  const revoke = handleCommandResult({ pid: buyer.id, op: '4', mid: String(mine[0].id) });
+  assert.equal(revoke[0], 94);
+  assert.equal(revoke[7], 4, 'action=4 撤销成功');
+  assert.equal(auction.listOrders({ buyerPid: buyer.id }).length, 0, '求购单已关闭');
+  assert.equal(Number(accounts.findPlayer(buyer.id).gold), 1000, '托管金币退回');
+});

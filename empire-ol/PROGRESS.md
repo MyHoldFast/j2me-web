@@ -314,9 +314,17 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
   商店买卖仍由 type15 镜像通道处理。
 - `test/liveops.test.js` 的 r94 用例重写：上架 → op=1 买下（扣钱/成交）→ op=2 撤单退回物品。
 
+### 5.26 r94 op=4 撤销求购单（PROTOCOL.md §20.9）
+
+- `av.d(827)`「Revoke the acquisition of」作用于 r=95 kind=1 的 `au` 行，
+  而 kind=1 行首 `a` 就是求购单 id → op=4 先按求购单撤销（退还托管金币），
+  找不到才回落撤挂单。
+- `test/auction-in-game.test.js` 增至 9 项：求购托管 → r=95 kind=1 可见 →
+  op=4 撤销并退回金币。
+
 ### 6. 验证
 
-- server：**527 单测（526 通过 + 1 条 PG 按需跳过）**，新增
+- server：**528 单测（527 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、

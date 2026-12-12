@@ -1360,3 +1360,12 @@ ce.b(byte e, byte f, int pid, int m)        @ ce.java:570     → o=4
   本地扣三币 + 加物品（`ce.java:1250-1477`），再上报服务端补账（§14.8）。
 - 服务端 `handleCommandResult` 的 op=1 现与 op=3 共用挂单解析（id → `au.a` → `pos` 序号），
   `op=2` 撤单、`op=4` 撤销收购不变。
+
+
+### 20.9 r=94 op=4 = 撤销求购单（退还托管）
+
+- 触发：`av.d(827)="Revoke the acquisition of"`（`bi.java:1198`，对象是 r=95 的 `au` 行）。
+- r=95 `kind=1` 的行就是「我的求购」：行首 `a` = 求购单 id。
+  所以 op=4 先用 `mid` 找 `auction.listOrders({buyerPid})`：
+  · 命中 → `auction.cancelOrder`，把 `escrow` 金币退回买家，`action=4`；
+  · 未命中才回落到「撤挂单」（旧行为，兼容 `au.a` 是挂单 id 的界面）。

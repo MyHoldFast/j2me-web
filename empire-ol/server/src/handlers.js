@@ -1885,6 +1885,15 @@ export function handleCommandResult(params = {}) {
     return commandResultResponse({ action: 5 });
   }
   if (op === 4) {
+    // 「Revoke the acquisition of」(av.d(827))：撤销**我的求购单**（r=95 kind=1 的 au.a）。
+    // 先按求购单找（退还托管金币），找不到再回落到撤挂单。
+    const myOrder = auction.listOrders({ buyerPid: pid, status: 'open' })
+      .find(o => String(o.id) === String(defId));
+    if (myOrder) {
+      const r = auction.cancelOrder(acc, myOrder.id);
+      accounts.updatePlayer(pid, { gold: acc.gold, goldLedger: acc.goldLedger });
+      return commandResultResponse({ action: r.ok ? 4 : 0 });
+    }
     // mid 可能是拍卖行列表序号（客户端 au.a 是数字），先按 id 找，
     // 找不到再按「我的挂单」序号回落。
     let res = auction.cancel(acc, defId);
