@@ -1586,3 +1586,37 @@ r=28&pid=<角色id>&type=<1 设置/修改 | 2 校验>[&pwd=<明文>]
   `b`=国家名、`c`=国库（国力）、`i`=战争储备（兵力）；
 - `mode 2/3` → 没有战况/据点内容时回空列表（客户端 `size<=0` 不弹窗，bi.java:6962）；
 - 掉落只通过 r=33 的 `inventory` 段与背包下发，不再进入 r=27。
+
+
+## 二十四、r=45 雇佣兵/角色列表的完整 bv 行（12-13 逐字节复核）
+
+### 24.1 报文（ai.e(byte[],Vector) @ ai.java:2262-2340）
+
+```
+[u8 head][i16 status][u8 丢弃][u8 count]
+count × bv：
+  bk(i32) ba(i32) bj(u8) bl(UTF)        ← id / ba / 类型 / 名字
+  bv(u8) bu(u8) bt(u8) bw(u8)           ← 种族/职业/性别/等级（逐字节读，不是位域）
+  bz(i32) by(i32) U(i32) V(i16) aC(i32) aD(i16)   ← 外观/坐标/HP/MP/上限
+  i(i32) j(u8) k..r(i32×11) v,w(i16×2)
+  x..B(i32×5) aa(i32) aj ag ah ai(i32×4) al(u8) ak(UTF)
+  丢弃(i32)
+  bz[]：u8 n + n × bzRecord（技能，ai.q @ ai.java:3541）
+  aq[]：u8 n + n × i32
+```
+
+`bzRecord`：`a(i16) b(u8) c(u8) d(UTF) e(UTF) o(i16) f..l(u8×7) n(u8)
+p(i16) m(u8) q(u8) r(i16) s(u8) t(u8) u(i16) v(u8)`。
+
+### 24.2 服务端
+
+- `protocol.bvEntity` 的字段顺序与上表逐项一致（含 `aa`、`al/ak`、丢弃 i32）。
+- 技能数组、aq 数组固定发 0（服务端尚未给雇佣兵挂技能）；客户端 `u8 n=0` 时
+  不进入循环，不会 EOF。
+- `protocol.bvListResponse(r, rows)` = `[r][i16 0][u8 0][u8 count]` + bv × count，
+  与 `ai.e` 的包装一致；`handleMercenary` 把好友列表渲染成这些行。
+
+### 24.3 测试
+
+`test/r45-mercenary.test.js` 复刻 `ai.e` + `ai.q` 的完整读取（含 bz[]/aq[] 尾部），
+用构造行验证 30+ 个字段逐一落位，并要求 `consumed === total`。
