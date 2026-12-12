@@ -1235,7 +1235,7 @@ permit 层面的图/组/种子不符仍是 `-112`（§10.2，默认就是 strict
 | `av.d(822)` Newly acquired information | 最新成交 | `r=95&type=3` |
 
 - 买「已有挂单」不是 r=92，而是 **r=94 op=1/3**：
-  · `op=1`：`Z(s,int)` @bi.java:15854（窗口 203 的确认）→ **商店购买**（`shop.buy`）；
+  · `op=1`：`Z(s,int)` @bi.java:15854（窗口 203 的确认）→ **买 r=93 搜索到的挂单**（`bu.ae` 只在 r=93 行赋值，ai.java:6393）；
   · `op=3`：`ao(88)` 详情对话框确认（bi.java:2806）→ **买拍卖挂单**，`mid=au.a`、`&pos=序号`。
 - `r=94 op=2` 的客户端唯一来源是 `av.d(839)="Consignment withdrawn"`（bi.java:15735/15743）
   → **撤回自己的寄售**，不是「卖给商店」（旧实现接错了）。
@@ -1349,3 +1349,14 @@ ce.b(byte e, byte f, int pid, int m)        @ ce.java:570     → o=4
   `hp = min(pct×maxHp/100, maxHp)` 且 `status=0`，attr.js:41-52 / m.java:1536-1549），
   成功后扣 1 个道具。
 - 活着时使用返回 `not_dead` 且不消耗；没有 attr 92 的物品返回 null（不猜效果）。
+
+
+### 20.8 再校正：op=1 也是「买挂单」，商店购买根本不走 r=94
+
+- `op=1` 的 `mid` 是 `bu.ae`；`bu.ae` 只在 r=93 搜索行里被赋值（`ai.java:6393`），
+  商店 r=80 的行没有 `ae`（`ai.b(DataInputStream) @2667` 不读它）。
+  所以 `op=1` = **按挂单 id 购买**（与 op=3 同一类动作），不是 `shop.buy`。
+- 真正的商店购买走 `ce type15 e=1/e=6`：客户端先按 `V/W/X` 或 `as/at/au`
+  本地扣三币 + 加物品（`ce.java:1250-1477`），再上报服务端补账（§14.8）。
+- 服务端 `handleCommandResult` 的 op=1 现与 op=3 共用挂单解析（id → `au.a` → `pos` 序号），
+  `op=2` 撤单、`op=4` 撤销收购不变。
