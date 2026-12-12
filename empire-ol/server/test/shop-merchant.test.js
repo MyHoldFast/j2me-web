@@ -1,0 +1,52 @@
+// 商店列表（r=76/108 → cb 条目）的三段价与扣费口径（12-13 收尾）。
+// 证据：
+//   cb 条目布局 ai.java:4027-4062：
+//     bu + (i16 aj, utf ak, i8 al) ×3（材料） + i32 as, i32 at, i32 au（金/银/铜）
+//   购买时客户端 `var5_110.as/at/au` 逐个扣减（ce.java:1419-1445），
+//   即**价格就是这三个字段**，不是客户端自己拆。
+//   服务端 shop.buy 用 shopItems.v1 作单价 → 必须与 as 一致，否则显示价与实扣价分裂。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { accounts, handleMerchant } from '../src/handlers.js';
+import { world } from '../src/world.js';
+import * as shop from '../src/shop.js';
+import * as economy from '../src/economy.js';
+
+const map = world.getMap(1);
+
+function newPlayer(prefix, gold = 100000) {
+  const un = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const acc = accounts.findOrCreate(un, 'pw');
+  const p = accounts.createPlayer(acc.uid, `${prefix}${Date.now()}${Math.random().toString(36).slice(2, 4)}`).player;
+  accounts.updatePlayer(p.id, { gold, level: 10 });
+  return { pid: String(p.id), player: accounts.findPlayer(p.id) };
+}
+
+test('r76 商店列表尾部三段价 = shopItems 单价（金），银/铜为 0', () => {
+  const a = newPlayer('merchant-price');
+  const resp = handleMerchant({ pid: a.pid, map: String(map.id), r: '76' });
+  assert.equal(resp[0], 76, '响应头 76');
+  assert.ok(resp.readInt32BE(1) > 0, '有商品时 status 必须 > 0（否则窗口不打开）');
+  const count = resp.readUInt8(6);
+  assert.ok(count >= 1, '至少一件商品');
+
+  const rows = shop.listShop(map);
+  const last = rows[rows.length - 1];
+  // 最后一行以 (材料×3: i16+utf+i8) + 三段价 结尾；我们的材料全 0/空 → 9 字节
+  const tail = resp.subarray(resp.length - 12);
+  assert.equal(tail.readInt32BE(0), shop.priceOf(map, last.defId), 'as = 单价（金）');
+  assert.equal(tail.readInt32BE(4), 0, 'at（银）= 0');
+  assert.equal(tail.readInt32BE(8), 0, 'au（铜）= 0');
+});
+
+test('显示价与实扣价一致（shop.buy 扣的就是 as）', () => {
+  const a = newPlayer('merchant-charge');
+  const rows = shop.listShop(map);
+  const target = rows[0];
+  const price = shop.priceOf(map, target.defId);
+
+  const before = economy.moneyOf(a.player).gold;
+  const res = shop.buy(a.player, map, { defId: target.defId, count: 1 });
+  assert.equal(res.ok, true, JSON.stringify(res));
+  assert.equal(economy.moneyOf(a.player).gold, before - price, '扣费必须等于展示的 as');
+});

@@ -1130,7 +1130,17 @@ export function handleServerList(params, ctx = {}) {
 export function handleMerchant(params = {}) {
   const r = Number.parseInt(params.r ?? '76', 10) || 76;
   const m = mapOf(params);
-  return merchantListResponse(r, m?.merchants || []);
+  // ★ 商店条目 `cb`（ai.java:4027-4062）的尾部是 **三段价 `as/at/au`（金/银/铜）**，
+  //   客户端购买时直接按它们逐个扣（ce.java:1419-1445），材料按 aj/al 等扣。
+  //   旧实现发的是 m.merchants（价格字段全 0）→ 客户端认为商品 0 价，而服务端
+  //   shop.buy 却扣 v1 → 口径分裂。现在统一从 shopItems 生成，整价放「金」。
+  const rows = shop.listShop(m).map(x => ({
+    ...x.raw,
+    id: x.defId, name: x.name, desc: x.desc,
+    as: x.price, at: 0, au: 0,               // 金 / 银 / 铜
+    aj: 0, ak: '', al: 0, am: 0, an: '', ao: 0, ap: 0, aq: '', ar: 0,
+  }));
+  return merchantListResponse(r, rows.length ? rows : (m?.merchants || []));
 }
 
 // 响应头 126 的公告文本（ai.d(byte[],StringBuffer) @ ai.java:4415）
