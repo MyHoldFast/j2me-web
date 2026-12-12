@@ -1523,21 +1523,33 @@ export function battleLogOf(pid) {
   return lastBattleLog.get(String(pid)) || null;
 }
 
-// 最近一次战斗的战利品（pid → {at, rows}），供 r=27 战报回显
-const lastLoot = new Map();
-
 // r=27 战报（ai.r() @ ai.java:3961）
-export function handleBattleReport(params) {
-  // r=27 战斗报告（ai.r @ ai.java:3961）：[u8 27][i16 status][u8 mode][i16 n] + 条目
-  // 条目结构（mode=1）：i32 a, UTF b, i16 c, i16 i —— 这里把「上一场掉了什么」
-  // 追加进去，客户端结算界面才能回显战利品（原来只回内容里配的静态战报）。
-  const m = world.getMap(1);
-  const rows = [...(m?.battleReports || [])];
-  const pid = String(params.pid ?? '0');
-  const recent = lastLoot.get(pid);
-  if (recent && Date.now() - recent.at < 10 * 60 * 1000) {
-    rows.push(...recent.rows);
+export function handleBattleReport(params = {}) {
+  // ★ 12-13 语义修正：r=27 不是「战斗掉落」，而是**国家战争**窗口。
+  // 证据（ai.r @ ai.java:3961-4015 + bi.java:6934-6985）：
+  //   mode 1 标题 av.d(407)+av.d(918)="已War state"，列 382 国家名 / 383 国力 /
+  //          920 Military strength，行 = i32 a + UTF b + i16 c + i16 i；
+  //   mode 2 标题 av.d(916)「See fighting」，行 = 3×UTF；
+  //   mode 3 标题 av.d(917)「Information base」，行 = 3×UTF（据点/坐标，内容未提供）。
+  //   请求构造 ai.a(byte type,int wmap,String warDate) @ ai.java:1620：
+  //   type=1 带 wmap/warDate；type=2/3 只带 pid。
+  // 以前把 r=33 的战利品塞进 mode1（国家名位置显示物品名）是错的。
+  const type = Number.parseInt(params.type ?? '1', 10) || 1;
+  if (type === 2) {
+    // 战况：用已结算的战争报告（攻击方 / 胜方 / 储备金）；没有报告就空列表，
+    // 客户端 `size<=0` 时不弹窗（bi.java:6962）。
+    return battleReportResponse([], 2);
   }
+  if (type === 3) {
+    // 资料库（据点/坐标）：内容里没有据点表，返回空列表。
+    return battleReportResponse([], 3);
+  }
+  const rows = social.warRows().map(r => ({
+    a: r.nationId,
+    b: r.name,
+    c: Math.max(0, Math.min(32767, Math.trunc(r.treasury))),      // 国力（国库）
+    i: Math.max(0, Math.min(32767, Math.trunc(r.troops))),        // 兵力（战争储备）
+  }));
   return battleReportResponse(rows, 1);
 }
 
@@ -2408,16 +2420,6 @@ export function handleBattleEnd(params = {}) {
       persistItems(me);
       // 回包只带本次新增的物品行（客户端据此弹"获得物品"）
       lootRows = items.bagRowsOf(me).filter(r => touched.includes(Number(r.id)));
-      // 记一份给 r=27 战报回显（10 分钟有效）
-      lastLoot.set(String(pid), {
-        at: Date.now(),
-        rows: rolled.items.map(it => ({
-          a: Math.floor(Date.now() / 1000),
-          b: `${items.catalogDef(it.defId).name || it.defId} ×${it.count}`,
-          c: 1,
-          i: Number(it.defId) & 0xffff,
-        })),
-      });
     }
   }
 

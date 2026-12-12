@@ -876,6 +876,29 @@ export function warInfo(warId, { now = Date.now() } = {}) {
   return war ? { ...war } : null;
 }
 
+/** r=27 type=1 的「国家战争状态」行：每个交战方一行（名称/国库/投入兵力）。 */
+export function warRows({ now = Date.now() } = {}) {
+  advanceWars(now);
+  const rows = [];
+  for (const w of warStore()) {
+    if (w.state === 'settled') continue;
+    for (const id of [w.attackerNationId, w.defenderNationId]) {
+      const n = liveops.state.nations[String(id)];
+      if (!n) continue;
+      syncNation(n);
+      rows.push({
+        nationId: Number(n.id) || 0,
+        name: n.name || '',
+        treasury: Number(n.treasury) || 0,
+        troops: Math.max(0, Number(w.reserveGold) || 0),
+        warId: w.id,
+        state: w.state,
+      });
+    }
+  }
+  return rows;
+}
+
 export function nationInfo(player) {
   const n = nationOf(player);
   if (!n) return { ok: false, reason: 'not_in_nation' };

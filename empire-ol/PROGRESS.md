@@ -390,9 +390,19 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - `test/secondary-pwd.test.js`（3 项）：设置/校验/错误包逐字节对拍、长度与未设置分支、
   未登录 no-op。
 
+### 5.34 r=27 改为国家战争窗口（PROTOCOL.md §23）
+
+- 读通 ai.r：mode1 = 国家名/国力/兵力（状态 129 只看不点），mode2=See fighting，
+  mode3=Information base；请求 type=1 带 wmap/warDate。
+- **纠错**：旧实现把 r=33 的战利品塞进 mode1（国家名列显示物品名）。
+- 现在 mode1 来自 `social.warRows()`（未结算战争、攻守双方各一行，国库=国力、
+  战争储备=兵力）；mode2/3 无内容回空列表；掉落只走 r=33 inventory 段。
+- `test/war-report.test.js`（3 项）：无战争空列表、有战争两行（国库/兵力）、
+  mode2/3 空列表且字节消费完；`loot.test.js` 改为断言 r=27 不再出现掉落名。
+
 ### 6. 验证
 
-- server：**541 单测（540 通过 + 1 条 PG 按需跳过）**，新增
+- server：**544 单测（543 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、
