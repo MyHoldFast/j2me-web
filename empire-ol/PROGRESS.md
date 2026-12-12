@@ -414,9 +414,18 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - `test/r43-pet-detail.test.js`（3 项）：构造实体全字段落位、id<=0 的 null 分支、
   handlePetDetail 真实链路；全部 consumed===total。
 
+### 5.37 战斗会话/结算幂等持久化（PROTOCOL.md §26）
+
+- `BattleStore({persist,state,save})`：会话（30min TTL）与 `pid:bid` 幂等键（5min TTL）
+  快照到 liveops.state；start/startPvp/round/end/claimSettlement/resetSettlement 写快照。
+- 重启后 `new BattleStore({persist:true})` 恢复会话继续 round；重复 r=33 的 bid
+  仍被判重复，不会二次发奖。
+- 生产单例开 persist；测试默认关闭，测试用例用独立 state 注入避免竞态。
+- `test/battle-persistence.test.js`（4 项）：重启恢复/幂等跨重启/end 清理/非持久化隔离。
+
 ### 6. 验证
 
-- server：**552 单测（551 通过 + 1 条 PG 按需跳过）**，新增
+- server：**556 单测（555 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、
