@@ -318,3 +318,34 @@ test('r=95：kind 原样回传；1=我的求购(c) 2=某物品在售(b) 3=最新
   assert.equal(sold.kind, 3);
   assert.ok(sold.rows.some(r => r.h === 222 && r.b === seller.name && r.c.includes('金创药')));
 });
+
+test('r=93 type=3 过滤器：value = av.e(byte[4])（部位/品质/等级段/货币）', () => {
+  const seller = makePlayer('f-s');
+  items.addItem(seller, DEF_ID, 2);
+  handleAuctionConfirm({ pid: seller.id, type: '1', sl: slHex({ count: 1, gold: 90, defId: DEF_ID }) });
+
+  const pack = (slot, quality, level, currency) =>
+    String((slot << 24) | (quality << 16) | (level << 8) | currency);
+
+  // 金创药 level=1、无品质字段（默认普通）
+  const goldOnly = parseR93(handleItemDetail({ pid: seller.id, type: '3', value: pack(0, 0, 0, 1), page: '0' }));
+  assert.equal(goldOnly.status, 1);
+  assert.ok(goldOnly.rows.some(r => r.ab === 90), '货币=黄金 能看到');
+
+  const silver = parseR93(handleItemDetail({ pid: seller.id, type: '3', value: pack(0, 0, 0, 2), page: '0' }));
+  assert.equal(silver.rows.length, 0, '货币=银币 必然为空（我们只有金币价）');
+
+  const low = parseR93(handleItemDetail({ pid: seller.id, type: '3', value: pack(0, 0, 1, 0), page: '0' }));
+  assert.ok(low.rows.some(r => r.ab === 90), '等级段 <10 命中 Lv1');
+
+  const high = parseR93(handleItemDetail({ pid: seller.id, type: '3', value: pack(0, 0, 2, 0), page: '0' }));
+  assert.equal(high.rows.length, 0, '等级段 10-20 不命中 Lv1');
+
+  const epic = parseR93(handleItemDetail({ pid: seller.id, type: '3', value: pack(0, 4, 0, 0), page: '0' }));
+  assert.equal(epic.rows.length, 0, '品质=史诗 不命中普通物品');
+
+  // 空结果不再退静态样例（否则过滤/搜索会失真）
+  const none = parseR93(handleItemDetail({ pid: seller.id, type: '2', name: '绝对不存在的物品', page: '0' }));
+  assert.equal(none.status, 1);
+  assert.equal(none.rows.length, 0);
+});

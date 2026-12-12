@@ -1707,6 +1707,14 @@ export function handleItemDetail(params = {}) {
   const SIZE = 30; // 客户端 psize 恒 30（bi.java:2823/13821/15778）
 
   let rows = auction.list({ status: 'open' });
+  if (type === 3) {
+    // 过滤器搜索：value = av.e(byte[4]) 压包（av.java:1144），
+    // 四个字节依次是 [部位, 品质, 等级段, 货币] 在数组 av.x/u/v/w 里的下标。
+    // 过滤器菜单：bi.a(s) @ bi.java:1265-1310；确定后 bi.q() 发 r=93&type=3。
+    const packed = Number.parseInt(params.value ?? '0', 10) || 0;
+    const f = [(packed >>> 24) & 0xff, (packed >>> 16) & 0xff, (packed >>> 8) & 0xff, packed & 0xff];
+    rows = rows.filter(a => matchesAuctionFilter(items.catalogDef(a.defId), f));
+  }
   if (type === 1) {
     // 我的寄售
     rows = rows.filter(a => String(a.sellerPid) === pid);
@@ -1733,18 +1741,40 @@ export function handleItemDetail(params = {}) {
       ad: 0,
     };
   });
-  if (!slice.length) {
-    // 没有真实挂单时退回内容里的静态搜索样本，避免调试期看不到列表；
-    // 结构与真实挂单完全一致（ae 用负数，确保不会被当成真挂单成交）。
-    const configured = Array.isArray(m?.itemDetails) ? m.itemDetails : [];
-    if (configured.length) return itemDetailResponse(configured, type & 0xff, 1);
-  }
+  // 空结果就回 count=0：客户端 `bi.java:8188` 会自己提示「没有寄售请求」，
+  // 不要退回静态样例（那会让过滤器/搜索结果失真）。
   return itemDetailResponse(slice, type & 0xff, 1);
 }
 
 function itemNameOf(listing = {}) {
   const def = items.catalogDef(listing.defId);
   return def?.name || listing.name || '';
+}
+
+const QUALITY_ORDER = ['普通', '精制', '稀有', '史诗'];
+const LEVEL_RANGES = [[0, 9], [10, 19], [20, 29], [30, 39], [40, 49], [50, 59], [60, 999]];
+
+/**
+ * r=93 type=3 的四字节过滤（证据：av.x/u/v/w 的标签数组 @ av.java:1603-1606）。
+ * 下标 0 = 「全部」；货币我们只支持金币，所以「银币/铜币」筛选必然为空。
+ * 部位过滤暂不实现（av.x 的 38 个槽位名到 slot id 的映射未验证），只记录参数。
+ */
+function matchesAuctionFilter(def = {}, f = [0, 0, 0, 0]) {
+  const [, qualityIdx, levelIdx, currencyIdx] = f;
+  if (currencyIdx === 2 || currencyIdx === 3) return false;   // 银币/铜币
+  if (qualityIdx > 0) {
+    const want = QUALITY_ORDER[qualityIdx - 1];
+    if (!want) return false;
+    const q = String(def.qualityName ?? def.quality ?? '普通');
+    if (q !== want) return false;
+  }
+  if (levelIdx > 0) {
+    const range = LEVEL_RANGES[levelIdx - 1];
+    if (!range) return false;
+    const lv = Number(def.level ?? 1) || 1;
+    if (lv < range[0] || lv > range[1]) return false;
+  }
+  return true;
 }
 
 // r=94 技能/物品操作结果（ai.q(byte[]) @6408）

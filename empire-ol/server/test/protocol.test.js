@@ -953,13 +953,15 @@ test('r79 技能详情：i32 status + bz 记录 + 3×i32', () => {
   assert.equal(p.pos, b.length, 'r79 字节完全消费');
 });
 
-test('r93 物品详情：bu + ae + 丢弃 UTF + aa/ab/ac/ad', () => {
-  const b = handleItemDetail({});
+test('r93 寄售搜索：bu + ae + 丢弃 UTF + aa/ab/ac/ad（空结果也合法）', () => {
+  // 12-13：r93 是寄售/拍卖搜索（ai.a(Vector,byte[]) @6377），不是商店物品详情。
+  // 没有挂单时 count=0，客户端自己提示；这里只锁结构与消费完。
+  const b = handleItemDetail({ type: '2', name: '不存在的物品名' });
   assert.equal(b[0], 93);
-  assert.equal(b.readInt16BE(1), 1, 'status 1..3 供分发器选 ao 界面');
-  assert.equal(b[3], 1, '分类');
+  assert.equal(b.readInt16BE(1), 1, 'status 必须是 1，客户端才打开结果框');
+  assert.equal(b[3], 2, '分类/标记回显 type');
   const n = b[4];
-  assert.ok(n >= 1);
+  assert.ok(n >= 0);
   const p = reader(b, 5);
   for (let i = 0; i < n; i++) {
     readBu(b, p);
