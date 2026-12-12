@@ -1717,3 +1717,23 @@ Map：进程重启后所有 `pid → {uid,key,ip}` 与 IP 登录记录消失，�
 
 ★ 安全说明：快照里含 `key`（账号会话 key），与 `accounts` 数据文件同一信任边界；
 多实例部署仍需 Redis 级共享存储，本实现只解决单实例重启恢复。
+
+
+## 二十九、会话 token 持久化（WS/HTTP 重连）
+
+### 29.1 为什么需要
+
+`sessionTokens` 是进程内 Map：重启后所有 Bearer token 失效，已建连/待重连的
+Web 客户端必须重新登录，WS 网关也没法用 token 短路鉴权。
+
+### 29.2 实现（src/sessionTokens.js）
+
+- `SessionTokenStore({persist,state,save,saveIntervalMs})`：
+  `state.sessionTokens = { token: record }`；`byUid` 索引在恢复时由 record 重建。
+- 强制落盘：`issue` / `bindPid` / `revoke` / `revokeUid` / 过期删除 / 恢复清理。
+- `verify()` 的滑动续期（`lastSeenAt/expiresAt`）按 `saveIntervalMs`（默认 30s）节流。
+- 恢复时按 `expiresAt` 过滤。
+- 生产单例 `new SessionTokenStore({persist:true})`；`new` 默认不持久化。
+
+★ 安全说明：快照含明文 token（鉴权所需），与 accounts 数据文件同一信任边界；
+撤销仍然即时生效（revoke/revokeUid 强制落盘）。多实例需 Redis + 撤销广播。

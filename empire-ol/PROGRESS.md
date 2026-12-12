@@ -441,9 +441,18 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - `test/session-binding-persistence.test.js`（5 项）：恢复、滑动续期落盘、
   过期清理、非持久化隔离、节流与强制落盘。
 
+### 5.40 会话 token 持久化（PROTOCOL.md §29）
+
+- `SessionTokenStore({persist,state,save,saveIntervalMs})`：token→record 快照到
+  `state.sessionTokens`，byUid 索引恢复时重建；issue/bindPid/revoke/revokeUid 强制落盘，
+  verify 滑动续期按 30s 节流；过期项恢复时清理。
+- 重启后 WS/HTTP 客户端用同一个 token 重连仍有效。
+- `test/session-token-persistence.test.js`（5 项）：恢复、过期清理、撤销同步、
+  续期节流、非持久化隔离。
+
 ### 6. 验证
 
-- server：**569 单测（568 通过 + 1 条 PG 按需跳过）**，新增
+- server：**574 单测（573 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、
