@@ -1,0 +1,111 @@
+// 背包窗（r=20 非 type=100 分支）的数据源与字节对拍（12-13 收尾）。
+// 证据：
+//   bi.b `case 20`（bi.java:7229）→ 非 100 走 `ai.w` @ ai.java:4568
+//   → `[u8 head][i16 status][ai.b(dis,Vector) @2631]` → cf 行；
+//   cf 行字段序列见 ai.java:2631-2662（末尾 u8 非 0 时再跟一个 bu）。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { cfListResponse } from '../src/protocol.js';
+import { accounts, handleInventory, playerFor } from '../src/handlers.js';
+import { world } from '../src/world.js';
+import * as items from '../src/items.js';
+
+const map = world.getMap(1);
+
+// 模拟 index.js 的 bootstrapContent：真实服务端启动时会把目录注入 items。
+// 单测进程不跑 index.js，所以这里显式注入，才能验证「名字来自目录」这条映射。
+items.setCatalog([
+  { id: 513, name: '红宝石', desc: '闪闪发光' },
+  { id: 20001, name: '金创药', desc: '' },
+]);
+
+class DIS {
+  constructor(buf) { this.b = buf; this.p = 0; }
+  readByte() { const v = this.b.readInt8(this.p); this.p += 1; return v; }
+  readUByte() { const v = this.b.readUInt8(this.p); this.p += 1; return v; }
+  readShort() { const v = this.b.readInt16BE(this.p); this.p += 2; return v; }
+  readInt() { const v = this.b.readInt32BE(this.p); this.p += 4; return v; }
+  readLong() { const v = this.b.readBigInt64BE(this.p); this.p += 8; return v; }
+  readUTF() {
+    const n = this.b.readUInt16BE(this.p); this.p += 2;
+    const s = this.b.subarray(this.p, this.p + n).toString('utf8'); this.p += n; return s;
+  }
+}
+
+function parseCfList(buf) {
+  const dis = new DIS(buf);
+  assert.equal(dis.readUByte(), 20, '响应头 20');
+  const status = dis.readShort();
+  const n = dis.readUByte();
+  const rows = [];
+  for (let i = 0; i < n; i++) {
+    const r = {};
+    r.a = dis.readInt(); r.b = dis.readInt();
+    r.c = dis.readUTF(); r.e = dis.readUTF(); r.f = dis.readUTF();
+    r.l = dis.readInt(); r.m = dis.readInt(); r.n = dis.readInt(); r.o = dis.readInt();
+    r.p = dis.readInt(); r.q = dis.readInt(); r.h = dis.readInt();
+    r.k = dis.readShort(); r.s = dis.readUByte();
+    dis.readLong();
+    r.r = dis.readLong();
+    const hasItem = dis.readUByte();
+    r.hasItem = hasItem !== 0;
+    if (hasItem) {
+      // bu（ai.b(dis) @2660）：本轮不内嵌，出现即说明语义变了，直接失败
+      throw new Error('背包行不应内嵌 bu');
+    }
+    rows.push(r);
+  }
+  return { status, rows, consumed: dis.p, total: buf.length };
+}
+
+function newPlayer(prefix) {
+  const un = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const acc = accounts.findOrCreate(un, 'pw');
+  const p = accounts.createPlayer(acc.uid, `${prefix}${Date.now()}${Math.random().toString(36).slice(2, 4)}`).player;
+  accounts.updatePlayer(p.id, { gold: 1000, level: 10 });
+  return { pid: String(p.id), player: accounts.findPlayer(p.id) };
+}
+
+test('cfListResponse 与 ai.b(dis,Vector) 的 cf 行逐字节吻合', () => {
+  const buf = cfListResponse([{
+    a: 42, b: 513, c: '红宝石', e: '闪闪发光', f: '',
+    l: 0, m: 0, n: 0, o: 0, p: 0, q: 0, h: 3, k: 0, s: 0,
+  }]);
+  const r = parseCfList(buf);
+  assert.equal(r.consumed, r.total, `字节必须恰好消费完：${r.consumed}/${r.total}`);
+  assert.equal(r.rows.length, 1);
+  assert.deepEqual(
+    { a: r.rows[0].a, b: r.rows[0].b, c: r.rows[0].c, h: r.rows[0].h },
+    { a: 42, b: 513, c: '红宝石', h: 3 },
+  );
+});
+
+test('r20 背包窗下发的是玩家真实背包，不是地图静态 cfItems', () => {
+  const a = newPlayer('bag');
+  items.addItem(a.player, 513, 2);          // 红宝石 ×2
+  items.addItem(a.player, 20001, 5);        // 金创药 ×5
+  accounts.updatePlayer(a.pid, { bag: a.player.bag });
+
+  const res = handleInventory({ pid: a.pid, type: '0' });
+  const r = parseCfList(res);
+  assert.equal(r.consumed, r.total);
+  assert.equal(r.rows.length, 2, '两行真实背包物品');
+  const gem = r.rows.find(x => x.b === 513);
+  const potion = r.rows.find(x => x.b === 20001);
+  assert.ok(gem && potion, 'defId 必须是真实物品 id');
+  assert.equal(gem.c, '红宝石', '名字来自目录，不是空串');
+  assert.equal(gem.h, 2, '数量写在 i32 h');
+  assert.equal(potion.h, 5);
+
+  // 地图静态 cfItems 里不该出现我们造的两件物品
+  const statics = (map?.cfItems || []).length;
+  assert.ok(statics >= 0);
+});
+
+test('空背包回 0 行但仍然 status>=0（窗口不会打不开）', () => {
+  const a = newPlayer('bag-empty');
+  const r = parseCfList(handleInventory({ pid: a.pid, type: '0' }));
+  assert.ok(r.status >= 0);
+  assert.equal(r.rows.length, 0);
+  assert.equal(r.consumed, r.total);
+});

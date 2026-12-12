@@ -122,5 +122,36 @@ export function clear(pid) {
 export function stats() {
   let rows = 0;
   for (const q of queues.values()) rows += q.length;
-  return { players: queues.size, rows };
+  return { players: queues.size, rows, missions: missions.size };
+}
+
+// ── ce type12 任务命令队列（与聊天推送分开：它走心跳命令块，不走文本段）──
+// 证据：ce.java:1155-1166 `case 12` → `if (e == 82) az.a((byte)m, i)`；
+//   12 字节布局见 ce.b(byte[]) `case 12`（ce.java:2206-2212）。
+//   mask=2 接任务（客户端自己把 def 放进 aj、置位、ai.E(1)）；mask=8 完成/交付。
+const missions = new Map();                 // pid -> [{questId, mask}]
+const MISSION_CAP = 16;
+
+/** 让客户端自己完成接取/交付的状态迁移（服务端仍是权威，这只是镜像通知）。 */
+export function mission(pid, questId, mask) {
+  const id = Number(questId) | 0;
+  if (!pid || pidKey(pid) === '0' || !id) return false;
+  const q = missions.get(pidKey(pid)) || [];
+  q.push({ questId: id, mask: Number(mask) | 0 });
+  if (q.length > MISSION_CAP) q.splice(0, q.length - MISSION_CAP);
+  missions.set(pidKey(pid), q);
+  return true;
+}
+
+/** 取走待下发的任务命令（一次性；心跳命令块里下发）。 */
+export function drainMissions(pid) {
+  const q = missions.get(pidKey(pid));
+  if (!q?.length) return [];
+  missions.delete(pidKey(pid));
+  return q;
+}
+
+export function clearMissions(pid) {
+  if (pid == null) return missions.clear();
+  return missions.delete(pidKey(pid));
 }

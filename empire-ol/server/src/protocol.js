@@ -157,17 +157,28 @@ export function heartbeatResponse(tick = 0) {
 // r=12 响应尾巴的命令块里；head=15 的解析器只检查 e==8，不执行命令。
 // 命令数据用 ce.c 的压缩格式：4 字节共享 l + [type][bytes5..11]。
 export function heartbeatBattleResponse(tick, playerId = 1, groupId = 1, e = 2, m = 0) {
-  // ce.d 压缩流：4 字节共享 l + [type][bytes5..11]
-  const chunk = Buffer.concat([
+  return heartbeatCommands(tick, [ceHandshakeCommand(playerId, groupId, e, m)]);
+}
+
+/** ce type50 进场握手命令（12B，ce.d 压缩流：4 字节共享 l + [type][bytes5..11]）。 */
+export function ceHandshakeCommand(playerId = 1, groupId = 1, e = 2, m = 0) {
+  return Buffer.concat([
     i32(playerId >>> 0),   // 共享 l（首条命令的 pid）
     u8(50),                // type
     i32(m | 0),            // m（ce 字段 m，客户端原样带回）
     u8(e & 0xff),          // e=2 表示批准开战；e=0 表示只把玩家标记为 bn=5
     i16(groupId),          // i=怪物组 id（-5 = 单人 PvE 进场）
   ]);
-  // ★ 响应里的命令数据不是裸压缩流：ce.a(byte[]) 的格式是
-  //   [u8 块长度][块内容]...（见 ce.java:262-282），否则首字节会被当成块长度 0。
-  const blob = Buffer.concat([u8(chunk.length), chunk]);
+}
+
+/**
+ * 心跳 + 任意条 ce 命令（type12 任务状态、type50 进场等）。
+ * ★ 命令数据不是裸压缩流：ce.a(byte[]) 的格式是 `[u8 块长度][块内容]...`
+ *   （ce.java:262-282），块内每 12 字节一条（ce.b(byte[12])）。
+ *   少了这层长度前缀，首字节会被当成块长度 0 → 整批命令丢失。
+ */
+export function heartbeatCommands(tick, chunks = []) {
+  const blob = Buffer.concat(chunks.map(c => Buffer.concat([u8(c.length), c])));
   return Buffer.concat([
     u8(12),
     i32(tick),
@@ -384,6 +395,69 @@ export function questListSegment(rows = []) {
     );
   }
   return Buffer.concat(parts);
+}
+
+/**
+ * r13 bit14（value 16384）：**任务定义表**，客户端 ba.a(dis, mask=2) 会
+ *   `ai.a(az)` 注册进 ai.bH（任务定义表）+ `ba.c.addElement` 当菜单数据源（ba.java:236-243）。
+ *   没有这一步，`az.a(mask,id)` 的「接任务」分支拿不到 def，直接 return -3。
+ *
+ * 载荷：`[i16 实体数]` + 每实体 `[i16 bk][u8 n]` + n×az **全量**格式
+ * （az.java:304-410，bl=false 会多读 d..o / B..U / ap,aq,ah,ai 三段）：
+ *   i16 a, utf b, utf c,
+ *   i8 d, i8 e, i32 f, i16 g, i8 h, i8 i, i32 j, i16 k, i8 l, i8 m, i32 n, i16 o,
+ *   i32 p, utf q, i8 r, i8 s, i32 t, utf u, i8 v, i8 w, i32 x, utf y, i8 z, i8 A,
+ *   i32 B, utf al, i8 C, i32 D, utf am, i8 E, i32 F, utf an, i8 G, i32 H, utf ao,
+ *   i8 I, i16 J, i16 K, i16 L, utf M, utf N, utf O, utf P, utf Q,
+ *   bool R, bool S, bool T, bool U,
+ *   i16 V, utf W, utf X, i8 Y, i8 Z, i16 aa, utf ab, i8 ac, i8 ad, bool ae,
+ *   i16 ap, i8, i8, i16 aq, i16 ah, i16 ai,
+ *   i32 af, i32 ag, i32 ar, i32 as, i32 at, i32 au
+ * 除 a/b/c（id/名/描述）外其余字段语义未逐一核实，一律给 0/空/false，
+ * 避免把猜测写进线上字节。
+ */
+export function missionRow(def = {}) {
+  return Buffer.concat([
+    i16(def.id ?? 0), utf(def.name ?? ''), utf(def.desc ?? ''),
+    u8(0), u8(0), i32(0), i16(0), u8(0), u8(0), i32(0), i16(0), u8(0), u8(0), i32(0), i16(0),
+    i32(def.p ?? 0), utf(''), u8(0), u8(0),
+    i32(0), utf(''), u8(0), u8(0),
+    i32(0), utf(''), u8(0), u8(0),
+    i32(0), utf(''), u8(0), i32(0), utf(''), u8(0), i32(0), utf(''), u8(0), i32(0), utf(''),
+    u8(0), i16(0), i16(0), i16(0), utf(''), utf(''), utf(''), utf(''), utf(def.Q ?? ''),
+    u8(0), u8(0), u8(def.T ? 1 : 0), u8(0),
+    i16(0), utf(''), utf(''), u8(0), u8(0), i16(0), utf(''), u8(0), u8(0), u8(0),
+    i16(def.ap ?? 0), u8(0), u8(0), i16(def.aq ?? 0), i16(0), i16(0),
+    i32(0), i32(0), i32(0), i32(0), i32(0), i32(0),
+  ]);
+}
+
+/** bit14 整段：按 NPC 实体分组，把该 NPC 的任务定义挂上去。 */
+export function missionSegment(entities = []) {
+  const parts = [i16(entities.length)];
+  for (const e of entities) {
+    const rows = e.quests || [];
+    parts.push(i16(e.id ?? 0), u8(rows.length));
+    for (const d of rows) parts.push(missionRow(d));
+  }
+  return Buffer.concat(parts);
+}
+
+/**
+ * ce type12 / e=82：**服务端驱动客户端任务状态机**。
+ * 证据：ce.java:1155-1166 `case 12` → `if (e == 82) az.a((byte)m, i)`；
+ *       12 字节布局 ce.b(byte[]) `case 12` @ ce.java:2206-2212：
+ *       `[0]=type [1..4]=l(i32) [5..8]=m(i32) [9]=e(u8) [10..11]=i(i16)`
+ * mask 语义（az.java:350-400）：
+ *   bit0(1)=az.f 清已接位 ; bit1(2)=接任务（需 def 已在 ai.bH，上限 10 槽）
+ *   bit2(4)=az.c 清完成位 ; bit3(8)=标记完成/交付（az.b 置完成位 + ai.E(2)）
+ * l 必须是客户端存在的实体（`ai.f(l)` 非空），一般填玩家自己 pid。
+ */
+export function ceMissionCommand(entityId, questId, mask, e = 82) {
+  return Buffer.concat([
+    u8(12), i32(Number(entityId) | 0), i32(Number(mask) | 0),
+    u8(e & 0xff), i16(Number(questId) | 0),
+  ]);
 }
 
 // 解析请求串 key=value&...

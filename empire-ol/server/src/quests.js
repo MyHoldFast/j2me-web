@@ -8,6 +8,7 @@ import * as items from './items.js';
 import * as skills from './skills.js';
 import { applyExp } from './level.js';
 import { grantGold, findLedgerByRef, goldOf } from './economy.js';
+import * as push from './push.js';
 
 const BUILTIN = [
   {
@@ -110,6 +111,10 @@ export function accept(player, id) {
   // repeatable 重接时保留累计领取次数（用于奖励幂等 ref）
   const claims = Math.max(0, Number(cur?.claims) || 0);
   s[key] = { state: 'active', progress: 0, acceptedAt: Date.now(), claims };
+  // ★ 让老客户端自己完成「接任务」的状态迁移：ce type12/e=82/m=2 → az.a(2,id)
+  //   （ce.java:1163 / az.java:350-400），客户端把 def 放进 aj 并置位、刷新 UI。
+  //   服务端仍是权威，这里只是把状态镜像给它，避免玩家接了任务却在客户端看不见。
+  push.mission(player.id, def.id, 2);
   return { ok: true, quest: { ...def, state: 'active', progress: 0 } };
 }
 
@@ -255,6 +260,8 @@ export function claim(player, id) {
   st.claimedAt = Date.now();
   st.claims = claims + 1;
   const chain = acceptChain(player, def.chainNextId);
+  // 完成/交付：ce type12/e=82/m=8 → az.a(8,id)（az.java:390-400：置完成位 + ai.E(2)）
+  push.mission(player.id, def.id, 8);
   return {
     ok: true,
     reward,
