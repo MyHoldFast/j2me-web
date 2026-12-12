@@ -124,9 +124,18 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - `ce type14 / e=1` 是**加物品**的增量命令（`f>0 → am.a(itemDef,count)`，f 是 i8），
   与只能扣的 `xalter_bag_change` 互补；`items.addItem` 自动排队，按 127 拆条、按 defId 合并。
 
+### 5.9 邮件 id 宽度修正（PROTOCOL.md §15.3）
+
+- `be` 行是 `[u8 a][utf c][i32 b]`，`a` **只有 1 字节且有符号**（255→-1 是特殊项）。
+  #10 把 id 改成 epoch 整数（~17 亿）→ 截断成垃圾，客户端回读必失败；
+  更早的 `mail_xxx` 字符串则剥数字撞号。
+- 现在 `nextId(player)` 取「本角色 1..254 最小未占用序号」，`b` 改为未读标记
+  （已读 0 / 未读 1，客户端显示 "N Unread"）。历史字符串 id 仍能用 `numericId` 命中。
+- `test/mail-protocol.test.js`（3 项：id 宽度、未读标记、整数/字符串双命中）。
+
 ### 6. 验证
 
-- server：**470 单测（469 通过 + 1 条 PG 按需跳过）**，新增
+- server：**473 单测（472 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、

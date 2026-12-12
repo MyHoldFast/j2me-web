@@ -8,7 +8,6 @@
 import * as items from './items.js';
 import { grantGold, findLedgerByRef, goldOf } from './economy.js';
 import * as push from './push.js';
-import { liveops } from './liveopsStore.js';
 
 const DEFAULT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -22,23 +21,20 @@ export function setPlayerResolver(fn) {
   return playerResolver;
 }
 
-let seq = 0;
 /**
- * ★ 邮件 id 必须是 **i32 正整数**，不能用字符串：
- *   - 协议行 `a` 字段是 i32（见 toProtocolRow）；
- *   - 客户端在邮件窗里发 `xread_mail <id>`（bi.java:9957），
- *     `xalteropenmail <id>` 也用 `av.a(object[1], 0)` 按整数解析（bi.java:19276）。
- *   旧的 `mail_<base36时间>_<seq>` 形态被 `replace(/\D/g,'')` 剥数字后
- *   只剩零散数字（base36 时间戳里本来就带数字），会撞号 → 「点 A 读到 B」。
- *   现在用一个持久化单调序号（liveops.state.mailSeq），重启不回绕。
+ * ★ 邮件 id 必须同时满足两个约束（12-13 复核）：
+ *   1. `xread_mail <id>` / `xalteropenmail <id>` 都按**整数**解析（bi.java:19276 / 9957）；
+ *   2. 邮件列表行是 `be` 结构 `[u8 a][utf c][i32 b]`（ai.x @ ai.java:4613-4632），
+ *      **`a` 只有 1 字节**（有符号读：255 会变 -1，客户端当成特殊分隔项）。
+ *   所以 id 取「本角色内 1..254 的最小未占用序号」，全局唯一没有意义（客户端只带自己的 pid 回读）。
+ *   历史字符串 id（mail_xxx）仍可被 numericId() 命中。
  */
-function nextId() {
-  const st = liveops.state;
-  seq = (seq + 1) % 1_000;                       // 保留：仅用于可读性/兼容旧引用
-  const seed = Math.floor(Date.now() / 1000) % 2_000_000_000;
-  const prev = Math.max(Number(st.mailSeq) || 0, seed);
-  st.mailSeq = prev >= 2_000_000_000 ? seed : prev + 1;
-  return st.mailSeq;
+function nextId(player) {
+  const used = new Set((player?.mail || []).map(m => Number(m.id)).filter(n => Number.isFinite(n)));
+  for (let id = 1; id <= 254; id++) if (!used.has(id)) return id;
+  // 满 254 封：复用最旧一封的 id（列表按时间倒序，末尾即最旧）
+  const oldest = (player?.mail || [])[player.mail.length - 1];
+  return oldest && Number.isFinite(Number(oldest.id)) ? Number(oldest.id) : 1;
 }
 
 /** 邮件在协议/命令里暴露的数字 id（兼容历史字符串 id 的旧存档）。 */
@@ -151,7 +147,7 @@ export function send(player, {
   const list = box(player);
   const ttl = Number(expiresInMs) > 0 ? Number(expiresInMs) : ttlOf();
   const mail = {
-    id: nextId(),
+    id: nextId(player),
     fromPid: fromPid == null ? null : String(fromPid),
     fromName: String(fromName || '系统'),
     title: String(title || '').slice(0, 80),
@@ -274,8 +270,9 @@ export function toProtocolRow(m = {}) {
   // 协议里 id 是 i32（客户端会拿它回 `xread_mail <id>`），时间转秒。
   const claimed = m.claimed ?? !!m.claimedAt;
   return {
-    a: numericId(m),
-    b: claimed ? 1 : 0,
+    a: numericId(m) & 0xff,
+    // be.b 是列表里的「未读标记」：>0 时客户端显示 "(N Unread)"（bi.java:7246-7250）
+    b: m.readAt ? 0 : 1,
     c: m.title || '',
     d: m.fromName ?? m.from ?? '',
     e: 0, f: 0, g: 0, h: 0, i: 0,
