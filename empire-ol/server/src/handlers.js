@@ -1724,9 +1724,9 @@ export function handleItemDetail(params = {}) {
       id: Number(a.defId) || 0,
       name: def.name || a.name || '',
       desc: def.desc || '',
-      // ae 只用于展示（客户端不会把它回传：r=92 的 19 字节里没有挂单 id），
-      // 所以给一个稳定序号；真正成交按 (物品, 数量, 总价) 匹配。
-      ae: start + i + 1,
+      // ae 就是挂单 id：r=94 购买/撤单会把它当 mid 回传（ai.d(byte,int,int)）。
+      // 12-13 起挂单 id 是数字串；老数据 `auc_...` 转不成数字时退化为序号（只能看不能撤）。
+      ae: Number.isFinite(Number(a.id)) ? Number(a.id) : start + i + 1,
       aa: Number(a.count) || 1,
       ab: Number(a.price) || 0,
       ac: 0,
@@ -1773,11 +1773,19 @@ export function handleCommandResult(params = {}) {
     return commandResultResponse({ action: 1, n3: res.total, item: res.item });
   }
   if (op === 2) {
-    const res = shop.sell(acc, m, { defId, count });
+    // 客户端只有「Consignment withdrawn」(av.d(839)) 会发 op=2：
+    // cg(14)/cg(46) 对话框的撤单按钮（bi.java:15735/15743），mid = au.a。
+    // 以前这里当成「卖给商店」，会把别人的挂单 id 当物品 id。
+    const pos = Number.parseInt(params.pos ?? '0', 10) || 0;
+    const open = auction.list({ status: 'open' });
+    const listing = open.find(a => String(a.id) === String(defId))
+      || open[pos - 1] || null;
+    if (!listing) return commandResultResponse({ action: 0 });
+    const res = auction.cancel(acc, listing.id);
     if (!res.ok) return commandResultResponse({ action: 0 });
     persistItems(acc);
-    accounts.updatePlayer(pid, { gold: acc.gold, goldLedger: acc.goldLedger });
-    return commandResultResponse({ action: 2, n3: res.total });
+    accounts.updatePlayer(pid, { items: acc.items });
+    return commandResultResponse({ action: 2 });
   }
   if (op === 3) {
     // 拍卖购买：客户端 bi.java:2806 发 `r=94&op=3&mid=<行 id>&cnt=..&pos=<列表序号>`。
@@ -1833,29 +1841,79 @@ export function handleCommandResult(params = {}) {
 // r=95 拍卖/寄售列表（ai.G(byte[],Vector) @6458）
 export function handleAuction(params = {}) {
   const m = mapOf(params);
-  // 分发器 case 95 按 by2=1/2/3 打开 ao(87/88/89)；默认 1，避免 ao(0)
-  const by2 = Number.parseInt(params.type ?? '1', 10) || 1;
+  // 分发器 case 95 按 kind 打开 ao(87/88/89)（bi.java:8280-8312），kind 原样回传：
+  //   1 = 我的求购（菜单 av.d(821)，r=95&type=1）
+  //   2 = 某物品的寄售（对话框翻页，r=95&type=2&itemid=<defId>）
+  //   3 = 最新成交（菜单 av.d(822)，r=95&type=3）
+  //   其它/0 = 全部在售
+  const kind = Number.parseInt(params.type ?? params.kind ?? '0', 10) || 0;
   const pid = String(params.pid ?? '0');
-  const open = auction.list({ status: 'open' });
-  // 玩家自己的挂单在 by2==2 页显示；其它页显示全服挂单。
-  const visible = by2 === 2 ? open.filter(a => String(a.sellerPid) === pid) : open;
-  const rows = visible.slice(0, 127).map((a, i) => {
-    const def = items.catalogDef(a.defId);
-    return {
-      a: i + 1,                 // 客户端列表序号（真实成交走 HTTP/WS 的 listing id）
-      h: Number(a.price) || 0,  // 单价
-      d: Number(a.count) || 1,  // 数量
+  const itemid = Number.parseInt(params.itemid ?? params.itemId ?? '0', 10) || 0;
+  const page = Math.max(0, Number.parseInt(params.page ?? '0', 10) || 0);
+  const SIZE = 15; // 客户端 psize 恒 15（ai.b @2553）
+
+  let rows;
+  if (kind === 1) {
+    // 我的求购单：行里只有 UTF c（物品名）
+    rows = auction.listOrders({ buyerPid: pid }).map((o, i) => ({
+      a: Number(o.id) || i + 1,
+      h: Number(o.price) || 0,
+      d: Number(o.count) || 1,
+      e: Number(o.defId) || 0,
+      f: Number(o.price) || 0,
+      g: Number(pid) || 0,
+      c: o.name || items.catalogDef(o.defId)?.name || '',
+      b: '',
+    }));
+  } else if (kind === 2) {
+    // 某物品的在售挂单：行里只有 UTF b（卖家名）
+    const open = auction.list({ status: 'open' })
+      .filter(a => !itemid || Number(a.defId) === itemid);
+    rows = open.map(a => ({
+      a: Number(a.id) || 0,
+      h: Number(a.price) || 0,
+      d: Number(a.count) || 1,
       e: Number(a.defId) || 0,
       f: Number(a.price) || 0,
       g: Number(a.sellerPid) || 0,
-      c: def?.name || a.name || '',
       b: a.sellerName || '',
-    };
-  });
-  if (!rows.length) {
-    return auctionListResponse((m?.auctions || []).map((x, i) => ({ a: i + 1, ...x })), by2);
+      c: itemNameOf(a),
+    }));
+  } else if (kind === 3) {
+    // 最新成交：行里 UTF c + UTF b
+    const sold = auction.list({ status: 'sold' })
+      .sort((a, b2) => Number(b2.soldAt ?? 0) - Number(a.soldAt ?? 0));
+    rows = sold.map(a => ({
+      a: Number(a.id) || 0,
+      h: Number(a.finalPrice ?? a.price) || 0,
+      d: Number(a.count) || 1,
+      e: Number(a.defId) || 0,
+      f: Number(a.finalPrice ?? a.price) || 0,
+      g: Number(a.sellerPid) || 0,
+      c: itemNameOf(a),
+      b: a.sellerName || '',
+    }));
+  } else {
+    rows = auction.list({ status: 'open' }).map(a => ({
+      a: Number(a.id) || 0,
+      h: Number(a.price) || 0,
+      d: Number(a.count) || 1,
+      e: Number(a.defId) || 0,
+      f: Number(a.price) || 0,
+      g: Number(a.sellerPid) || 0,
+      c: itemNameOf(a),
+      b: a.sellerName || '',
+    }));
   }
-  return auctionListResponse(rows, by2);
+
+  const slice = rows.slice(page * SIZE, page * SIZE + SIZE);
+  if (!slice.length && !rows.length) {
+    const configured = Array.isArray(m?.auctions) ? m.auctions : [];
+    if (configured.length) {
+      return auctionListResponse(configured.map((x, i) => ({ a: i + 1, ...x })), kind || 3);
+    }
+  }
+  return auctionListResponse(slice, kind);
 }
 
 // r=96 宝石/合成（ai.H(byte[],Vector) @6495）
@@ -1977,17 +2035,10 @@ export function handleAuctionConfirm(params = {}) {
     return skillOpResponse('', 0, []);
   }
   if (type === 2) {
-    // 客户端不带挂单 id（19 字节里没有），只能按 (物品, 数量, 总价) 精确匹配；
-    // 同价同物按上架先后取最早一条。
-    const listing = auction.list({ status: 'open' })
-      .filter(a => Number(a.defId) === defId
-        && Number(a.count) === count
-        && Number(a.price) === total
-        && String(a.sellerPid) !== pid)
-      .sort((a, b2) => Number(a.createdAt ?? 0) - Number(b2.createdAt ?? 0))[0];
-    if (!listing) return skillOpError('该商品已售罄或价格已变');
-    const seller = accounts.findPlayer(listing.sellerPid);
-    const r = auction.buy(acc, seller, listing.id);
+    // 「Acquisition Agent」(av.d(818)) 的确认 = **发布求购**，不是买现有挂单。
+    // 买挂单走 r=94 op=1/3（mid=au.a）。这里托管金币并登记求购单。
+    const r = auction.placeOrder(acc, { defId, count, price: Math.max(1, total) });
+    accounts.updatePlayer(pid, { gold: acc.gold, goldLedger: acc.goldLedger });
     if (!r.ok) return skillOpError(auctionReason(r.reason));
     return skillOpResponse('', 0, []);
   }

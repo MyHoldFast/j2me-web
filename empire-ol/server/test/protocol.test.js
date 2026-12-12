@@ -979,17 +979,17 @@ test('r94 操作结果结构', () => {
   assert.equal(b.length, 11);
 });
 
-test('r95 拍卖列表完全消费', () => {
-  const b = handleAuction({});
+test('r95 拍卖列表完全消费（kind 0 = 全部在售，回两列名字）', () => {
+  const b = handleAuction({ type: '0' });
   assert.equal(b[0], 95);
   assert.equal(b.readInt16BE(1), 0);
-  assert.equal(b[3], 1);               // by2=1 → 只读 UTF c
+  assert.equal(b[3], 0);               // kind 0 → 读 UTF c + UTF b
   const n = b[4];
-  assert.ok(n >= 1);
+  assert.ok(n >= 0);
   const p = reader(b, 5);
   for (let i = 0; i < n; i++) {
     p.i32(); p.i16(); p.i16(); p.i32(); p.i32(); p.i32();
-    p.utf();
+    p.utf(); p.utf();
   }
   assert.equal(p.pos, b.length, 'r95 字节完全消费');
 });

@@ -249,9 +249,25 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - **鉴权回归**：改名后 `middleware.GUARDS` 有 3 个键变 `undefined` 合并（等于丢鉴权）；
   已补 55/91/92/93/94，并加测试禁止 `undefined` 键。
 
+### 5.20 寄售语义二修：求购单 / r=94 撤单 / r=95 kind（PROTOCOL.md §20.6）
+
+- 继续读菜单与对话框，发现 5.19 的 `type=2` 也不对：
+  · **Acquisition Agent (av.d(818)) = 发布求购**，不是立即买挂单；
+  · 买挂单走 **r=94 op=3**（ao(88) 详情确认，mid=au.a），商店购买走 op=1；
+  · **r=94 op=2 = 撤回自己的寄售**（av.d(839)，旧实现错接成「卖店」）；
+    op=4 = 撤销收购（av.d(827)）。
+- 挂单 id 改为数字串（`liveops.state.auctionSeq`）：客户端 `au.a` 是 i32，
+  r=94 会原样回传当 `mid`；旧 `auc_...` 数据回退到列表序号。
+- r=95 kind：1=我的求购(c)、2=某物品在售(b)、3=最新成交(c+b)、0=全部在售；
+  行首 a=挂单 id、h=总价、d=数量、e=物品 id、f=单价、g=对方 pid。
+- 求购单：`auction.placeOrder` 托管金币并登记（`matchable=false`），
+  `r=95 type=1` 可查；**自动撮合尚未实现**，已在协议文档标注。
+- `test/auction-in-game.test.js` 增至 7 项：求购托管、r=94 op=3 买挂单、
+  r=95 三种 kind 逐字节对拍；`liveops.test.js` 的 op=2 改为撤单退回物品。
+
 ### 6. 验证
 
-- server：**513 单测（512 通过 + 1 条 PG 按需跳过）**，新增
+- server：**515 单测（514 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、
