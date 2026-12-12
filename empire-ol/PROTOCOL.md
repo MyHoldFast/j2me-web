@@ -1695,3 +1695,25 @@ u8 aR aS, i32 U, i16 V, i16 aq[4]
   `state.pvpPending`，TTL 与心跳/开局判定一致（120s）。
 - 心跳推过泡泡后立刻 `set()` 落盘，重启不会重复提示；`delete/clear` 同步快照。
 - `handleBattleStart` 重启后仍能用配对结果覆盖客户端 `tid`。
+
+
+## 二十八、会话绑定（pid ↔ 登录 IP/key）持久化
+
+### 28.1 为什么需要
+
+`middleware.requirePidOwner` 在 strict 模式下查 `sessionBindings`。它原本是进程内
+Map：进程重启后所有 `pid → {uid,key,ip}` 与 IP 登录记录消失，正在游戏的客户端
+下一次 r=12/r=13/r=33 就会被判 `unbound`（只能等客户端重登）。
+
+### 28.2 实现（src/sessionBinding.js）
+
+- `SessionBindingStore({persist,state,save,saveIntervalMs})`：
+  `state.sessionBindings = { byPid, byIp }`。
+- 强制落盘：`noteLogin` / `bind` / `clear` / 恢复时清理过期项。
+- 滑动续期（`check` 命中后刷新 `at/expiresAt`）在**每个带 pid 的请求**上都会触发；
+  JSON 文件后端若每次都写盘会放大 IO，因此按 `saveIntervalMs`（默认 30s）节流。
+- 恢复时按 `expiresAt` 过滤 byPid 与 byIp 列表（每 IP 仍限制 `maxLoginsPerIp` 条）。
+- 生产单例 `new SessionBindingStore({persist:true})`；测试默认可 `new` 不持久化。
+
+★ 安全说明：快照里含 `key`（账号会话 key），与 `accounts` 数据文件同一信任边界；
+多实例部署仍需 Redis 级共享存储，本实现只解决单实例重启恢复。

@@ -12,17 +12,67 @@
 //
 // 灰度：EMPIRE_AUTH_MODE=warn 只记日志放行，off 完全关闭；默认 strict。
 
+import { liveops } from './liveopsStore.js';
+
 const DEFAULT_TTL_MS = 2 * 60 * 60 * 1000;
 
 export class SessionBindingStore {
-  constructor({ now = () => Date.now(), ttlMs = DEFAULT_TTL_MS } = {}) {
+  /**
+   * @param {{now?:Function, ttlMs?:number, persist?:boolean, state?:object, save?:Function}} opts
+   *   persist=true 时把 pid 绑定与 IP 登录记录快照到 state.sessionBindings，
+   *   进程重启后已登录的客户端不用重新走 r=60（否则 strict 模式下会 unbound）。
+   */
+  constructor({ now = () => Date.now(), ttlMs = DEFAULT_TTL_MS, persist = false, state = null, save = null, saveIntervalMs = 30_000 } = {}) {
     this.now = now;
     this.ttlMs = ttlMs;
+    this.persist = persist === true;
+    this.state = state || liveops.state;
+    this.saveFn = typeof save === 'function'
+      ? save
+      : () => { if (this.state === liveops.state) liveops.save(); };
+    // 滑动续期会在每个带 pid 的请求上触发；JSON 文件后端若每次都写盘会放大 IO。
+    // noteLogin/bind/clear 强制落盘，纯滑动续期按这个间隔节流。
+    this.saveIntervalMs = Math.max(0, Number(saveIntervalMs) || 0);
+    this.lastSaveAt = 0;
     this.byPid = new Map();   // pid(String) -> { uid, key, ip, at, expiresAt }
     // 同一 IP 可能先后登录多个账号（反代/同一台机器多开），保留最近几条，
     // r=65 时按 pid 所属 uid 精确匹配，而不是只认最后登录的那个。
     this.byIp = new Map();    // ip -> [{ uid, key, at, expiresAt }]
     this.maxLoginsPerIp = 8;
+    if (this.persist) this.#restore();
+  }
+
+  #restore() {
+    const saved = this.state.sessionBindings;
+    if (!saved || typeof saved !== 'object') return;
+    let dropped = false;
+    if (saved.byPid && typeof saved.byPid === 'object') {
+      for (const [pid, rec] of Object.entries(saved.byPid)) {
+        if (!this.#fresh(rec)) { dropped = true; continue; }
+        this.byPid.set(String(pid), rec);
+      }
+    }
+    if (saved.byIp && typeof saved.byIp === 'object') {
+      for (const [ip, list] of Object.entries(saved.byIp)) {
+        const fresh = (Array.isArray(list) ? list : []).filter(r => this.#fresh(r));
+        if (fresh.length) this.byIp.set(String(ip), fresh.slice(0, this.maxLoginsPerIp));
+        else dropped = true;
+      }
+    }
+    if (dropped) this.#save(true);
+  }
+
+  #save(force = false) {
+    if (!this.persist) return;
+    const now = this.now();
+    if (!force && this.saveIntervalMs > 0 && now - this.lastSaveAt < this.saveIntervalMs) return;
+    const byPid = {};
+    for (const [pid, rec] of this.byPid) byPid[pid] = rec;
+    const byIp = {};
+    for (const [ip, list] of this.byIp) byIp[ip] = list;
+    this.state.sessionBindings = { byPid, byIp };
+    this.lastSaveAt = now;
+    this.saveFn();
   }
 
   #fresh(rec) {
@@ -51,6 +101,7 @@ export class SessionBindingStore {
     const list = (this.byIp.get(String(ip)) || []).filter(r => this.#fresh(r));
     list.unshift(rec);
     this.byIp.set(String(ip), list.slice(0, this.maxLoginsPerIp));
+    this.#save(true);
     return { ...rec };
   }
 
@@ -82,6 +133,7 @@ export class SessionBindingStore {
       expiresAt: now + this.ttlMs,
     };
     this.byPid.set(id, rec);
+    this.#save(true);
     return { ...rec };
   }
 
@@ -110,6 +162,7 @@ export class SessionBindingStore {
           b.at = now; b.expiresAt = now + this.ttlMs;
           if (ip != null) b.ip = String(ip);
           this.byPid.set(id, b);
+          this.#save();
           return { ok: true, binding: { ...b } };
         }
         return { ok: false, reason: 'key', binding: { ...b } };
@@ -117,6 +170,8 @@ export class SessionBindingStore {
       // 没带 key：同 IP → 视为同一客户端（原始协议没有会话 token）
       if (ip != null && b.ip != null && String(ip) === String(b.ip)) {
         b.at = now; b.expiresAt = now + this.ttlMs;
+        this.byPid.set(id, b);
+        this.#save();
         return { ok: true, binding: { ...b } };
       }
       return { ok: false, reason: 'ip', binding: { ...b } };
@@ -133,6 +188,7 @@ export class SessionBindingStore {
 
   clear(pid) {
     this.byPid.delete(String(pid ?? '0'));
+    this.#save(true);
   }
 
   stats() {
@@ -143,7 +199,7 @@ export class SessionBindingStore {
   }
 }
 
-export const sessionBindings = new SessionBindingStore();
+export const sessionBindings = new SessionBindingStore({ persist: true });
 
 export function authMode(env = process.env) {
   const v = String(env.EMPIRE_AUTH_MODE || '').toLowerCase();
