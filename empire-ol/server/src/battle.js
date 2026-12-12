@@ -26,6 +26,7 @@
 //   pvp —— r=35 开局后由服务端权威结算：双方属性来自持久化角色（含装备），
 //          技能走 skills.resolveSkill，出手脚本文本回给客户端播放。
 import { battleRoundResponse, ceActionHeader, ceHit } from './protocol.js';
+import { liveops } from './liveopsStore.js';
 import { derivedStatsOf } from './stats.js';
 import { resolveSkill, learnedOf, skillDef } from './skills.js';
 import { resolveAttack, lifeSteal, reflect } from './formulas.js';
@@ -145,13 +146,57 @@ function monsterStats(def = {}, slot = 20) {
 const RESULT = { LOSE: 1, WIN: 2, BOTH: 3, TIMEOUT: 4, CONTINUE: 5 };
 
 export class BattleStore {
-  constructor() {
+  /**
+   * @param {{persist?:boolean}} opts persist=true 时把会话/结算幂等表快照到
+   *   liveops.state（进程重启后恢复，单实例重连即可续战）。
+   *   测试里直接 new BattleStore() 默认不持久化，避免用例互相串味。
+   */
+  constructor(opts = {}) {
+    this.persist = opts.persist === true;
+    // 持久化后端：默认 liveops.state；测试可注入独立对象 + 空 save 避免串味。
+    this.state = opts.state || liveops.state;
+    this.saveFn = typeof opts.save === 'function'
+      ? opts.save
+      : () => { if (this.state === liveops.state) liveops.save(); };
     this.sessions = new Map();   // pid(String) -> session
     // 结算幂等表：key = `${pid}:${bid}`，用来挡住「同一条 r=33 重发」。
     // ★ 不是防作弊（PvE 结果本来由客户端上报），只是防止网络重传/客户端重试
     //   导致同一次战斗发两次奖励 —— 掉落上线后这就是刷物品漏洞。
     this.settled = new Map();
     this.settleTtlMs = 5 * 60 * 1000;
+    this.sessionTtlMs = 30 * 60 * 1000;
+    if (this.persist) this.#restore();
+  }
+
+  // ── 快照（重连恢复）─────────────────────────────────────────────────
+  #restore() {
+    const now = Date.now();
+    const saved = this.state.battleSessions;
+    if (saved && typeof saved === 'object') {
+      for (const [pid, s] of Object.entries(saved)) {
+        if (!s || typeof s !== 'object') continue;
+        const at = Number(s.lastActivityAt ?? s.createdAt ?? 0) || 0;
+        if (now - at > this.sessionTtlMs) continue;
+        this.sessions.set(String(pid), s);
+      }
+    }
+    const settled = this.state.battleSettled;
+    if (settled && typeof settled === 'object') {
+      for (const [k, at] of Object.entries(settled)) {
+        if (now - (Number(at) || 0) <= this.settleTtlMs) this.settled.set(k, Number(at) || now);
+      }
+    }
+  }
+
+  #save() {
+    if (!this.persist) return;
+    const sessions = {};
+    for (const [pid, s] of this.sessions) sessions[pid] = s;
+    const settled = {};
+    for (const [k, at] of this.settled) settled[k] = at;
+    this.state.battleSessions = sessions;
+    this.state.battleSettled = settled;
+    this.saveFn();
   }
 
   /**
@@ -167,12 +212,14 @@ export class BattleStore {
     }
     if (this.settled.has(key)) return false;
     this.settled.set(key, now);
+    this.#save();
     return true;
   }
 
   /** 新战斗开始时清掉旧结算标记（同一 bid 复用的情况） */
   resetSettlement(pid, bid = null) {
     this.settled.delete(`${String(pid)}:${bid == null ? 'nosession' : bid}`);
+    this.#save();
   }
 
   // ── PvE ─────────────────────────────────────────────────────────────
@@ -225,6 +272,7 @@ export class BattleStore {
     };
     this.sessions.set(key, session);
     this.resetSettlement(key, session.bid);
+    this.#save();
     return session;
   }
 
@@ -263,6 +311,7 @@ export class BattleStore {
     };
     this.sessions.set(key, session);
     this.resetSettlement(key, session.bid);
+    this.#save();
     return session;
   }
 
@@ -292,8 +341,9 @@ export class BattleStore {
         else s.cooldowns[id] = next;
       }
     }
-    if (s.kind === 'pvp') return this.#roundPvp(s, opt);
-    return this.#roundPve(s, opt);
+    const resp = s.kind === 'pvp' ? this.#roundPvp(s, opt) : this.#roundPve(s, opt);
+    this.#save();
+    return resp;
   }
 
   #skillReady(s, skillId) {
@@ -657,6 +707,7 @@ export class BattleStore {
     const s = this.get(pid);
     if (!s) return null;
     this.sessions.delete(String(pid));
+    this.#save();
     if (s.kind === 'pvp') {
       return {
         kind: 'pvp',
@@ -689,4 +740,4 @@ export class BattleStore {
   }
 }
 
-export const battles = new BattleStore();
+export const battles = new BattleStore({ persist: true });

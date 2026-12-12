@@ -1649,3 +1649,29 @@ u8 aR aS, i32 U, i16 V, i16 aq[4]
 
 `test/r43-pet-detail.test.js` 用构造实体验证全部字段落位与 `consumed===total`，
 并覆盖 id<=0 的 null 分支与 `handlePetDetail` 真实链路。
+
+
+## 二十六、战斗会话与结算幂等表的持久化（重连恢复）
+
+### 26.1 为什么需要
+
+`battles`（PvE/PvP 会话）、`claimSettlement` 幂等键原本都是进程内 Map：
+
+- 服务进程重启 → 正在进行的 PvP 回合状态全丢，客户端重连后 `handleBattleAction`
+  只能「补开一场」，血量/回合数从头开始；
+- 更危险的是结算幂等表丢失 → 同一 `bid` 的 r=33 在重启后可以**再发一次奖励**。
+
+### 26.2 实现
+
+- `BattleStore` 新增可注入持久化后端：`new BattleStore({ persist, state, save })`；
+  默认后端是 `liveops.state` + `liveops.save()`，测试可注入独立对象避免串味。
+- 快照字段（均为纯 JSON）：
+  - `state.battleSessions = { pid: session }`（30 分钟 TTL）；
+  - `state.battleSettled = { "pid:bid": at }`（5 分钟 TTL，与 `settleTtlMs` 一致）。
+- 写点：`start` / `startPvp` / `round` / `end` / `claimSettlement` / `resetSettlement`。
+- 恢复：构造函数里按 `lastActivityAt ?? createdAt` 过滤过期会话；幂等键同样按 TTL 过滤。
+- 生产单例 `battles = new BattleStore({ persist: true })`；测试直接 `new BattleStore()`
+  默认不持久化（保持隔离）。
+
+★ 仍未做：`battlePermit`（60s 一次性凭证）与 `pvpPending`（配对结果）没有持久化。
+前者涉及安全（跨进程共享 token），后者在重连后会重新匹配；多实例仍需要 Redis 级别的共享存储。
