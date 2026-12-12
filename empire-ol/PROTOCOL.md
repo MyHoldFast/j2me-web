@@ -1343,7 +1343,7 @@ ce.b(byte e, byte f, int pid, int m)        @ ce.java:570     → o=4
 | 1 | 按 `ai.c(id)` 物品的 `V/W/X/Y` 成本扣三币+109，加物品（1250-1279） | `shop.buy`，但**仅当当前地图商店确实卖这个 id** |
 | 2 | `j` 是**背包槽位**，卖出 `f` 个，按 `B×数量` 加钱（1280-1294） | `shop.sell`（先按槽位取 defId） |
 | 3 | 按技能 `bz` 的 `V/W/X/Y` 成本学/升级（1296-1360） | `skills.learnSkill` |
-| 4 | 使用/装备物品，走 `bx.a/e` 校验（1362-1412） | 暂不镜像（返回 null） |
+| 4 | **技能点加点/升级**：`bv.e(j)` 取已学技能 → `bz.c(实体)` 按等级三角算花费（1366-1404），调 attr 78（技能点）+ 三币 | `skills.upgradeSkill`（静默） |
 | 5 | 使用复活道具：客户端 `am.a((byte)92)` 找 `bu.D/F==92` 的物品（am.java:71-79），本地**什么都不做**（`case 5: GOTO lbl652`，1413-1421） | 服务端复活：`attr.revive(pct)` + 消耗 1 个 |
 | 6 | 按商店定义 `ai.d(id)` 的 `as/at/au` 三段价买（1422-1477） | `shop.buy`（与 §17.3 同源） |
 
@@ -1403,7 +1403,7 @@ kind=3 也从「最新成交」纠正为「别人的求购单列表」（标题 
 
 | e | 客户端行为 | 结论 |
 |---|---|---|
-| 4 | `bv.e(j)` 取技能 `bz`；`f==1` 时目标换成坐骑/宠物（`bL`）；校验后 `a((byte)78, c)`（attr 78=技能点）并执行技能 | **使用技能**（含宠物）；技能效果引擎未在服务端复刻，暂不镜像 |
+| 4 | `bv.e(j)` 取**已学**技能 `bz`；`f==1` 时目标换成坐骑/宠物（`bL`）；`bz.c(实体)` 按 `(o/b)*(b+1)*b/2` 算花费，调 attr 78（技能点）+ 三币 | **技能点加点/升级**；服务端用 `skills.upgradeSkill` 镜像（倍率待真机样本对齐） |
 | 5 | `av.d(1010)`「Close shop」：`entity.bn=0` + `bag.bN.a()` 清理 | **关闭商店的本地清理**；服务端无对应状态，返回 null |
 
 ★ 注意区分：`case 4/5` 在 `ce.java:859` 的**顶层** switch 里是 type 4/type 5 的执行；
@@ -1436,3 +1436,19 @@ ce.b(ah.f, ah.g, pid, ah.e)   // 4 参重载 o=4 → e=ah.f, f=ah.g, m=ah.e
 - 服务端：`activities.detailOf` 的 `entries` 来自内容 `options:[{id,label}]`；
   `activities.submitOption` 记录 `player.activities[id].vote`（`arg<=0` 清空），
   非法选项/未知活动回 `k="操作失败"` 且不写状态。
+
+
+### 14.12 type15 e=4：技能点加点（服务端镜像）
+
+- 客户端唯一入口：技能窗 `av.d(57)`（t4 译文 "Skills give"）按钮（`bi.java:16657`），
+  构造 `ce.b(4, j==39?1:0, 0, -1, <skillId>, pid)`（`o=15`，`bi.java:357` 六参重载）。
+- 执行分支（`ce.java:1366-1404`）：
+  1. `bv.e(j)` 从**已学技能表**取 `bz`；`f==1` 时换成坐骑/宠物实体（`bL`）；
+  2. `bx.i(j)` / `bx.a(j,false)` 校验可用性；
+  3. `bz.c(实体)` 返回花费：`n = o / max(1,b); n = n*(b+1)*b/2`（与当前等级 b 的三角关系）
+     ——这是**升级成本**，不是施法消耗；
+  4. `entity.a((byte)78, cost)`（attr 78 = 技能点）并走 `bv.a(av.o,true)` 扣三币。
+- 服务端镜像：`skills.upgradeSkill(player, skillId)`（校验已学/等级/技能点后升一级），
+  在 `push.inSilence` 内执行（客户端已本地扣）。
+  ★ 我方技能点模型（`def.upgradeCost`）与原版三角公式的具体倍率**待真机 e=4 样本对齐**；
+  抓包目录里没有 type15 记录（r=12/15 只有 1/2/4/12/50），所以暂按「扣技能点升一级」实现。

@@ -13,6 +13,7 @@ import * as shop from '../src/shop.js';
 import * as items from '../src/items.js';
 import * as economy from '../src/economy.js';
 import * as push from '../src/push.js';
+import * as skills from '../src/skills.js';
 
 const map = world.getMap(1);
 
@@ -106,4 +107,34 @@ test('type15 e=1 只镜像当前地图商店真的在卖的物品（不凭空成
   const r = activities.dispatchCommands(a.player, [{ type: 15, fields: { e: 1, j: 99999, f: 1 } }], { map });
   assert.equal(r.length, 0, '不在售的 id 不做任何事');
   assert.equal(economy.moneyOf(a.player).gold, 5000);
+});
+
+test('type15 e=4 升级技能：镜像技能点/等级，且静默', () => {
+  const a = newPlayer('silent-up', 1000);
+  // 先学会 1 号技能，再给足技能点
+  skills.learnSkill(a.player, 1);
+  a.player.skillPoints = 10;
+  const before = Number(a.player.skillPoints);
+  const lvOf = (p, id) => Number((p.skills || []).find(s => Number(s.id) === id)?.value ?? (p.skills || []).find(s => Number(s.id) === id)?.level ?? 0);
+  const lv0 = lvOf(a.player, 1);
+
+  const r = activities.dispatchCommands(a.player, [{
+    type: 15, fields: { e: 4, j: 1 },
+  }], { map });
+  assert.equal(r.length, 1);
+  assert.equal(r[0].ok, true, JSON.stringify(r[0]));
+  assert.equal(Number(a.player.skillPoints) < before, true, '扣技能点');
+  const lv1 = lvOf(a.player, 1);
+  assert.equal(lv1, lv0 + 1, '技能等级 +1');
+  assert.deepEqual(push.drainMoney(a.pid), [], '客户端已本地扣 → 不回推');
+});
+
+test('type15 e=4 未学技能：返回 not_learned，不改数据', () => {
+  const a = newPlayer('silent-up2', 1000);
+  a.player.skillPoints = 10;
+  const before = JSON.stringify(a.player.skills || []);
+  const r = activities.dispatchCommands(a.player, [{ type: 15, fields: { e: 4, j: 99 } }], { map });
+  assert.equal(r[0].ok, false);
+  assert.equal(r[0].reason, 'not_found');
+  assert.equal(JSON.stringify(a.player.skills || []), before);
 });

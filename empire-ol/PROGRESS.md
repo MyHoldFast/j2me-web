@@ -353,9 +353,18 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
   arg<=0 清空；非法选项/未知活动回 `k="操作失败"` 不写状态。
 - `test/r91-options.test.js`（2 项）：mode2/mode3 逐字节对拍、提交与取消、非法选项。
 
+### 5.30 type15 e=4 技能点加点镜像（PROTOCOL.md §14.12）
+
+- 读通 e=4：技能窗 `av.d(57)` → `ce.b(4,...,<skillId>,pid)`（o=15）；
+  执行时 `bv.e(j)` 取**已学**技能，`bz.c(实体)` 按 `(o/b)*(b+1)*b/2` 算升级成本，
+  再调 attr 78（技能点）+ 三币 —— 是「技能点加点/升级」，不是施法。
+- 服务端用 `skills.upgradeSkill` 在 `push.inSilence` 内镜像（校验已学/等级/技能点）。
+- ★ 原版三角公式的具体倍率待真机 e=4 样本对齐（现有抓包没有 type15）；
+  `test/silent-local-actions.test.js` 增至 9 项：升级成功扣点/未学技能不改数据。
+
 ### 6. 验证
 
-- server：**533 单测（532 通过 + 1 条 PG 按需跳过）**，新增
+- server：**535 单测（534 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、
