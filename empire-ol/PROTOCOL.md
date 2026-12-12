@@ -1552,3 +1552,37 @@ r=28&pid=<角色id>&type=<1 设置/修改 | 2 校验>[&pwd=<明文>]
 
 ★ 未核实项：原版是否把二级密码与「保存到手机」短信流程联动（`av.d(337)` 提到短信改码）。
 本实现只做服务端校验，不发送短信。
+
+
+## 二十三、r=27 是国家战争窗口，不是战斗掉落（12-13 修正）
+
+### 23.1 报文（ai.r(byte[],StringBuffer) @ ai.java:3961-4015）
+
+```
+[u8 27][i16 status][u8 mode][i16 n]
+  mode 1: n × (i32 a, UTF b, i16 c, i16 i)
+  mode 2/3: n × 3×UTF
+```
+
+客户端的三个窗口（bi.java:6934-6985）：
+
+| mode | 标题 | 列（av.d） | 行字段 |
+|---|---|---|---|
+| 1 | `av.d(407)+av.d(918)`「War state」 | 382 国家名 / 383 国力 / 920 Military strength | `a`(未参与交互) `b`=国家名 `c`=国力 `i`=兵力 |
+| 2 | `av.d(916)`「See fighting」 | 382 国家名 / 921 Share / 920 Military strength | 3×UTF |
+| 3 | `av.d(917)`「Information base」 | 923 Stronghold / 382 国家名 / 922 Coordinate | 3×UTF |
+
+请求构造 `ai.a(byte type,int wmap,String warDate) @ ai.java:1620`：
+`type=1` 带 `wmap`/`warDate`，`type=2/3` 只带 `pid`。
+
+### 23.2 修正：以前把 r=33 的战利品塞进 mode 1
+
+旧实现把「上一场掉的物品」拼成 `{a:时间,b:"物品名 ×N",c:1,i:defId}` 塞进 mode 1 ——
+客户端会在「国家名」列显示物品名。这是读错窗口语义的典型假接通。
+
+现在：
+
+- `mode 1` → `social.warRows()`：遍历未结算战争，攻守双方各一行，
+  `b`=国家名、`c`=国库（国力）、`i`=战争储备（兵力）；
+- `mode 2/3` → 没有战况/据点内容时回空列表（客户端 `size<=0` 不弹窗，bi.java:6962）；
+- 掉落只通过 r=33 的 `inventory` 段与背包下发，不再进入 r=27。

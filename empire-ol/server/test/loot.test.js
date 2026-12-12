@@ -156,7 +156,7 @@ test('cleanup：清掉幂等表（避免测试间串味）', () => {
   assert.equal(battles.settled.size, 0);
 });
 
-test('r=27 战报回显：上一场掉落的物品会出现在条目里', async () => {
+test('r=27 是国家战争窗口，不再回显战斗掉落（掉落只走 r=33/背包）', async () => {
   const { handleBattleReport } = await import('../src/handlers.js');
   const tag = Date.now() + 4;
   const p = accounts.createPlayer(`rep-${tag}`, `战报${tag}`, {});
@@ -171,9 +171,17 @@ test('r=27 战报回显：上一场掉落的物品会出现在条目里', async 
     handleBattleEnd({ r: '33', pid: p.player.id, bs: '2', bid: '4001', mgid: '778', seed: String(pmt.seed) });
     const rep = handleBattleReport({ r: '27', pid: p.player.id });
     assert.equal(rep[0], 27);
-    // 条目里应包含凝神丹的名字（UTF 编码后能在包里找到）
+    // 修正后 r=27 只画国家战争状态；掉落通过 r=33 的 inventory 段下发。
     const nameHex = Buffer.from('凝神丹', 'utf8');
-    assert.ok(rep.includes(nameHex), '战报含掉落物品名');
+    assert.equal(rep.includes(nameHex), false, 'r=27 不应再出现掉落物品名');
+    assert.equal(rep[3], 1, 'mode=1（战争状态）');
+    const rows = rep.readInt16BE(4);
+    let p2 = 6;
+    for (let i = 0; i < rows; i++) {
+      p2 += 4;
+      const len = rep.readUInt16BE(p2); p2 += 2 + len + 4;
+    }
+    assert.equal(p2, rep.length, 'r=27 字节消费完');
   } finally {
     map.monsterDefs = saved;
     map.monsterGroups = savedGroups;
