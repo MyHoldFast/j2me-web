@@ -12,7 +12,8 @@ import {
 import { world } from '../src/world.js';
 import { battlePermits } from '../src/battlePermit.js';
 import { sealBytes } from '../src/tea.js';
-import { verifyBattleClaim, hasAction, ACTION_TYPES } from '../src/clientReplay.js';
+import { verifyBattleClaim, hasAction, ACTION_TYPES, resistOf } from '../src/clientReplay.js';
+import { ID } from '../src/powers.js';
 
 const MAP = '1';
 const BZ = 'bZ-test';
@@ -147,4 +148,18 @@ test('严格模式：报胜却不带战斗日志 → -113（默认模式放行�
     if (saved === undefined) delete process.env.EMPIRE_VERIFY_BATTLE;
     else process.env.EMPIRE_VERIFY_BATTLE = saved;
   }
+});
+// ── 属性输入对齐：破甲 = 客户端 c(62) ─────────────────────────────
+
+test('resistOf 用客户端的破甲属性 c(62)（cr.java:1297/1312），并兼容旧 124', () => {
+  assert.equal(ID.ARMOR_PEN_CLIENT, 62, '客户端破甲 id 是 62');
+  const def = { [ID.ARMOR]: 100, [ID.MELEE_DEF]: 50, [ID.LEVEL]: 20 };
+  const base = resistOf(def, {});
+  const withPen = resistOf(def, { [ID.ARMOR_PEN_CLIENT]: 30 });
+  const legacy = resistOf(def, { [ID.ARMOR_PEN]: 30 });
+  assert.ok(withPen < base, `破甲应降低抵抗：${withPen} < ${base}`);
+  assert.equal(withPen, legacy, '62 与旧 124 同样生效（兜底）');
+  // 抵抗夹在 0..75
+  assert.ok(resistOf({ [ID.ARMOR]: 99999, [ID.MELEE_DEF]: 50, [ID.LEVEL]: 1 }, {}) <= 75);
+  assert.ok(resistOf({ [ID.ARMOR]: -9999, [ID.LEVEL]: 1 }, { [ID.ARMOR_PEN_CLIENT]: 9999 }) >= 0);
 });

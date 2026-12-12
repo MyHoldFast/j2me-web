@@ -209,6 +209,9 @@ export const ID = {
   MELEE_HIT: 70, RANGED_HIT: 71, ELEM_HIT: 72, CURSE_HIT: 73,
   WPN_MIN: 75, WPN_MAX: 76, WPN_TYPE: 77,
   REVIVE: 91, FORCE_HIT: 115, CRIT_DMG: 116, LIFE_STEAL: 117,
+  // ★ 客户端 resist 公式里减的是 **c(62)**（cr.java case 66：bv3=攻方，`bv3.c(62)`），
+  //   由装备武器的 power 39/40 推导（bv.java `case 62`）；helper 侧的 124 是另一套 id 空间。
+  ARMOR_PEN_CLIENT: 62,
   ABNORMAL_HIT: 119, RESILIENCE: 123, ARMOR_PEN: 124, MAGIC_PEN: 125, REFLECT: 251,
 };
 
