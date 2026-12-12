@@ -306,6 +306,14 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - powers 新增 `REVIVE_AFTER_BATTLE: 92`，attr.applyAttr 与 `ID.REVIVE` 同走 revive。
 - `test/revive-item.test.js`（3 项）：复活成功/活着无效不消耗/普通药水不生效。
 
+### 5.25 r94 op=1 是「买挂单」不是商店购买（PROTOCOL.md §20.8）
+
+- 证据：op=1 的 mid = `bu.ae`，而 `bu.ae` **只在 r=93 搜索行**赋值（ai.java:6393）；
+  商店 r=80 的 bu 不读 ae（ai.b @2667）。真正的商店购买走 ce type15 e=1/e=6。
+- 服务端 op=1 改为与 op=3 共用挂单解析（id → au.a → pos 序号），不再调用 shop.buy；
+  商店买卖仍由 type15 镜像通道处理。
+- `test/liveops.test.js` 的 r94 用例重写：上架 → op=1 买下（扣钱/成交）→ op=2 撤单退回物品。
+
 ### 6. 验证
 
 - server：**527 单测（526 通过 + 1 条 PG 按需跳过）**，新增

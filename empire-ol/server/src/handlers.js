@@ -1795,10 +1795,12 @@ function matchesAuctionFilter(def = {}, f = [0, 0, 0, 0]) {
 
 // r=94 技能/物品操作结果（ai.q(byte[]) @6408）
 //
-// 商店买卖走这里：客户端 bi.java:15891 发 `r=94&op=1&mid=<商品id>`（购买），
-// bi.java:15735 发 `op=2&mid=<商品id>`（出售），op=3 带入 `&pos=` 用于个人摊位，
-// op=4 是拍卖撤单（bi.java:1198，对象类型 au）。
-// 响应里的 action 决定客户端提示文案：1=购买 2=出售 3=上架 4=撤单。
+// 全部是**拍卖/寄售**动作，不是商店买卖（商店购买走 ce type15 e=1/e=6）：
+//   op=1：买 r=93 搜索到的挂单（Z @bi.java:15854，mid=bu.ae，ae 只在搜索行赋值）
+//   op=2：撤回自己的寄售（av.d(839)，bi.java:15735/15743）
+//   op=3：买 ao(88) 详情里的挂单（bi.java:2806，mid=au.a，&pos=）
+//   op=4：撤销收购（av.d(827)，bi.java:1198，对象类型 au）
+// 响应里的 action 决定客户端提示文案：1/3=购买 2=撤单 4=撤销收购。
 export function handleCommandResult(params = {}) {
   const pid = String(params.pid ?? '0');
   const m = mapOf(params);
@@ -1812,11 +1814,26 @@ export function handleCommandResult(params = {}) {
   if (!defId) return commandResultResponse({ action: 0 });
 
   if (op === 1) {
-    const res = shop.buy(acc, m, { defId, count });
+    // ★ 12-13 修正：op=1 不是「商店购买」，而是**买 r=93 搜索到的挂单**。
+    //   客户端唯一来源：`Z(s,int)` @bi.java:15854（窗口 203 的确认）→
+    //   `ai.d(1, bu.ae)`，而 bu 来自 cg(45) 对话框（bi.java:8219）的 `ai.t`。
+    //   `bu.ae` 只在 r=93 搜索行里被赋值（ai.java:6393），商店 r=80 的 bu 没有 ae。
+    //   真正的商店购买走 ce type15 e=1/e=6（客户端本地扣费后再上报）。
+    const pos = Number.parseInt(params.pos ?? '0', 10) || 0;
+    const open = auction.list({ status: 'open' });
+    const listing = open.find(a => String(a.id) === String(defId)) || open[pos - 1] || null;
+    const seller = listing ? accounts.findPlayer(listing.sellerPid) : null;
+    const res = !listing
+      ? { ok: false, reason: 'not_found' }
+      : listing.mode === 'auction'
+        ? auction.buyout(acc, listing.id)
+        : (seller ? auction.buy(acc, seller, listing.id) : { ok: false, reason: 'seller_missing' });
     if (!res.ok) return commandResultResponse({ action: 0 });
     persistItems(acc);
+    if (seller) persistItems(seller);
     accounts.updatePlayer(pid, { gold: acc.gold, goldLedger: acc.goldLedger });
-    return commandResultResponse({ action: 1, n3: res.total, item: res.item });
+    if (seller) accounts.updatePlayer(seller.id, { gold: seller.gold, goldLedger: seller.goldLedger });
+    return commandResultResponse({ action: 1, item: items.catalogDef(listing?.defId ?? defId) });
   }
   if (op === 2) {
     // 客户端只有「Consignment withdrawn」(av.d(839)) 会发 op=2：

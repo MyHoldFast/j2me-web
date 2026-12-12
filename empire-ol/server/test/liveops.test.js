@@ -16,6 +16,8 @@ import { goldOf, findLedgerByRef } from '../src/economy.js';
 
 const map = world.getMap(1);
 
+function itemBag(player, defId, n) { return items.addItem(player, defId, n); }
+
 function newPlayer(prefix, gold = 1000) {
   const un = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const acc = accounts.findOrCreate(un, 'pw');
@@ -55,31 +57,45 @@ test('商店：购买扣金币、同 ref 幂等、出售按 50% 回收', () => {
   assert.equal(r80.readInt32BE(1), 0);
 });
 
-test('r94：op=1 商店购买；op=2 撤回寄售（不是卖店）', () => {
-  const { pid, player } = newPlayer('r94');
-  const price = shop.priceOf(map, 513);
-  const buy = handleCommandResult({ pid, map: '1', op: '1', mid: '513', cnt: '1' });
+test('r94：op=1 买 r=93 搜索到的挂单；op=2 撤回寄售（都不是卖店）', () => {
+  // 证据：op=1 唯一来源 Z(s,int) @bi.java:15854 → ai.d(1, bu.ae)，
+  // bu 来自 cg(45)（r=93 搜索结果，只有它给 ae 赋值，ai.java:6393）。
+  const seller = newPlayer('r94-s');
+  const buyer = newPlayer('r94-b');
+  const defId = 513;
+
+  // 卖家上架
+  itemBag(seller.player, defId, 2);
+  const sl = Buffer.alloc(19);
+  sl.writeUInt16BE(1, 1); sl.writeInt32BE(120, 3); sl.writeInt32BE(0, 7);
+  sl.writeInt32BE(0, 11); sl.writeInt32BE(defId, 15);
+  const listed = handleAuctionConfirm({ pid: seller.pid, type: '1', sl: sl.toString('hex') });
+  assert.equal(listed.readInt16BE(1), 0, '上架成功');
+  const listing = auction.list({ status: 'open' }).find(a => String(a.sellerPid) === seller.pid);
+  assert.ok(listing);
+
+  // r=93 搜索结果里的 ae 就是挂单 id（ai.java:6393），op=1 直接回传它下单
+  const goldBefore = goldOf(buyer.player);
+  const buy = handleCommandResult({ pid: buyer.pid, map: '1', op: '1', mid: String(listing.id) });
   assert.equal(buy[0], 94);
   assert.equal(buy.readInt16BE(1), 0);
   assert.equal(buy[7], 1, 'action=1 购买成功');
-  assert.equal(goldOf(player), 1000 - price);
+  assert.ok(goldOf(buyer.player) < goldBefore, '买家扣钱');
+  assert.equal(auction.list({ status: 'open' }).some(a => a.id === listing.id), false, '挂单成交');
 
-  // op=2 的客户端唯一来源是「Consignment withdrawn」(av.d(839))：
-  // bi.java:15735/15743，mid = au.a（挂单 id）。
-  const row = items.findInBagByDefId(player, 513);
-  assert.ok(row, '刚买的物品应在背包里');
-  const sl = Buffer.alloc(19);
-  sl.writeUInt16BE(1, 1); sl.writeInt32BE(50, 3); sl.writeInt32BE(0, 7);
-  sl.writeInt32BE(0, 11); sl.writeInt32BE(513, 15);
-  const bagBefore = items.findInBagByDefId(player, 513).count;
-  handleAuctionConfirm({ pid, type: '1', sl: sl.toString('hex') });
-  const listing = auction.list({ status: 'open' }).find(a => String(a.sellerPid) === pid);
-  assert.ok(listing, '应已上架');
-
-  const withdraw = handleCommandResult({ pid, map: '1', op: '2', mid: String(listing.id) });
+  // op=2：撤回自己的寄售（av.d(839)，bi.java:15735/15743）
+  itemBag(seller.player, defId, 1);
+  const sl2 = Buffer.alloc(19);
+  sl2.writeUInt16BE(1, 1); sl2.writeInt32BE(50, 3); sl2.writeInt32BE(0, 7);
+  sl2.writeInt32BE(0, 11); sl2.writeInt32BE(defId, 15);
+  handleAuctionConfirm({ pid: seller.pid, type: '1', sl: sl2.toString('hex') });
+  const mine = auction.list({ status: 'open' }).find(a => String(a.sellerPid) === seller.pid);
+  assert.ok(mine, '应已上架');
+  const bagBefore = items.findInBagByDefId(seller.player, defId).count;
+  const withdraw = handleCommandResult({ pid: seller.pid, map: '1', op: '2', mid: String(mine.id) });
   assert.equal(withdraw[7], 2, 'action=2 撤单成功');
-  assert.equal(auction.list({ status: 'open' }).some(a => a.id === listing.id), false);
-  assert.equal(items.findInBagByDefId(player, 513).count, bagBefore, '物品退回背包');
+  assert.equal(auction.list({ status: 'open' }).some(a => a.id === mine.id), false);
+  assert.equal(items.findInBagByDefId(seller.player, defId).count, bagBefore + 1, '物品退回背包');
 });
 
 test('任务：接取 → 击杀进度 → 完成 → 领奖幂等', () => {
