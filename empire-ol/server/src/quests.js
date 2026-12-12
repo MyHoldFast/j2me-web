@@ -119,6 +119,16 @@ export function accept(player, id) {
 }
 
 /** 战斗胜利时按怪物定义 id 推进击杀任务。 */
+/**
+ * 任务进度变动 → 推 `ce type12 / e=99`（客户端按目标 id 自增 `az2.s`，
+ * ai.java:785-838），这样任务窗里的 "x任务名 目标(当前/需求)" 会实时跳。
+ * 目标 id 取第一目标（击杀/收集=defId，对话=npcId，到访=mapId）。
+ */
+function noteProgress(player, def, delta) {
+  const target = Number((def.targetDefIds || [])[0]) || Number(def.npcId) || Number(def.mapId) || 0;
+  if (target && delta) push.questProgress(player.id, target, delta);
+}
+
 export function onKill(player, defIds = []) {
   // 同组可能有多只同名怪：按出现次数推进，而不是「有命中就 +1」。
   const counts = new Map();
@@ -138,6 +148,7 @@ export function onKill(player, defIds = []) {
       .reduce((n, id) => n + (counts.get(Number(id)) || 0), 0);
     if (!hits) continue;
     st.progress = Math.min(def.count, (Number(st.progress) || 0) + hits);
+    noteProgress(player, def, hits);
     if (st.progress >= def.count) st.state = 'done';
     changed.push({ id: def.id, progress: st.progress, state: st.state });
   }
@@ -154,6 +165,7 @@ export function onItemGain(player, defId, count = 1) {
     const st = s[String(def.id)];
     if (!st || st.state !== 'active') continue;
     st.progress = Math.min(def.count, (Number(st.progress) || 0) + Math.max(1, Number(count) || 1));
+    noteProgress(player, def, Math.max(1, Number(count) || 1));
     if (st.progress >= def.count) st.state = 'done';
     changed.push({ id: def.id, progress: st.progress, state: st.state });
   }
@@ -172,6 +184,7 @@ export function onTalk(player, npcId) {
     const st = s[String(def.id)];
     if (!st || st.state !== 'active') continue;
     st.progress = Math.min(def.count, (Number(st.progress) || 0) + 1);
+    noteProgress(player, def, 1);
     if (st.progress >= def.count) st.state = 'done';
     changed.push({ id: def.id, progress: st.progress, state: st.state });
   }
@@ -190,6 +203,7 @@ export function onVisit(player, mapId) {
     const st = s[String(def.id)];
     if (!st || st.state !== 'active') continue;
     st.progress = Math.min(def.count, (Number(st.progress) || 0) + 1);
+    noteProgress(player, def, 1);
     if (st.progress >= def.count) st.state = 'done';
     changed.push({ id: def.id, progress: st.progress, state: st.state });
   }
