@@ -212,7 +212,14 @@ export function dispatchCommands(player, commands = [], deps = {}) {
 
     if (type === 4) {
       const target = Number(f.m ?? 0) || 0;
-      if (target && (quests.questDef(target) || activityDef(target))) {
+      const gx = Number(f.e ?? 0) || 0;
+      const gy = Number(f.f ?? 0) || 0;
+      // 「Enter event map」= ce type4：(e,f)=格坐标、m=目标地图 id
+      // （cq.java:151 / bi.java:16714；执行时 bx.b(e,f) 设 bp/bq）。
+      // 先按地图解析；不是地图时才回落到活动/任务目标 id。
+      if (target && typeof deps.isMap === 'function' && deps.isMap(target)) {
+        result = deps.enterMap ? deps.enterMap(player, target, gx, gy) : null;
+      } else if (target && (quests.questDef(target) || activityDef(target))) {
         // 原版活动入口：m 是行里的目标 id。
         result = actById(player, target);
       } else if (!target) {
@@ -376,19 +383,26 @@ function syncItemCommand(player, f = {}) {
 export function r91Rows(player = {}, now = Date.now()) {
   return listForPlayer(player, now)
     .filter(a => a.open)
-    .map(a => ({
-      a: Number(a.id) & 0x7fff,
-      c: a.title || a.name || '',
-      b: a.date || (a.state === 'claimed' ? '已完成' : a.state === 'started' ? '进行中' : '可参加'),
-      // e 是「Enter event map」回传的目标 id（cq.java:151 / bi.java:16714）
-      e: Number(a.id) || 0,
-      // f/g 客户端会原样塞进 ce type4 的 e/f；服务端不依赖它们。
-      f: 0,
-      g: 0,
-      h: Number(a.minLevel ?? 1),
-      d: a.details || a.desc || '',
-      k: a.details || a.desc || '',
-    }));
+    .map(a => {
+      // 「Enter event map」(cq.java:151) 把 (f,g) 当成 ce type4 的 e/f、e 当成 m
+      // 发给服务端（bi.java:16714）→ 服务端按「地图 + 格坐标」处理。
+      // 所以 e 必须是**目标地图 id**，f/g 是进入点格坐标；内容没配就发 0，
+      // 客户端 `ah.e > 0` 为假时不会显示「进入活动地图」。
+      const enterMap = Number(a.enterMap ?? a.mapId ?? a.targetMap ?? a.activityMap ?? 0) || 0;
+      const gx = Math.max(0, Math.min(255, Number(a.enterX ?? a.entryX ?? 0) || 0));
+      const gy = Math.max(0, Math.min(255, Number(a.enterY ?? a.entryY ?? 0) || 0));
+      return {
+        a: Number(a.id) & 0x7fff,
+        c: a.title || a.name || '',
+        b: a.date || (a.state === 'claimed' ? '已完成' : a.state === 'started' ? '进行中' : '可参加'),
+        e: enterMap,
+        f: gx,
+        g: gy,
+        h: Number(a.minLevel ?? 1),
+        d: a.details || a.desc || '',
+        k: a.details || a.desc || '',
+      };
+    });
 }
 
 export function detailOf(id) {

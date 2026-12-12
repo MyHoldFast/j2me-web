@@ -332,9 +332,22 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - `test/auction-in-game.test.js` 的 r95 用例按新列定义重写（单价=总价/数量、
   kind3 列出所有 open 求购）。
 
+### 5.28 type15 e=4/e=5 结论 + 进入活动地图落点（PROTOCOL.md §14.10）
+
+- type15 e=4 = **使用技能**（`bv.e(j)` 取 bz；f=1 目标换成坐骑/宠物；attr 78=技能点），
+  技能效果引擎未复刻，暂不镜像；e=5 = 「Close shop」本地清理，服务端无对应状态。
+- 纠正一个易混点：`ce.java:859` 顶层 switch 的 `case 4/5` 是 **type** 4/5；
+  type15 的 e=4/5 在 `case 15` 内部嵌套 switch（1248-1478）。
+- 「Enter event map」：`ce.b(ah.f, ah.g, pid, ah.e)`（o=4）→ e/f 是格坐标、m 是**地图 id**；
+  r91Rows 改为从内容 `enterMap/mapId` + `enterX/enterY` 生成，没配就发 0（客户端隐藏入口）。
+- 修复 `isMap` 谓词：不能用 `world.getMap`（未知 id 回落到 maps[0]），
+  改为真实地图 id 集合，活动/任务 id 不再被误判为地图。
+- `test/activity-enter-map.test.js`（3 项）：r91 行字段、心跳 type4 进图 →
+  r13 头 mapId/坐标、活动 id 不被误传送。
+
 ### 6. 验证
 
-- server：**528 单测（527 通过 + 1 条 PG 按需跳过）**，新增
+- server：**531 单测（530 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、
