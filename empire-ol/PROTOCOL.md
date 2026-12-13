@@ -1973,8 +1973,11 @@ matchOrderWithListing(buyer, seller, listing, order):
 
 - **竞技/比武入口**：客户端窗口码 **43** → `ai.A()` = `r=47&pid=`
   （bi.java:5790）；r=47 响应 `ai.j` 解析为 `b` 窗（比武场列表）。
-  「参战」确认后发 **`xapplymatch <opponentPid>`**（bi.java:11681）。
-  服务端 r=47 = `arena.opponentsOf`（等级差 ≤10），xapplymatch 入队。
+  - 「参战」确认（窗口 200）→ **`xapplymatch <opponentPid>`**（bi.java:11680）
+    → 服务端入队 + `arena.tryMatch`，命中写 `pvpPending`。
+  - 「观战」确认（窗口 202）→ **`r=35&tid=<opponentPid>`**（bi.java:11698）
+    → 服务端以配对结果覆盖 tid 开 PvP。
+  - 服务端 r=47 = `arena.opponentsOf`（等级差 ≤10）。
 
 - **r13 响应头 n4/n5/n6 = 三币种**（`ai.g.J/K/L`，ai.java:5109）：
   客户端购买校验 `ai.g.J >= bu.ab`（bi.java:15891）、主界面金币
