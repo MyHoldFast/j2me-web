@@ -2004,6 +2004,14 @@ matchOrderWithListing(buyer, seller, listing, order):
 - **J2ME Form 文本输入**：Web 端映射成 `input.lc-input`（按字段顺序），
   改 value + dispatch `input`，再按软键「确定」即可提交。
 
+- **邮件领取**：打开信件后客户端自动发 `xread_mail <mailId>`
+  （心跳 `msg=` 的 UTF-16BE 文本）；服务端 `mailbox.claim` 发金币/物品并
+  清空附件。真机：+500 金、+1 交易卡、`claimedAt` 置位。
+- **队伍协议现状**：服务端无队伍模型。客户端邀请 = ce type50
+  （`i=targetPid,m=0`，与战斗握手同类型号）；接受 = ce type1
+  `f=6`；离队 = ce type36 `m=leaderPid`。请求列表 `ce.d` 在客户端
+  没有写入点，服务端也没有下发通道 → 队伍邀请当前无法闭环。
+
 ## 三十三、宠物融合与出战加成（r=44 / xcombinepet / xdeletecombinepet）
 
 ### 33.0 r=43 是「查看指定宠物」，不是固定回自己的出战宠
