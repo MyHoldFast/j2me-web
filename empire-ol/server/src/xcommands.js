@@ -14,6 +14,7 @@ import * as arena from './arena.js';
 import * as quests from './quests.js';
 import * as activities from './activities.js';
 import * as pets from './pets.js';
+import * as wedding from './wedding.js';
 import * as economy from './economy.js';
 
 /** URL 解码：客户端用 URLEncoder，空格会变成 '+'。 */
@@ -187,6 +188,32 @@ export function dispatchXCommand(player, raw, deps = {}) {
     }
     case 'xnewmail':
       result = { ok: true, unread: mailbox.list(player).filter(m => !m.claimedAt && !m.readAt).length };
+      break;
+
+    // ── 结婚/婚礼/祝福（PROTOCOL §32）────────────────────────────
+    case 'xhome_bless':
+      result = wedding.bless(player.id, num(args[0]));
+      break;
+    case 'xwedding_apply':
+      result = wedding.apply(player, { style: num(args[0]), slot: num(args[1]) });
+      break;
+    case 'xwedding_invite':
+      result = wedding.invite(player.id, num(args[0]));
+      break;
+    case 'xwedding_ready':
+      result = wedding.ready(player.id);
+      break;
+    case 'xwedding_start':
+      result = wedding.start(player.id);
+      break;
+    case 'xwedding_vows':
+      result = wedding.vows(player.id);
+      break;
+    case 'xwedding_candy':
+      result = wedding.candy(player.id);
+      break;
+    case 'xwedding_restart':
+      result = wedding.restart(player.id);
       break;
 
     // ── 成就/任务领奖：11829 `xachievereward <id> <state>`

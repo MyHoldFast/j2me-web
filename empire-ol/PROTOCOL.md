@@ -1805,3 +1805,52 @@ matchOrderWithListing(buyer, seller, listing, order):
 `test/auction-order-match.test.js`（4 项）：先求购→上架成交并退差价、
 先挂单→求购成交、价格/数量不匹配不成交、不能撮合自己的挂单；并断言
 买卖双方都被 persister 标记落库。
+
+
+## 三十二、结婚 / 婚礼 / 祝福（r=50 + xwedding_*）
+
+### 32.1 客户端证据
+
+- **配偶推送**：`xalter_coupleid <pid>` / `xalter_couplename <name>`
+  = `av.d(49)` / `av.d(50)`（game-strings.json），客户端写入 `bv.aG/aH`
+  （bi.java:19520-19560）。没有这两条推送，婚礼誓言界面拿不到配偶。
+- **r=50 四模式**（bi.java:7908-7960）：
+  | type | 解析器 | 布局 | 窗口 |
+  |---|---|---|---|
+  | 0 | ai.h @2407 | `[50][i16 n][u8]` + n×(i32 a, UTF b, UTF c, i16 d) | `bk`：新人对 + 祝福数 |
+  | 1 | ai.f @2354 | `[50][i16 0][u8][i16 已收祝福][i16 距开始秒]` | 弹窗文案 |
+  | 2 | ai.g @2376 | `[50][i16 n][u8][i32]` + n×(i32 b, i32, UTF e, i32, UTF f, u8 d, u8 c, UTF a) | `aa` mode 0 婚礼列表 |
+  | 3 | ai.g | 同上 | `aa` mode 1 申请列表 |
+- **婚礼按钮**（bi.java:5740-5775 / 9150-9280）：
+  `xwedding_invite <pid>` / `xwedding_ready` / `xwedding_start` /
+  `xwedding_vows` / `xwedding_candy` / `xwedding_restart` /
+  `xwedding_apply <style> <slot>`；祝福 `xhome_bless <cn.a>`（bi.java:9273）。
+- `aa.a(bq)` 文案写明主持婚礼扣 **399 金**（aa.java:60-62）；列表中
+  `bq.d` 是时段 slot，`bq.c==0` 显示 Idle，否则显示 `e & f`（新人名）。
+- 服务端 → 客户端：`xalter_wedding_state <n>`（0 开始、1 宣誓）与
+  `xalter_wedding_ready <n>`（准备人数），客户端在 bi.java:19360-19430 处理。
+
+### 32.2 服务端实现（src/wedding.js）
+
+- `marriages[pid] = { spousePid, spouseName, style, at }`（双向）。
+  婚姻由管理员/Web 创建（客户端没有「求婚」请求，只有婚礼/祝福入口）。
+- `weddings[]`：`{ id, style(1099|2099), slot(0..19), hostPid/spousePid,
+  startAt, status(scheduled|active|done), guests, ready, blessings, stage }`。
+- `xwedding_apply`：
+  - 时段已有婚礼 → 作为宾客加入；
+  - 空闲时段 → 已婚玩家扣 399 金主持，10 分钟后开始；
+  - 未结婚 → `not_married`。
+- `xhome_bless`：同一玩家同一场只计一次；本人不能祝福自己的婚礼。
+- `invite/ready/start/vows/candy/restart` 推送对应的
+  `xalter_wedding_*` 命令；`handleMainLogin` 每次登录重推配偶。
+- r=50：type 0 祝福列表、type 1 本人婚礼摘要、type 2/3 时段列表
+  （type 3 固定 20 个时段，type 2 只显示已占用时段）。
+
+### 32.3 边界
+
+- 客户端没有求婚/离婚请求；婚姻关系由 `/api/weddings/marry|divorce`
+  管理员接口建立/解除。
+- 祝福的「时限增益」效果客户端文案有承诺，但服务端尚无对应的持久 buff
+  模型，当前只记录祝福数与推送提示（不虚构属性）。
+- 婚礼开始时间固定 10 分钟后，没有做「按时自动开始」的 tick；`start`
+  仍由主持人触发（客户端按钮）。

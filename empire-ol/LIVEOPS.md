@@ -105,6 +105,19 @@ J2ME 侧：`r45/46` 好友（原雇佣兵窗口）；`r83/r84/r85` 国家文本/
 - 只做**整单匹配**（数量不同不拆分；竞价单不走这条路径）；
 - 买家离线也能成交：物品/退款写入角色数据并落库（`index.js` 注入 persister）。
 
+### 结婚 / 婚礼 / 祝福
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/weddings?pid=` | 婚礼列表 + 我的婚姻/婚礼摘要 |
+| POST | `/api/weddings/marry` | 管理员：`{hostPid,spousePid,style?}` 建立婚姻 |
+| POST | `/api/weddings/divorce` | 管理员：`{pid}` 离婚并清空双方配偶 |
+| POST | `/api/weddings/apply` | `{pid,style,slot}` 加入或主持（399 金） |
+| POST | `/api/weddings/bless` | `{pid,weddingId}` 祝福（同一场只计一次） |
+| POST | `/api/weddings/invite` | `{pid,targetPid}` 邀请宾客 |
+| POST | `/api/weddings/ready` | `{pid}` 宾客准备 |
+| POST | `/api/weddings/start` / `vows` / `candy` / `restart` | 仪式阶段 |
+
 PvP 结算（`r35` 开局 + `r30/36` 回合 + `r33` 结束）服务端权威：胜方 +10 积分，
 负方 +2，金币走账本。J2ME 侧：`r43/r44` 宠物、`r48/r49/r52` 排行/竞技场、
 `r95` 拍卖、`r96` 宝石。
