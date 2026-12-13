@@ -1600,7 +1600,14 @@ export function bvDetailEntity(e = {}) {
     u8(e.aR ?? 0), u8(e.aS ?? 0),
     i32(e.U ?? 0), i16(e.V ?? 0),
     i16(e.aq0 ?? 0), i16(e.aq1 ?? 0), i16(e.aq2 ?? 0), i16(e.aq3 ?? 0),
-    u8(0),                              // 技能条数
+    // 技能列表：u8 条数 + bz 记录（ai.a(dis,false) @ ai.java:3706）。
+    // 宠物技能窗/战斗自动技能都读这里；以前固定 0 → 宠物技能永远为空。
+    // ai.a(dis,false) @ ai.java:3511：先读槽位 u8，再读 bz 记录；
+    // 少这个槽位字节会让后续字段全部错位（客户端 r13 解析失败退回选角）。
+    u8(Math.min(Array.isArray(e.skills) ? e.skills.length : 0, 28)),
+    ...(Array.isArray(e.skills)
+      ? e.skills.slice(0, 28).flatMap((sk, i) => [u8(sk.w ?? i), bzRecord(sk)])
+      : []),
   ]);
 }
 export function petDetailResponse(e = {}) {

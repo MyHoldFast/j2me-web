@@ -1057,7 +1057,10 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
         intel: pc.intel ?? acc.intel ?? 10,
         wis: pc.wis ?? acc.wis ?? 10, agi: pc.agi ?? acc.agi ?? 10,
         // 出战宠物：r13 bit2 的 bL，客户端会把它放到战斗槽 14/10（独立单位）。
-        pet: pets.activeOf(acc),
+        pet: (() => {
+          const active = pets.activeOf(acc);
+          return active ? { ...active, skills: petSkillRows(active) } : null;
+        })(),
       });
     }
     case 'questflags': {
@@ -1268,6 +1271,23 @@ export function petBagRows(player, reservedSlots = []) {
 // 交易卡（46581-46584）也要进 bit4：客户端 `ai.e(ai.g)` 只在背包
 // 20..h 槽里查 `bu.l`（am.d @ am.java:193-200），槽位 <20 永远查不到。
 // 交易卡不能占模板/宠物已用槽，否则 `am.a` 直接 -2 丢行。
+// 宠物技能行 → bz 记录（字段映射与 r79 技能详情一致）。
+export function petSkillRows(pet) {
+  return pets.skillsOf(pet).map((s, i) => {
+    const def = skills.skillDef(s.id);
+    if (!def) return null;
+    return {
+      a: def.id, d: def.name, e: def.kind,
+      b: def.attackType, c: def.round,
+      o: def.useMP, p: def.maxLevel,
+      f: def.power1, g: def.powerValue1, h: def.power2, i: def.powerValue2,
+      j: def.crit, k: 0, l: 0, m: 0, n: 0, q: 0, r: 0, s: 0, t: 0,
+      u: Number(s.level) || 1, v: 0,
+      w: i, x: def.reqLevel ?? 1, y: 0, z: def.useMP,
+    };
+  }).filter(Boolean);
+}
+
 export function cardBagRows(player, reservedSlots = []) {
   const bag = (player?.bag || []).filter((r) => {
     const id = Number(r.defId);
@@ -2030,6 +2050,7 @@ export function handlePetDetail(params = {}) {
         level: d.level,
         U: d.hp, V: d.mp, W: d.maxHp, X: d.maxMp,
         b: d.atk, k: d.def,
+        skills: petSkillRows(pet),
       });
     }
   }
@@ -2742,6 +2763,8 @@ export function handleBattleEnd(params = {}) {
         orders: decoded.orders,
         count: decoded.orders.length,
       };
+      // 战斗动作序列（含宠物槽位 10/14 的技能 type55），用于核对宠物主动技能。
+      console.log('[battle-orders]', pid, JSON.stringify(decoded.orders));
 
       if (process.env.EMPIRE_VERIFY_BATTLE === '1') {
         // 基础校验：报胜却没有攻击/技能动作，视为可疑（只记日志，不惩罚）
