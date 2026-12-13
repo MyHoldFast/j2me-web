@@ -9,6 +9,7 @@ import * as pets from '../src/pets.js';
 import { fighterOf } from '../src/stats.js';
 import { ID } from '../src/powers.js';
 import { accounts, playerFor, handlePetCombine, handlePetDetail } from '../src/handlers.js';
+import { playerEntity, petBattleEntity } from '../src/protocol.js';
 import { world } from '../src/world.js';
 import { dispatchXCommand } from '../src/xcommands.js';
 
@@ -125,4 +126,44 @@ test('r=43 查看指定玩家的指定宠物（petid/tid），不是自己的出
   const name = buf.subarray(9, 9 + n).toString('utf8');
   assert.equal(id, Number(pet.defId));
   assert.equal(name, '展示宠');
+});
+
+test('r13 玩家实体带出战宠物 bL（独立单位），aR>0 才会进战斗', () => {
+  const p = makePlayer('r13pet');
+  const pet = pets.adopt(p, 9001, '出战宠').pet;
+  pet.maxHp = 300; pet.hp = 288; pet.mp = 10; pet.maxMp = 10;
+  p.activePetId = pet.id;
+
+  const buf = playerEntity({ id: p.id, name: p.name, pet });
+  const noPet = playerEntity({ id: p.id, name: p.name });
+  assert.ok(buf.length > noPet.length, '带宠物实体更长');
+  assert.ok(buf.includes(Buffer.from('出战宠')), '嵌套 bL 里包含宠物名字');
+
+  const e = petBattleEntity(pet);
+  let q = 0;
+  const u8 = () => e.readUInt8(q++);
+  const i16 = () => { const v = e.readInt16BE(q); q += 2; return v; };
+  const i32 = () => { const v = e.readInt32BE(q); q += 4; return v; };
+  const utf = () => { const n = e.readUInt16BE(q); q += 2; const s = e.subarray(q, q + n).toString('utf8'); q += n; return s; };
+  assert.equal(i32(), 9001, 'bk=defId');
+  assert.equal(utf(), '出战宠');
+  u8(); u8(); u8();                         // bzLow/bzHigh/aI
+  assert.equal(u8(), 1, 'bw=level');
+  assert.equal(utf(), '');                  // aJ
+  i32(); i32();                             // W/X
+  i16(); i16();                             // as/aK
+  u8();                                     // j
+  i32(); i32(); i32();                      // b/k/l
+  for (let i = 0; i < 6; i++) i16();        // N/O/S/R/Q/P
+  for (let i = 0; i < 6; i++) u8();         // aL..aQ
+  for (let i = 0; i < 7; i++) i16();        // aT..aW
+  for (let i = 0; i < 6; i++) i32();        // c/e/g/d/f/h
+  utf(); utf(); utf();                      // al/am/an
+  assert.equal(u8(), 100, 'aR=饱食度，>0 才参战');
+  u8();                                     // aS
+  assert.equal(i32(), 288, 'U=当前 HP');
+  i16();                                    // V
+  for (let i = 0; i < 4; i++) i16();        // aq[4]
+  assert.equal(u8(), 0, '宠物技能表 0 条');
+  assert.equal(q, e.length, '宠物实体字节恰好消费完');
 });

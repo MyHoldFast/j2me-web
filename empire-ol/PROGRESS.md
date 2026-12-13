@@ -564,9 +564,20 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
   跨角色可查看；找不到才回退当前出战宠/内容默认。
 - `test/pet-combine.test.js` 增加跨角色查看断言（612 单测）。
 
+### 5.51 宠物真正参战：r13 嵌套 bL 独立单位
+
+- 纠正：r13 bit2 的玩家实体 `ai.n` 末尾是 `bL = ai.a(dis,true,true)`；
+  `playerEntity` 以前发 `i32(0)`，客户端 `ai.g.bL=null` → 宠物不会进战斗。
+- 新增 `petBattleEntity`（完整 bv：stats/HP/MP/饱食度 aR/技能表 0）；
+  `playerEntity({pet})` 下发 activePet；客户端 `bi.a(bv[]) @9966` 把宠物放到
+  战斗槽 14（有怪物时 10），是**独立单位**，不是助战加成。
+- `aR=100`（饱食度）满足 `bv.f()` 的进场条件；等级 <= 玩家等级。
+- 实测：adopt 后 r13 响应含宠物名，长度增加；pet-combine 新增 r13 bL 逐字节断言。
+- 服务端 PvP 仍保留 `combatBonus` 属性近似（客户端 PvP 行不含宠物单位）。
+
 ### 6. 验证
 
-- server：**612 单测（611 通过 + 1 条 PG 按需跳过）**，新增
+- server：**613 单测（612 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、
