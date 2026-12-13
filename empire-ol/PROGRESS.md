@@ -761,9 +761,35 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - **仍未完成**：婚礼司仪 NPC 菜单/婚礼列表真机验证（同一条 ba 链路已通，
   需要控制走位避开训练师）；商店/邮件/公会/任务/拍卖/竞技逐项真机验证。
 
+### 5.60 婚礼入口/商店入口/邮件入口真机核对
+
+- **婚礼司仪（8201）真机通过**：走位避开训练师（(3,2) 挡路）到 (4,3) 面向上，
+  OK → 问候文本 → 继续 → 菜单「对话 / 婚礼列表 / 举办婚礼 / 离开」；
+  选「婚礼列表」打开 44 窗口（列表项：Wedding list players / Application
+  happy nest / I have been blessed / 返回）。选第一项后客户端发
+  `r=50&type=0&mapid=-1&pid=24&page=0`，服务端回祝福列表（当前无婚礼），
+  客户端提示「There are currently no marriage information」。44/45 与 r=50
+  链路已通。
+- **商店 NPC 入口**：商人 8001 有 `shopId:1001`，但 `npcMenuRows` 没下发
+  extra → 客户端菜单里没有商店。已修：`shopId>0` 时追加
+  `extra:{name:商店名,id:shopId}`；客户端 `bp(40)` → `bi.a(short)` → 尾部分支
+  发 `r=80&shop=<id>`，服务端 `handleShop` 按 shopId 反查地图并出商品
+  （直接请求 r=80&shop=1001 返回 status 0 / 2 件商品）。
+- **真机现象（未闭环）**：商人菜单已出现「荒村 商店」，但按 OK 后**没有**
+  发出 r=80（`docker logs` 无请求，运行时 `ai.M` 仍为 -1）。婚礼 44/45 走同一
+  `bp(40)` 树形结构却能触发，差异在 `bi.a(short)` 尾部；需要在运行时对
+  `bi.a(short)` 下断点或读 `bp` 选中节点确认。
+- **邮件入口（r=20 type=100）**：社交 → 邮箱能打开「邮件系统」，空邮箱时
+  客户端提示「E-mail list failed to obtain system」（客户端把 0 行当错误）。
+  通过 `/api/mail/send` 给 pid 24 发一封后，运行时读取 `o.c` 已包含
+  `  *系统测试邮件(1封Unread)`，但列表体没有绘制（只有「写信」一行），
+  按方向键还会让游戏退出 → 需要查 `o.a(Graphics)` 的行绘制/异常。
+- **测试**：`npc-menu.test.js` 增加商人 extra=1001；`shop-merchant.test.js`
+  增加 r=80&shop=1001 出商品。server **642 单测（641 通过 + 1 PG 跳过）**。
+
 ### 6. 验证
 
-- server：**639 单测（638 通过 + 1 条 PG 按需跳过）**，新增
+- server：**642 单测（641 通过 + 1 条 PG 按需跳过）**，新增
   `test/nation-building.test.js`（4 项：国家建筑建造/升级/拆除、r83 列表逐字节、
   权限、国库/上限）、`test/marriage-chat.test.js`（2 项：聊天求婚/接受、拒绝/找不到角色）、
   `protocol.test.js` 的造型三组断言，新增

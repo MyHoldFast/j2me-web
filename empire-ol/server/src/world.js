@@ -434,6 +434,13 @@ export function npcMenuRows(d = {}, cat = {}) {
     if (code <= 0 || !w.name) continue;             // ba.c(ba,n) 要求 t>0 且文本非空
     extra.push({ name: String(w.name), id: code, u: Number(w.u) || 0, v: Number(w.v) || 0 });
   }
+  // 商店 NPC：客户端选中 ba.extra 后走 bp(40) → bi.a(short id) → r=80&shop=<id>
+  // （bp.java:320-324）。id 用商店 id（如 1001），服务端 handleShop 按它出商品。
+  // 没有这一项时，商人只会“对话”，客户端里根本没有商店入口。
+  if (Number(d.shopId) > 0) {
+    const shop = find(cat.shops, d.shopId);
+    extra.push({ name: shop?.name || '商店', id: Number(d.shopId), u: 0, v: 0 });
+  }
   // 显式覆盖（老内容包直接写 options/extra 时保持原样）
   if (d.options?.length) options.splice(0, options.length, ...d.options);
   if (d.extra?.length) extra.splice(0, extra.length, ...d.extra);

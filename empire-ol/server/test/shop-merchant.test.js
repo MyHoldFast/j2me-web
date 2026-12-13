@@ -7,7 +7,7 @@
 //   服务端 shop.buy 用 shopItems.v1 作单价 → 必须与 as 一致，否则显示价与实扣价分裂。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { accounts, handleMerchant } from '../src/handlers.js';
+import { accounts, handleMerchant, handleShop } from '../src/handlers.js';
 import { world } from '../src/world.js';
 import * as shop from '../src/shop.js';
 import * as economy from '../src/economy.js';
@@ -37,6 +37,17 @@ test('r76 商店列表尾部三段价 = shopItems 单价（金），银/铜为 0
   assert.equal(tail.readInt32BE(0), shop.priceOf(map, last.defId), 'as = 单价（金）');
   assert.equal(tail.readInt32BE(4), 0, 'at（银）= 0');
   assert.equal(tail.readInt32BE(8), 0, 'au（铜）= 0');
+});
+
+test('r=80&shop=1001：按商店 id 出商品（NPC 商店入口）', () => {
+  const a = newPlayer('shop-entry');
+  const resp = handleShop({ pid: a.pid, shop: '1001', type: '1' });
+  assert.equal(resp[0], 80);
+  // shopListResponse 结构：[u8 80][i32 0][u8 u][u8 n][...]
+  const status = resp.readInt32BE(1);
+  assert.ok(status >= 0, `status 不能为负：${status}`);
+  const n = resp.readUInt8(6);
+  assert.ok(n >= 1, '至少应有 1 件商品');
 });
 
 test('显示价与实扣价一致（shop.buy 扣的就是 as）', () => {

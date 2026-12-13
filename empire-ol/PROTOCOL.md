@@ -1925,6 +1925,19 @@ matchOrderWithListing(buyer, seller, listing, order):
   聊天命令 `#marry/#propose/#accept/#reject` 仍保留为备用入口。
 
 
+- **婚礼窗 44 的请求**：选「Wedding list players」→
+  `r=50&type=0&mapid=-1&pid=&page=0`；「I have been blessed」→ type=1。
+  服务端 `handleMarriage` 已按 type 0/1/2/3 返回，空数据时客户端显示
+  「There are currently no marriage information」。
+- **商店入口**：NPC `shopId>0` 必须在 ba.extra 里下发一项
+  `{name:商店名,id:shopId}`（`bp.java:920` 的 t 数组）。客户端选中后
+  `bp(40)` → `bi.a(short)` 尾部 → `r=80&pid=&shop=<shopId>&type=1`；
+  `handleShop` 用 shopId 反查地图的 shopItems（客户端请求不带 map）。
+- **邮件入口**：社交 → 邮箱 → `r=20&pid=&page=0&psize=10&id=-1&type=100`
+  （`ai.a(int,byte,int) @1935`）。`ai.x @4613` 读 `[u8 20][i16 status]
+  [u8 count]` + `[u8 a][utf c][i32 b]`；0 行会被客户端当成
+  「E-mail list failed to obtain system」。
+
 ## 三十三、宠物融合与出战加成（r=44 / xcombinepet / xdeletecombinepet）
 
 ### 33.0 r=43 是「查看指定宠物」，不是固定回自己的出战宠

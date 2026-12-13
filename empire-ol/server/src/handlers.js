@@ -3269,7 +3269,15 @@ export const handleSkillList = handleRankList;
 // r=80 商店列表（ai.g(byte[],StringBuffer) @ ai.java:4729）
 // 商品来自当前地图的 shopItems；带上玩家持有数量，价格走 shop.priceOf。
 export function handleShop(params = {}) {
-  const m = mapOf(params);
+  // r=80 的 `shop` 是 NPC 菜单里下发的商店 id（不是当前地图 id）。
+  // NPC 可能站在别的图，客户端请求却不带 map → 按 shopId 反查地图。
+  const shopId = Number.parseInt(params.shop ?? '0', 10) || 0;
+  let m = mapOf(params);
+  if (shopId > 0) {
+    const hit = (world.allMaps?.() || [])
+      .find(x => (x.shopItems || []).some(it => Number(it.shopId) === shopId));
+    if (hit) m = hit;
+  }
   const u = Number.parseInt(params.u ?? params.type ?? '0', 10) || 0;
   const acc = playerFor(String(params.pid ?? '0'), m);
   if (!acc) return shopListResponse(m?.shopItems || [], u & 0xff);
