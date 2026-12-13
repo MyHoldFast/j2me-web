@@ -1849,8 +1849,11 @@ matchOrderWithListing(buyer, seller, listing, order):
 ### 32.3 边界
 
 - **玩家入口必须在客户端**：婚礼/祝福走客户端 `xwedding_*` / `xhome_bless`
-  （bi.java:5751-5769、9169-9224）。客户端没有求婚/离婚请求，求婚入口需要补
-  客户端媒人 NPC/命令；在此之前不能把 Web 当玩家入口。
+  （bi.java:5751-5769、9169-9224）。
+- 求婚/接受/拒绝走**客户端聊天命令**（不新增客户端 UI）：
+  `#marry <角色名>` / `#propose <角色名>`、`#accept <角色名>` / `#reject <角色名>`；
+  服务端在 `handleChatSend` 记录/广播前拦截，回复用 `push.notify`。
+  离婚仍由后台/管理员处理。
 - `/companion` 玩家页已移除；`/api/marriages/*` 只保留给创作台/运营后台，
   不再作为玩家功能交付。
 - 祝福的「时限增益」效果客户端文案有承诺，但服务端尚无对应的持久 buff

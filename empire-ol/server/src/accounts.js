@@ -359,6 +359,13 @@ export class AccountStore {
     return this.state.players.find(p => String(p.id) === String(id)) || null;
   }
 
+  /** 按角色名查找（角色名全局唯一，createPlayer 已保证）。 */
+  findPlayerByName(name) {
+    const n = String(name || '').trim();
+    if (!n) return null;
+    return this.state.players.find(p => p.name === n) || null;
+  }
+
   removePlayer(id) {
     const i = this.state.players.findIndex(p => String(p.id) === String(id));
     if (i < 0) return null;

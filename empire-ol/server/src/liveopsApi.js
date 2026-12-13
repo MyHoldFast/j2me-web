@@ -1076,7 +1076,7 @@ export function handleLiveOpsApi(req, res, pathname, config = {}, deps = {}) {
     });
   }
 
-  // ── 玩家自助婚姻（Web 端）───────────────────────────────────────
+  // ── 婚姻后台 API（玩家入口在客户端聊天 #marry/#accept/#reject）──
   if (method === 'GET' && pathname === '/api/marriages') {
     const r = ownPlayer(q.get('pid'));
     if (r.error) return send(r);

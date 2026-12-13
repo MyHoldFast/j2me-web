@@ -16,7 +16,8 @@
 //   - 申请主持婚礼文案明确写「Deduct wedding costs 399 gold」（aa.java:62）。
 //
 // 本实现边界：
-//   - 婚姻关系由管理员/Web 创建（客户端没有「求婚」请求，只有婚礼申请/祝福）；
+//   - 婚姻关系由管理员/客户端聊天命令创建（#marry/#propose/#accept/#reject，
+//     见 handlers.handleMarriageChat）；客户端没有「求婚」按钮，但聊天框可用；
 //   - 已婚玩家可以在婚宴列表里选空闲时段主持婚礼（扣 399 金）；
 //   - 只做服务端权威状态 + 客户端已有的推送/按钮，不臆造新协议。
 import { liveops } from './liveopsStore.js';
@@ -57,7 +58,8 @@ function weddings() {
 }
 
 // 求婚请求：{ "from:to": { fromPid, toPid, style, at, status } }
-// 客户端没有求婚请求；这是给 Web 端/管理端补的自助入口。
+// 客户端没有求婚按钮；玩家入口是聊天命令 #marry/#accept/#reject，
+// 这里的 propose/acceptProposal 同时供客户端聊天与后台 API 复用。
 function proposals() {
   if (!liveops.state.marriageProposals || typeof liveops.state.marriageProposals !== 'object') {
     liveops.state.marriageProposals = {};
@@ -102,7 +104,7 @@ export function pushCouple(pid) {
 }
 
 /**
- * 建立婚姻（管理员/Web 调用）。双方都会收到配偶推送。
+ * 建立婚姻（管理员/客户端聊天 #accept / 后台 API 调用）。双方都会收到配偶推送。
  * @returns {{ok:boolean, reason?:string, marriage?:object}}
  */
 export function marry({ hostPid, spousePid, style = 2099, actor = 'system', now = Date.now() } = {}) {
@@ -159,7 +161,7 @@ export function marriageOf(pid) {
   return marriages()[String(pid ?? '0')] || null;
 }
 
-/** 发起求婚（Web 端）。目标离线也能收到：登录时会提示待处理请求。 */
+/** 发起求婚（客户端聊天 #marry / 后台 API）。目标离线也能收到：登录时会提示待处理请求。 */
 export function propose(fromPid, toPid, { style = 2099, now = Date.now() } = {}) {
   const from = String(fromPid ?? '');
   const to = String(toPid ?? '');
@@ -182,7 +184,7 @@ export function propose(fromPid, toPid, { style = 2099, now = Date.now() } = {})
     at: Number(now) || Date.now(), status: 'pending',
   };
   p[key] = row;
-  notify(to, `${row.fromName} 向你求婚，请在 Web 端处理`);
+  notify(to, `${row.fromName} 向你求婚，回复 #accept ${row.fromName} 或 #reject ${row.fromName}`);
   liveops.audit({ actor: from, action: 'marriage_propose', pid: from, detail: { to } });
   liveops.save();
   return { ok: true, proposal: { ...row } };
@@ -231,11 +233,12 @@ export function rejectProposal(pid, fromPid, { now = Date.now() } = {}) {
   return { ok: true, proposal: { ...row } };
 }
 
-/** 登录时提示待处理求婚（客户端没有求婚 UI，提示走 Web 端处理）。 */
+/** 登录时提示待处理求婚：全部用客户端聊天命令处理。 */
 export function pushProposals(pid) {
   const { incoming } = proposalsFor(pid);
   if (!incoming.length) return false;
-  notify(pid, `你有 ${incoming.length} 条求婚请求，请在 Web 端处理`);
+  const names = incoming.slice(0, 3).map(x => x.fromName).join('、');
+  notify(pid, `你有 ${incoming.length} 条求婚请求：${names}。回复 #accept <角色名> 或 #reject <角色名>`);
   return true;
 }
 
