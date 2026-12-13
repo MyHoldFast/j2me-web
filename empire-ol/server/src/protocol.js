@@ -1037,8 +1037,29 @@ export function taskListResponse(tasks = [], mode = 1) {
 // 结构：[u8 20][i16 status][u8 count][ 每条: a(u8) c(UTF) b(i32) ]
 // 注意：这是 be 结构，**不是** bu 物品结构（12-05 曾误用 inventorySegment）
 export function beListResponse(items = []) {
-  const parts = [u8(20), i16(0), u8(Math.min(items.length, 127))];
-  for (const it of items) {
+  // ★ 客户端邮件窗 `o` 的参数构造只按「联系人行」（be.a == -1）建 b[]，
+  //   渲染/按键时却无条件访问 b[0]/b[1]/b[2]（o.java:115-121 / 214-232）。
+  //   如果一条联系人行都没有：n=0 → b.length=1 → 画第二行就
+  //   ArrayIndexOutOfBoundsException，整个游戏退出（真机已复现）。
+  //   固定补两条联系人行，保证 b.length=3；它们点开不带邮件 id（返回 -1）。
+  // ★ 只补两条还不够：`o.i` 固定 11（o.java:21），方向键可以把选中项
+  //   `a` 推到 10，而 `o.a(n)` 用 `n2=n-3; if (n2 > d.length)`（> 而不是 >=）
+  //   取 d[n2] —— 当列表只有 1 封邮件时 a=6 就 `d[3]` 越界，游戏退出。
+  //   最少要 d.length >= 8：邮件行 + 8 条联系人行，a 最大 10 → d[7] 安全。
+  const contacts = [
+    { a: -1, c: '客服', b: 0 },
+    { a: -1, c: 'GM', b: 0 },
+    { a: -1, c: '举报', b: 0 },
+    { a: -1, c: '帮助', b: 0 },
+    { a: -1, c: '建议', b: 0 },
+    { a: -1, c: '充值', b: 0 },
+    { a: -1, c: '公告', b: 0 },
+    { a: -1, c: '其他', b: 0 },
+  ];
+  // 真邮件放最前面，避免玩家为了看邮件先翻过 8 条联系人。
+  const rows = [...items, ...contacts];
+  const parts = [u8(20), i16(0), u8(Math.min(rows.length, 127))];
+  for (const it of rows) {
     parts.push(u8(it.a ?? 0), utf(it.c ?? ''), i32(it.b ?? 0));
   }
   return Buffer.concat(parts);

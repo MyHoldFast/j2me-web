@@ -145,7 +145,7 @@ export function handleLogin(params, ctx = {}) {
         //   之前漏传 → 选人页是默认造型、进游戏变成另一套（12-10 实机反馈）。
         face: p.face ?? 0,
         level: p.level ?? 1,          // ★ bw：选人页 "Lv"+bw / 等级:k 读它
-        bz: p.bz ?? 0, bA: p.bA ?? 0, by: p.by ?? 0, bf: p.bf ?? 0,
+        bz: items.applyPartCode(p.bz, items.partCodeOf(p)), bA: p.bA ?? 0, by: p.by ?? 0, bf: p.bf ?? 0,
         // ★ bB：客户端性能/显示位。0 会被 bx.a(dis) 改成默认 4524361，
         //   其中 bit0x40 置位时 v.java:438/465 不画 NPC/怪物名字。
         //   这里显式去掉 0x40 → 名字正常显示。
@@ -1032,6 +1032,7 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
         const self = playerPosition(pid, m);
         list.push({
           id: Number(p.id) || 1, gender: p.gender, race: p.race, klass: p.klass, face: p.face,
+          bz: items.applyPartCode(p.bz, items.partCodeOf(p)),
           x: Math.floor((self.x ?? 48) / TILE_PX),
           y: Math.floor((self.y ?? 48) / TILE_PX),
         });
@@ -1043,6 +1044,7 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
         list.push({
           id: Number(s.pid) || 1,
           gender: op.gender, race: op.race, klass: op.klass, face: op.face,
+          bz: items.applyPartCode(op.bz, items.partCodeOf(op)),
           x: s.x, y: s.y,
         });
       }
@@ -1634,6 +1636,32 @@ export function handleInventory(params) {
   // **确定**的三项：a=背包行 uid、b=defId、c=名字；h=数量，其余 0。
   const pid = String(params.pid ?? '0');
   const acc = pid ? accounts.findPlayer(pid) : null;
+  // ★ 邮件详情：客户端点邮件时发 `r=20&type=<mailId>`（bi.java:9453），
+  //   期望 cf 行：c=发件人、b=发件人 id、f=正文、t=附件 bu、
+  //   l/m/n=金/银/铜、k=附件数量（ak.java:40-110）。
+  //   以前这里落进“背包”分支，邮件详情显示成背包物品列表。
+  if (acc && type > 0) {
+    const mail = (acc.mail || []).find(x => Number(x.id) === type);
+    if (mail) {
+      const first = (mail.items || [])[0];
+      const def = first ? (items.catalogDef(first.defId) || {}) : {};
+      return cfListResponse([{
+        a: Number(mail.id) || 0,
+        b: Number(mail.fromPid) || 0,
+        c: mail.fromName || '系统',
+        e: mail.title || '',
+        f: mail.body || '',
+        l: Number(mail.gold) || 0,
+        k: (mail.items || []).reduce((sum, x) => sum + (Number(x.count) || 1), 0),
+        s: mail.readAt ? 1 : 0,
+        r: Number(mail.at) || 0,
+        item: first ? {
+          type: 0, id: Number(first.defId) || 0, name: def.name || '',
+          desc: def.desc || '', count: Number(first.count) || 1, slot: 0,
+        } : null,
+      }]);
+    }
+  }
   if (acc) {
     const rows = (acc.bag || []).map(it => {
       // 目录优先（服务端启动时 bootstrapContent 注入），单测/无内容包时回退地图清单
@@ -3240,7 +3268,7 @@ export function handleProfile(params = {}) {
     klass: p.klass ?? ov.klass ?? 0,
     face: p.face ?? ov.face ?? 0,
     gx: ov.gx ?? 8, gy: ov.gy ?? 6,
-    bF: ov.bF, bz: ov.bz, bA: ov.bA, by: ov.by, bn: ov.bn,
+    bF: ov.bF, bz: items.applyPartCode(p.bz ?? ov.bz, items.partCodeOf(p)), bA: ov.bA, by: ov.by, bn: ov.bn,
     bB: ov.bB, bC: ov.bC, bD: ov.bD, bG: ov.bG, bH: ov.bH,
     bI: ov.bI, bo: ov.bo,
     aA: ov.aA, ar: ov.ar, aH: ov.aH, aE: ov.aE, aF: ov.aF,

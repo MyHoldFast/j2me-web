@@ -151,7 +151,7 @@ test('邮件：附件金币/物品领取一次，列表可按协议下发', () =
   const inv = handleInventory({ pid, type: '100', map: '1' });
   assert.equal(inv[0], 20);
   assert.equal(inv.readInt16BE(1), 0);
-  assert.equal(inv[3], 1, '一封邮件');
+  assert.equal(inv[3], 9, '1 封邮件 + 8 条联系人');
 });
 
 test('好友/公会/国家：最小数据模型', () => {
@@ -256,4 +256,36 @@ test('封禁：requirePlayer 拒绝被封账号', () => {
   assert.equal(err?.code, -115);
   accounts.setBanned(un, false);
   assert.equal(requirePlayer({ pid }), null);
+});
+
+test('r=20 type=<mailId> 返回邮件详情 cf 行（发件人/正文/附件）', () => {
+  const { pid, player } = newPlayer('mail-detail');
+  const m = mailbox.send(player, {
+    fromName: '系统', title: '补偿', body: '这里是正文',
+    gold: 100, attachments: [{ defId: 513, count: 2 }],
+  });
+  const buf = handleInventory({ pid, type: String(m.id), map: '1' });
+  assert.equal(buf[0], 20);
+  assert.equal(buf.readInt16BE(1), 0);
+  assert.equal(buf[3], 1, '一份邮件详情');
+  let p = 4;
+  const i32 = () => { const v = buf.readInt32BE(p); p += 4; return v; };
+  const i16 = () => { const v = buf.readInt16BE(p); p += 2; return v; };
+  const u8 = () => buf.readUInt8(p++);
+  const utf = () => { const n = buf.readUInt16BE(p); p += 2; const s = buf.subarray(p, p + n).toString('utf8'); p += n; return s; };
+  const row = { a: i32(), b: i32() };
+  row.c = utf(); row.e = utf(); row.f = utf();
+  row.l = i32();
+  for (let i = 0; i < 2; i++) i32();
+  i32(); i32(); i32();
+  i32();
+  row.k = i16(); row.s = u8();
+  p += 8 + 8;
+  const hasItem = u8();
+  assert.equal(row.c, '系统');
+  assert.equal(row.f, '这里是正文');
+  assert.equal(row.l, 100, '金币进 l（ak 的“金”）');
+  assert.equal(row.k, 2, '附件数量');
+  assert.equal(hasItem, 1, '有附件 bu');
+  assert.ok(p <= buf.length, '附件 bu 从 p 开始');
 });
