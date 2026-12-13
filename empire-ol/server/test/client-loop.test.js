@@ -69,3 +69,32 @@ test('V2 的 npcs 摆放会生成 ba 实体（带对话/选项）', () => {
   assert.ok(withShop, '商人 NPC 保留 shopId');
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('r47 行的 g/h/i 是报名费字段：不收费时必须是 0（不能拿 hp/atk/def 冒充）', () => {
+  const a = newPlayer('fee');
+  newPlayer('fee2');
+  const b = handleMail({ pid: a.pid, r: '47', map: String(map.id) });
+  let o = 3; // u8 head + i16 status
+  const count = b[o]; o += 1;
+  assert.ok(count >= 1, '至少一个对手');
+  const readInt32 = () => { const v = b.readInt32BE(o); o += 4; return v; };
+  const readInt16 = () => { const v = b.readInt16BE(o); o += 2; return v; };
+  const readUtf = () => {
+    const n = b.readUInt16BE(o); o += 2;
+    const s = b.toString('utf8', o, o + n); o += n; return s;
+  };
+  readInt32();      // a = pid
+  o += 1;           // b = mode
+  const name = readUtf();
+  const level = readInt16();  // e
+  const limit = readInt16();  // f
+  const gold = readInt32();   // g
+  const silver = readInt32(); // h
+  const copper = readInt32(); // i
+  assert.ok(name.length > 0);
+  assert.ok(level >= 1);
+  assert.equal(limit, 0);
+  assert.equal(gold, 0, '报名费金币 = 0');
+  assert.equal(silver, 0, '报名费银币 = 0');
+  assert.equal(copper, 0, '报名费铜币 = 0');
+});
