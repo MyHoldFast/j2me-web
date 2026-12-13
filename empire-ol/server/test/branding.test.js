@@ -16,6 +16,8 @@ test('品牌配置包含产品、法务、资源与迁移规则', () => {
   assert.ok(branding.product.defaultMapName);
   assert.ok(branding.legal.copyright);
   assert.ok(branding.assets.titleScreen);
+  assert.ok(branding.assets.background);
+  assert.doesNotMatch(branding.client.midletName, /HandlerUI|Empire|lakoo|拉阔|帝国/);
   assert.ok(Array.isArray(branding.legacy.replacements));
   assert.ok(branding.legacy.replacements.length > 0);
 });
@@ -54,6 +56,13 @@ test('历史品牌文案统一替换，不再残留原厂名称', () => {
     ['帝国小提示', '烬野小提示'],
     ['Empire tour immediately!', 'Emberwild tour immediately!'],
     ["Please enter a widening ID. lakoo.cn Empire's official website.", 'Please enter a widening ID. emberwild.example Emberwild\'s official website.'],
+    // 旧支付/渠道域名和 HandlerUI 水印也必须从客户端常量里消失。
+    ['http://211.147.250.193:8081/gs/', 'http://emberwild.example:8081/gs/'],
+    ['http://gmp.i139.cn/bizcontrol/ControlVerify', 'http://emberwild.example/bizcontrol/ControlVerify'],
+    ['http://10.0.0.172:80/app', 'http://127.0.0.1:80/app'],
+    ['lkt/bbs/myalbum.do', 'emberwild/bbs/myalbum.do'],
+    ["Handler's Mod by dzebb", 'Emberwild by Emberwild Studio'],
+    ['©2011 Pinoyden.com.ph', '©2026 烬野工坊'],
   ];
   for (const [input, expected] of samples) {
     assert.equal(applyBrandText(input), expected, input);
@@ -80,6 +89,7 @@ test('客户端替换资源存在且尺寸匹配 JAR 槽位', () => {
     clientIcon: [48, 48],
     clientLogo: [79, 112],
     clientWordmark: [120, 63],
+    background: [130, 130],
   };
   for (const [key, [w, h]] of Object.entries(expected)) {
     const file = brandAsset(key);

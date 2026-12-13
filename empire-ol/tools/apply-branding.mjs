@@ -84,9 +84,9 @@ function patchTextTable(entry, fmt) {
 }
 
 // ---- 3) class 常量池 ----
-// 只替换明确带品牌词的展示文案；裸 "lakoo" 是客户端内部语言/渠道键，保持原样。
-const SKIP_CONSTANTS = new Set(['lakoo']);
-const BRAND_CONSTANT_RE = /Empire|lakoo|拉阔|帝国|©2009/;
+// 统一替换品牌词。裸 "lakoo" 是旧 WAP 支付渠道键（本项目不做充值），
+// 替换成当前品牌不会影响主流程；留着反而是可被检索到的原作品牌。
+const BRAND_CONSTANT_RE = /Empire|lakoo|拉阔|帝国|©2009|©2011|Pinoyden|211\.147\.250\.193|gmp\.i139\.cn|10\.0\.0\.172|lkt\/bbs|Handler's Mod|dzebb|mzoneph|ykhandler/;
 
 function patchClassUtf8(bytes) {
   if (bytes.readUInt32BE(0) !== 0xcafebabe) return { data: bytes, changed: 0 };
@@ -99,7 +99,7 @@ function patchClassUtf8(bytes) {
       const len = bytes.readUInt16BE(p + 1);
       const start = p + 3;
       const val = bytes.subarray(start, start + len).toString('utf8');
-      if (BRAND_CONSTANT_RE.test(val) && !SKIP_CONSTANTS.has(val)) {
+      if (BRAND_CONSTANT_RE.test(val)) {
         const next = applyBrandText(val);
         if (next !== val) {
           const nb = Buffer.from(next, 'utf8');
@@ -131,7 +131,78 @@ const IMAGE_SLOTS = [
   { entry: 'icon.png', asset: 'clientIcon', width: 48, height: 48 },
   { entry: 'logo/0.png', asset: 'clientLogo', width: 79, height: 112 },
   { entry: 'logo/1.png', asset: 'clientWordmark', width: 120, height: 63 },
+  // 原版启动水印 “Handler's Mod by dzebb”，不能留在客户端里。
+  { entry: 'BG.png', asset: 'background', width: 130, height: 130 },
 ];
+
+// ---- 5) 残留品牌检查 ----
+// 只要还有一个可被检索到的旧品牌词，就不产出 JAR：避免“看起来换了、实际还有”的回归。
+const FORBIDDEN = [
+  ['lakoo', /lakoo/i],
+  ['拉阔', /拉阔/],
+  ['Empire', /Empire/],
+  ['帝国', /帝国/],
+  ['©2009', /©2009/],
+  ['©2011', /©2011/],
+  ['Pinoyden', /Pinoyden/i],
+  ['dzebb', /dzebb/i],
+  ['mzoneph', /mzoneph/i],
+  ['ykhandler', /ykhandler/i],
+  ['211.147.250.193', /211\.147\.250\.193/],
+  ['gmp.i139.cn', /gmp\.i139\.cn/],
+  ['lkt/bbs', /lkt\/bbs/],
+];
+
+function classUtf8(bytes) {
+  const out = [];
+  if (bytes.length < 10 || bytes.readUInt32BE(0) !== 0xcafebabe) return out;
+  const n = bytes.readUInt16BE(8);
+  let p = 10;
+  for (let i = 1; i < n; i++) {
+    const tag = bytes[p];
+    if (tag === 1) {
+      const len = bytes.readUInt16BE(p + 1);
+      out.push(bytes.subarray(p + 3, p + 3 + len).toString('utf8'));
+      p += 3 + len;
+    } else if (tag === 3 || tag === 4) p += 5;
+    else if (tag === 5 || tag === 6) { p += 9; i++; }
+    else if (tag === 7 || tag === 8 || tag === 16 || tag === 19 || tag === 20) p += 3;
+    else if (tag === 9 || tag === 10 || tag === 11 || tag === 12 || tag === 17 || tag === 18) p += 5;
+    else if (tag === 15) p += 4;
+    else throw new Error(`unknown constant pool tag ${tag} in class`);
+  }
+  return out;
+}
+
+function checkResidualBrand() {
+  const hits = [];
+  const check = (where, text) => {
+    if (text == null) return;
+    for (const [label, re] of FORBIDDEN) {
+      if (re.test(String(text))) hits.push(`${where}: ${label}`);
+    }
+  };
+  const manifest = byName.get('META-INF/MANIFEST.MF');
+  if (manifest) check('META-INF/MANIFEST.MF', manifest.data.toString('utf8'));
+  for (const [name, fmt] of Object.entries(TEXT_TABLES)) {
+    const e = byName.get(name);
+    if (!e) continue;
+    const rows = fmt === 'a' ? parseArray(e.data) : parseTable(e.data);
+    rows.forEach((s, i) => check(`${name}[${i}]`, s));
+  }
+  for (const e of entries) {
+    if (!e.name.endsWith('.class')) continue;
+    for (const s of classUtf8(e.data)) check(e.name, s);
+  }
+  if (hits.length) {
+    console.error('品牌残留检查失败：');
+    for (const h of hits.slice(0, 40)) console.error(`  - ${h}`);
+    if (hits.length > 40) console.error(`  ... 还有 ${hits.length - 40} 处`);
+    return false;
+  }
+  console.log('品牌残留检查：通过（无 lakoo / 拉阔 / Empire / 帝国 / dzebb / 旧支付域名）');
+  return true;
+}
 
 const entries = readEntries(fs.readFileSync(inArg));
 const byName = new Map(entries.map(e => [e.name, e]));
@@ -170,6 +241,8 @@ for (const slot of IMAGE_SLOTS) {
   e.data = fs.readFileSync(src);
   report.images.push(slot.entry);
 }
+
+if (!checkResidualBrand()) throw new Error('品牌残留检查失败，未输出 JAR');
 
 fs.mkdirSync(path.dirname(outArg), { recursive: true });
 writeJar(entries, outArg);

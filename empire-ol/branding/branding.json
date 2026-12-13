@@ -43,10 +43,11 @@
     "titleScreen": "branding/assets/title-screen.png",
     "clientIcon": "branding/assets/client-icon.png",
     "clientLogo": "branding/assets/client-logo.png",
-    "clientWordmark": "branding/assets/client-wordmark.png"
+    "clientWordmark": "branding/assets/client-wordmark.png",
+    "background": "branding/assets/background.png"
   },
   "client": {
-    "midletName": "EmberwildHandlerUI",
+    "midletName": "Emberwild",
     "vendor": "Emberwild Studio",
     "description": "Emberwild Chronicles - independent J2ME remake"
   },
@@ -67,7 +68,19 @@
       { "find": "帝国OL", "replace": "烬野" },
       { "find": "帝国", "replace": "烬野" },
       { "find": "FooApp", "replace": "Emberwild" },
-      { "find": "fooapp", "replace": "emberwild" }
+      { "find": "fooapp", "replace": "emberwild" },
+      { "find": "211.147.250.193", "replace": "emberwild.example" },
+      { "find": "gmp.i139.cn", "replace": "emberwild.example" },
+      { "find": "10.0.0.172", "replace": "127.0.0.1" },
+      { "find": "lkt/bbs", "replace": "emberwild/bbs" },
+      { "find": "Handler's Mod", "replace": "Emberwild" },
+      { "find": "HandlerUI-Mod", "replace": "Emberwild Studio" },
+      { "find": "mzoneph.com", "replace": "emberwild.example" },
+      { "find": "ykhandler.com", "replace": "emberwild.example" },
+      { "find": "dzebb", "replace": "Emberwild Studio" },
+      { "find": "©2011 Pinoyden.com.ph", "replace": "©2026 烬野工坊" },
+      { "find": "Pinoyden.com.ph", "replace": "emberwild.example" },
+      { "find": "©2011", "replace": "©2026" }
     ]
   }
 }

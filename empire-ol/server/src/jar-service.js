@@ -31,7 +31,14 @@ function cachePath(hostAddr) {
 // 品牌配置/资源一变，缓存就必须失效。
 function brandMtime() {
   const files = [branding._configPath, brandAsset('titleScreen'), brandAsset('clientIcon'),
-    brandAsset('clientLogo'), brandAsset('clientWordmark')].filter(Boolean);
+    brandAsset('clientLogo'), brandAsset('clientWordmark'), brandAsset('background'),
+    // 工具脚本本身也是 brand 产物的一部分；只改脚本不改配置时同样要让缓存失效。
+    path.join(ROOT, 'tools', 'apply-branding.mjs'),
+    path.join(ROOT, 'tools', 'localize.mjs'),
+    path.join(ROOT, 'tools', 'patch-jar.mjs'),
+    path.join(ROOT, 'tools', 'patch-av-static.mjs'),
+    path.join(ROOT, 'tools', 'patch-login-state.mjs'),
+    path.join(ROOT, 'analysis', 'i18n-zh.json')].filter(Boolean);
   return Math.max(0, ...files.map(f => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } }));
 }
 
