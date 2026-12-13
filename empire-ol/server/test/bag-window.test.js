@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cfListResponse, i16, buItem } from '../src/protocol.js';
-import { accounts, handleInventory, handleMap, handleHeartbeat, playerFor } from '../src/handlers.js';
+import { accounts, handleInventory, handleMap, handleHeartbeat, playerFor, cardBagRows } from '../src/handlers.js';
 import { world } from '../src/world.js';
 import * as items from '../src/items.js';
 import * as push from '../src/push.js';
@@ -67,6 +67,15 @@ function newPlayer(prefix) {
   accounts.updatePlayer(p.id, { gold: 1000, level: 10 });
   return { pid: String(p.id), player: accounts.findPlayer(p.id) };
 }
+
+
+test('交易卡 46581 进 bit4 背包 20+ 槽（ai.e(ai.g) 只扫 am.d 20..h）', () => {
+  const rows = cardBagRows({ bag: [{ defId: 46581, count: 2 }] }, [20, 21, 22]);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].id, 46581);
+  assert.equal(rows[0].count, 2);
+  assert.equal(rows[0].slot, 23, '避开模板 20/21/22，落到 23');
+});
 
 test('cfListResponse 与 ai.b(dis,Vector) 的 cf 行逐字节吻合', () => {
   const buf = cfListResponse([{

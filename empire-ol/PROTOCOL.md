@@ -1993,6 +1993,17 @@ matchOrderWithListing(buyer, seller, listing, order):
   击杀由客户端本地战斗结算 r=33（bs=2）触发服务端 `quests.onKill`；
   交付在任务 NPC 菜单首项「完成 <任务名>」。
 
+- **寄售上架 r=92 type=1**：`sl` 是 19 字节 hex（无小写）：
+  `[0]` 物品 i、`[1..2]` u16 数量、`[3..6]` i32 金、`[7..10]` 银、
+  `[11..14]` 铜、`[15..18]` i32 defId。客户端在 cg(14) 的「确定」预览后发送。
+- **交易卡必须进 bit4 的 20..49 槽**：`ai.e(ai.g)` 用 `am.d(46581..46584)`
+  判定寄售资格，而 am.d 只扫 20..h。只放 <20 槽（普通背包）永远判定失败。
+- **上架要落库**：`auction.sell` 只改内存 bag；必须
+  `items.syncPlayerRows + persistItems + accounts.updatePlayer`，
+  否则重登物品回来 = 复制。
+- **J2ME Form 文本输入**：Web 端映射成 `input.lc-input`（按字段顺序），
+  改 value + dispatch `input`，再按软键「确定」即可提交。
+
 ## 三十三、宠物融合与出战加成（r=44 / xcombinepet / xdeletecombinepet）
 
 ### 33.0 r=43 是「查看指定宠物」，不是固定回自己的出战宠

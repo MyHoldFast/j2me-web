@@ -1131,9 +1131,12 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
       //   训练师融合窗的“主宠/副宠”列表只有“返回”。这里把玩家宠物
       //   转成 bu 行一起下发；宠物 id 放在 bu.e，使 `bu.v()`（d<<24|c<<16|e）
       //   恰好等于 defId，xcombinepet/r=44 都按 defId 匹配。
-      const items = world.getMap(mapId)?.inventory || [];
-      const usedSlots = items.map(it => Number(it.slot ?? it.i)).filter(Number.isFinite);
-      const rows = [...items, ...petBagRows(accounts.findPlayer(pid), usedSlots)];
+      const template = world.getMap(mapId)?.inventory || [];
+      const p = accounts.findPlayer(pid);
+      const usedSlots = template.map(it => Number(it.slot ?? it.i)).filter(Number.isFinite);
+      const pets = petBagRows(p, usedSlots);
+      const cards = cardBagRows(p, [...usedSlots, ...pets.map(x => Number(x.slot))]);
+      const rows = [...template, ...pets, ...cards];
       return rows.length ? inventorySegment(rows) : u8(0);
     }
     case 'stats': {
@@ -1197,6 +1200,31 @@ export function petBagRows(player, reservedSlots = []) {
     d: 0,
     e: Number(p.defId) || 0,
     U: 0,
+    };
+    taken.add(slot);
+    slot++;
+    return row;
+  });
+}
+
+// 交易卡（46581-46584）也要进 bit4：客户端 `ai.e(ai.g)` 只在背包
+// 20..h 槽里查 `bu.l`（am.d @ am.java:193-200），槽位 <20 永远查不到。
+// 交易卡不能占模板/宠物已用槽，否则 `am.a` 直接 -2 丢行。
+export function cardBagRows(player, reservedSlots = []) {
+  const bag = (player?.bag || []).filter((r) => {
+    const id = Number(r.defId);
+    return id >= 46581 && id <= 46584 && Number(r.count) > 0;
+  });
+  const taken = new Set((reservedSlots || []).map(Number).filter(Number.isFinite));
+  let slot = 20;
+  return bag.slice(0, 30).map((r) => {
+    while (taken.has(slot)) slot++;
+    const def = items.catalogDef(r.defId);
+    const row = {
+      id: Number(r.defId), slot,
+      name: def.name || '交易卡', desc: def.desc || '',
+      type: Number(def.type ?? 0) || 0,
+      s: 1, p: 1, B: 1, count: Number(r.count) || 1,
     };
     taken.add(slot);
     slot++;
@@ -2433,6 +2461,11 @@ export function handleAuctionConfirm(params = {}) {
   if (type === 1) {
     const r = auction.sell(acc, { defId, count, price: Math.max(1, total) });
     if (!r.ok) return skillOpError(auctionReason(r.reason));
+    // ★ 上架会从 acc.bag 扣物品（auction.sell → items.removeItem），
+    //   这里必须同步 + 落库，否则重登后物品回来 = 无限复制。
+    items.syncPlayerRows(acc);
+    persistItems(acc);
+    accounts.updatePlayer(pid, { gold: acc.gold, goldLedger: acc.goldLedger });
     return skillOpResponse('', 0, []);
   }
   if (type === 2) {
