@@ -822,9 +822,31 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - **测试**：bit14 末尾锚点断言、ce type12 接任务落库断言。
   server **644 单测（643 通过 + 1 PG 跳过）**；content:check OK。
 
+### 5.63 邮件窗真机闭环（列表绘制 + 详情信件）
+
+- **列表绘制/按键退出根因**：客户端 `o` 的参数构造只按联系人行
+  （`be.a == -1`）建 `b[]`，但渲染/按键无条件访问 `b[0..2]`
+  （o.java:115-121 / 214-232）。没有联系人行时 `b.length=1`，画第二行就
+  ArrayIndexOutOfBoundsException，整个 iframe 被顶掉。
+- **第二个越界**：`o.i` 固定 11（o.java:21），方向键能把选中项推到 10；
+  `o.a(n)` 用 `n2 > d.length`（> 而非 >=）取 `d[n2]`，1 封邮件时 a=6 就
+  `d[3]` 越界。修复：`beListResponse` 固定补 8 条联系人行（真邮件排最前），
+  保证 `d.length >= 8`。
+- **邮件详情**：客户端点邮件发 `r=20&type=<mailId>`（bi.java:9453），
+  期望 cf 行：c=发件人、b=发件人 id、f=正文、t=附件 bu、l=金币、
+  k=附件数量（ak.java:40-110）。以前落进背包分支，详情显示成背包物品。
+  现在 `handleInventory` 先按 mailId 命中邮件，返回单行 cf。
+- **真机证据**：邮件列表完整显示
+  `写信 / Contact players / 联系客服 / 系统测试邮件(1封Unread) / 客服…其他`；
+  方向键不再退出（ALIVE true）；选中邮件 → 110 页
+  `12月13日 20:59 系统 (Unread)` → 查看菜单 → 信件窗
+  「发件人 nbmxlj618y / 消息内容 这是一封服务端下发的测试邮件。」
+- **测试**：be 列表 9 行、邮件详情 cf 行断言。server **658 单测
+  （657 通过 + 1 PG 跳过）**；content:check OK。
+
 ### 6. 验证
 
-- server：**644 单测（643 通过 + 1 条 PG 按需跳过）**，新增
+- server：**658 单测（657 通过 + 1 条 PG 按需跳过）**，新增
   `test/nation-building.test.js`（4 项：国家建筑建造/升级/拆除、r83 列表逐字节、
   权限、国库/上限）、`test/marriage-chat.test.js`（2 项：聊天求婚/接受、拒绝/找不到角色）、
   `protocol.test.js` 的造型三组断言，新增

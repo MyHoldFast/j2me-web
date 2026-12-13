@@ -1442,7 +1442,8 @@ test('r20 双分支：type=100 → be；其它 → cf 列表', () => {
   const be = handleInventory({ type: '100' });
   assert.equal(be[0], 20);
   assert.equal(be.readInt16BE(1), 0);
-  assert.equal(be[3], 1);
+  // 1 条 listItems + 8 条固定联系人行（d.length>=8）
+  assert.equal(be[3], 9);
   const cf = handleInventory({ type: '5' });
   assert.equal(cf[0], 20);
   assert.equal(cf.readInt16BE(1), 0);

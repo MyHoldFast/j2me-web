@@ -1957,6 +1957,15 @@ matchOrderWithListing(buyer, seller, listing, order):
   服务端 `activities.dispatchCommands` 必须处理 type12（以前只处理 4/14/15，
   任务只在客户端本地“已接受”，服务端 quests 是空的）。
 
+- **邮件列表（r=20 type=100）必须带联系人行**：客户端 `o` 用
+  `be.a == -1` 的行建 `b[]`，渲染/按键却无条件访问 `b[0..2]`
+  （o.java:115-121 / 214-232），没有联系人行会越界把游戏顶掉。
+  固定补 8 条联系人行，真邮件放最前；同时保证 `d.length >= 8`，
+  避免 `o.a(n)` 的 `n2 > d.length`（> 而非 >=）越界。
+- **邮件详情（r=20 type=<mailId>）**：返回单行 cf（ai.w @4568）：
+  c=发件人、b=发件人 id、e=标题、f=正文、l/m/n=金/银/铜、
+  k=附件数量、t=附件 bu。客户端先开 110 页，再“查看”打开 ak 信件窗。
+
 ## 三十三、宠物融合与出战加成（r=44 / xcombinepet / xdeletecombinepet）
 
 ### 33.0 r=43 是「查看指定宠物」，不是固定回自己的出战宠

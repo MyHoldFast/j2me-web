@@ -220,3 +220,23 @@ test('buItem 的 k（过期时间）默认 -1 = 永久，写 0 会变成「立�
   assert.equal(row.readInt16BE(kAt), -1, 'k 必须是 -1（永久）');
   assert.equal(row.readInt16BE(0) < 0 ? row.readInt16BE(0) + 65536 : row.readInt16BE(0), 513);
 });
+
+// 邮件窗（r=20 type=100）：客户端 o 的参数构造按联系人行建 b[]，
+// 渲染/按键无条件访问 b[1]/b[2]（o.java:115-121）。没有联系人行会
+// ArrayIndexOutOfBoundsException 把游戏顶掉，所以服务端固定补 2 条。
+import { beListResponse } from '../src/protocol.js';
+
+test('r=20 type=100 邮件列表必须带 2 条联系人行（避免 o.b 越界）', () => {
+  const buf = beListResponse([{ a: 1, c: '系统测试邮件', b: 1 }]);
+  const dis = new DIS(buf);
+  assert.equal(dis.readUByte(), 20);
+  assert.equal(dis.readShort(), 0);
+  const n = dis.readUByte();
+  assert.equal(n, 9, '1 封邮件 + 8 条联系人（d.length>=8，避免 o.a 越界）');
+  const rows = [];
+  for (let i = 0; i < n; i++) rows.push({ a: dis.readByte(), c: dis.readUTF(), b: dis.readInt() });
+  assert.equal(rows[0].a, 1, '真邮件放最前面');
+  assert.equal(rows[0].c, '系统测试邮件');
+  assert.ok(rows.slice(1).every(r => r.a === -1), '其余全是 a=-1 的联系人行');
+  assert.equal(dis.p, buf.length);
+});
