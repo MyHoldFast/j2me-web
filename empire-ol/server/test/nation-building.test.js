@@ -145,7 +145,8 @@ test('客户端建筑窗命令走 &msg=（实机：xcountrybuild 0 59）', async
   n.treasury = 5000;
 
   // 客户端 bi.e() → ai.aP → ai.java:2019 走 &msg=，不是 &cmd=
-  const msgHex = Buffer.from('xcountrybuild 0 59', 'utf8').toString('hex');
+  const { packText } = await import('../src/protocol.js');
+  const msgHex = packText('xcountrybuild 0 59').toString('hex');
   const r = handleMove({ pid: String(leader.id), map: '1', msg: msgHex, t: '1', d: '' });
   assert.equal(r[0], 15);
   const magic = social.nationBuildings(n).find(b => b.key === 'magic');
@@ -168,7 +169,8 @@ test('r=12 心跳的 &msg= 也执行 xcountrybuild（实机入口）', async () 
   const n = social.nationOf(leader);
   n.treasury = 5000;
 
-  const msgHex = Buffer.from('xcountrybuild 0 59', 'utf8').toString('hex');
+  const { packText } = await import('../src/protocol.js');
+  const msgHex = packText('xcountrybuild 0 59').toString('hex');
   const r = handleHeartbeat({ pid: String(leader.id), map: '1', msg: msgHex });
   assert.ok(r, '心跳应有响应');
   assert.ok(social.nationBuildings(n).some(b => b.key === 'magic'), 'r=12 的 msg 命令必须执行');
@@ -176,16 +178,17 @@ test('r=12 心跳的 &msg= 也执行 xcountrybuild（实机入口）', async () 
   assert.ok(!world.includes('xcountrybuild'), '命令不应被当成聊天广播');
 });
 
-test('decodeClientText：客户端 &msg= 是 UTF-8 字节 hex', async () => {
+test('decodeClientText：客户端 &msg= 是 2 字节/字符打包流 hex', async () => {
   const { decodeClientText } = await import('../src/codec.js');
-  const hex = s => Buffer.from(s, 'utf8').toString('hex');
+  const { packText } = await import('../src/protocol.js');
+  const hex = s => packText(s).toString('hex');
   assert.equal(decodeClientText(hex('xcountrybuild 0 59')), 'xcountrybuild 0 59');
   assert.equal(decodeClientText(hex('你好')), '你好');
+  assert.equal(decodeClientText(hex('#accept 婚B')), '#accept 婚B');
   assert.equal(decodeClientText('xcountrybuild 0 59'), 'xcountrybuild 0 59', '明文保持');
-  assert.equal(decodeClientText('deadbeef'), 'deadbeef', '非法 UTF-8 不当 hex');
 });
 
-test('r=15 &cmd= 也是 UTF-8 hex（ai.f → ai.java:6105）', async () => {
+test('r=15 &cmd= 也是 2 字节/字符打包流 hex（ai.f → ai.java:6105）', async () => {
   const { handleMove } = await import('../src/handlers.js');
   const tag = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const acc = accounts.findOrCreate(`bld-cmdhex-${tag}`, 'pw');
@@ -195,7 +198,8 @@ test('r=15 &cmd= 也是 UTF-8 hex（ai.f → ai.java:6105）', async () => {
   const n = social.nationOf(leader);
   n.treasury = 5000;
 
-  const cmdHex = Buffer.from('xcountrybuild 0 59', 'utf8').toString('hex');
+  const { packText } = await import('../src/protocol.js');
+  const cmdHex = packText('xcountrybuild 0 59').toString('hex');
   const r = handleMove({ pid: String(leader.id), map: '1', cmd: cmdHex, t: '1', d: '' });
   assert.equal(r[0], 15);
   assert.ok(social.nationBuildings(n).some(b => b.key === 'magic'), 'hex 编码的 &cmd= 必须解码后执行');
