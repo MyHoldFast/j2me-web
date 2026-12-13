@@ -638,12 +638,16 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
   前置建筑）；`handleNationText` 按 `type` 分派 1=总览 / 2=建筑 / 3=国家文本。
   客户端 `ck` 建筑窗现在能拿到建造/升级/拆除后的状态。
   `test/nation-building.test.js` 增加 r83 列表逐字节对拍（共 4 项）。
+- **婚姻入口回客户端**：`handleChatSend` 拦截客户端聊天命令
+  `#marry/#propose <角色名>`、`#accept/#reject <角色名>`，按角色名解析并调用
+  `wedding.propose/acceptProposal/rejectProposal`；求婚提示改为
+  “回复 #accept/#reject”，不再提示去 Web 端。`test/marriage-chat.test.js` 2 项通过。
 
 ### 6. 验证
 
-- server：**620 单测（619 通过 + 1 条 PG 按需跳过）**，新增
+- server：**622 单测（621 通过 + 1 条 PG 按需跳过）**，新增
   `test/nation-building.test.js`（4 项：国家建筑建造/升级/拆除、r83 列表逐字节、
-  权限、国库/上限）、
+  权限、国库/上限）、`test/marriage-chat.test.js`（2 项：聊天求婚/接受、拒绝/找不到角色）、
   `protocol.test.js` 的造型三组断言，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、

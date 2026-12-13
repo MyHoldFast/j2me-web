@@ -801,7 +801,57 @@ function chatChannelOf(player, type) {
   return { key: 'chat:global', code: CHAT_CHANNEL.global };
 }
 
+function marriageChatError(reason) {
+  const map = {
+    already_married: '你已经有伴侣了',
+    target_married: '对方已经有伴侣了',
+    already_pending: '已经向对方发过求婚，等待回复',
+    too_many_pending: '对方待处理求婚太多，稍后再试',
+    not_found: '没有找到这条求婚（可能已处理或已过期）',
+    bad_pair: '不能和自己结婚',
+    player_missing: '对方不在线或角色不存在',
+  };
+  return map[reason] || `操作失败：${reason || 'unknown'}`;
+}
+
+/**
+ * 客户端聊天内的婚姻入口（不依赖 Web）：
+ *   #marry <角色名> / #propose <角色名>
+ *   #accept <角色名> / #reject <角色名>
+ * 证据：客户端聊天框走 &msg=（ai.java:6100-6118），服务端在
+ * handleChatSend 记录/广播前拦截；客户端无需新增 UI。
+ */
+function handleMarriageChat(player, action, name) {
+  const target = accounts.findPlayerByName(name);
+  const reply = (text, ok = true) => {
+    push.notify(player.id, text, { name: '婚姻' });
+    return { ok, text, hidden: true };
+  };
+  if (!target) return reply(`找不到角色「${name}」`, false);
+  if (String(target.id) === String(player.id)) return reply('不能对自己求婚', false);
+
+  if (action === 'marry' || action === 'propose') {
+    const r = wedding.propose(player.id, target.id);
+    if (!r.ok) return reply(marriageChatError(r.reason), false);
+    return reply(`已向 ${target.name} 求婚，等待对方回复：#accept ${player.name} 或 #reject ${player.name}`);
+  }
+  if (action === 'accept') {
+    const r = wedding.acceptProposal(player.id, target.id);
+    if (!r.ok) return reply(marriageChatError(r.reason), false);
+    push.notify(target.id, `${player.name} 接受了你的求婚`, { name: '婚姻' });
+    return reply(`你已和 ${target.name} 结婚`);
+  }
+  const r = wedding.rejectProposal(player.id, target.id);
+  if (!r.ok) return reply(marriageChatError(r.reason), false);
+  push.notify(target.id, `${player.name} 拒绝了你的求婚`, { name: '婚姻' });
+  return reply(`已拒绝 ${target.name} 的求婚`);
+}
+
 function handleChatSend(player, raw, type) {
+  // ★ 婚姻命令：客户端聊天框就能完成，不再提示“去 Web 端处理”。
+  const marriageCmd = /^#(marry|propose|accept|reject)\s+(.+)$/i.exec(String(raw ?? '').trim());
+  if (marriageCmd) return handleMarriageChat(player, marriageCmd[1].toLowerCase(), marriageCmd[2].trim());
+
   const filtered = chat.filterChat(raw);
   if (!filtered.ok) return filtered;
   const until = chat.mutedUntil(player.id);
