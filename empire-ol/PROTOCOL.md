@@ -1973,13 +1973,22 @@ matchOrderWithListing(buyer, seller, listing, order):
 
 - **竞技/比武入口**：客户端窗口码 **43** → `ai.A()` = `r=47&pid=`
   （bi.java:5790）；r=47 响应 `ai.j` 解析为 `b` 窗（比武场列表）。
+  - **原生操作链**（b 窗 = 窗口 198，逐键实测）：
+    `53` 打开 4 项菜单（查看详情 / 观战 / 参战 / 返回）→
+    `56×2` 选「参战」→ `53` 打开确认框（窗口 200，按钮 取消/确定）→
+    `56` 选「确定」→ `53` 发出 `xapplymatch <opponentPid>`。
   - 「参战」确认（窗口 200）→ **`xapplymatch <opponentPid>`**（bi.java:11680）
-    → 服务端入队 + `arena.tryMatch`，命中写 `pvpPending`。
+    → 服务端**不看参数**，把调用者入队 + `arena.tryMatch`，命中写
+    `pvpPending`。实测 A(24) 发 `xapplymatch 1000`、B(1000) 发
+    `xapplymatch 24`；A 单独报名时 `/api/arena.queue={size:1,pids:[24]}`，
+    B 报名后变 `{size:0}`（`tryMatch` 删两条），即配对成功。
   - 「观战」确认（窗口 202）→ **`r=35&tid=<列表序号>`**（实机 tid=2，
     不是 pid）；服务端用 r47 最近一次对手顺序反查真实 pid
     （`resolveArenaTid`，含“返回”占位，试 n-1 / n-2），
     pvpPending 存在时优先用配对结果。
-  - 服务端 r=47 = `arena.opponentsOf`（等级差 ≤10）。
+  - 服务端 r=47 = `arena.opponentsOf`（等级差 ≤10）。行格式复用 aq：
+    `c`=名字、`b`=单/队、`e`=等级；**`g/h/i` 是报名费（金/银/铜）**，
+    当前服务端不收费，必须发 0（发 hp/atk/def 会让确认框显示假费用）。
 
 - **r13 响应头 n4/n5/n6 = 三币种**（`ai.g.J/K/L`，ai.java:5109）：
   客户端购买校验 `ai.g.J >= bu.ab`（bi.java:15891）、主界面金币

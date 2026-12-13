@@ -2113,8 +2113,11 @@ export function handleMail(params = {}) {
   if (p) arenaRows.set(String(p.id), foes.map(f => Number(f.id)));
   if (foes.length) {
     return mailListResponse(foes.map(f => ({
-      a: f.id, b: 0, c: f.name, e: f.level, f: 0, g: f.hp, h: f.atk, i: f.def,
-      j: '', k: 0, l: '', m: 0, n: '', o: 0, p: 0, d: '', q: 0,
+      // aq 行的 g/h/i 在客户端是**报名费**（金/银/铜），不是 hp/atk/def
+      // （b.java:190-200 的确认框按 g/h/i 显示「费用(金币/银币/铜币)」）。
+      // 当前服务端 xapplymatch 不收费，所以这里发 0，避免把属性值当费用展示。
+      a: f.id, b: 0, c: f.name, e: f.level, f: 0, g: 0, h: 0, i: 0,
+      j: '', k: 0, l: '', m: 0, n: '', o: 0, p: 1, d: '', q: 0,
     })));
   }
   return mailListResponse(mapOf(params)?.contests || []);
