@@ -27,3 +27,17 @@ export function describeRequest(params) {
   for (const k of COMMON_KEYS) if (k in all) { common[k] = all[k]; delete all[k]; }
   return { business: all, common };
 }
+
+// 客户端 &msg= 是 **UTF-8 字节的 hex**（ai.h(String) @ ai.java:1998
+//   = av.d(av.c(bytes))，av.d 是 hex 编码）。r=12/r=15 的聊天与窗口命令
+//   （xcountrybuild 等）都走这里；不解码就会把 "0078..." 当文本。
+export function decodeClientText(raw) {
+  const s = String(raw ?? '');
+  if (!s || !/^(?:[0-9a-fA-F]{2})+$/.test(s)) return s;
+  try {
+    const text = Buffer.from(s, 'hex').toString('utf8');
+    if (text.includes('\uFFFD')) return s;               // 非法 UTF-8 → 原文
+    if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(text)) return s;
+    return text;
+  } catch { return s; }
+}

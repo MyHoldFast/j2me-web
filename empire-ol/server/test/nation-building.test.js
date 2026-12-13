@@ -133,3 +133,54 @@ test('国家建筑：国库不足 / 未建造 / 等级上限', () => {
   assert.equal(max.result.ok, false);
   assert.equal(max.result.reason, 'max_level');
 });
+test('客户端建筑窗命令走 &msg=（实机：xcountrybuild 0 59）', async () => {
+  const { handleMove } = await import('../src/handlers.js');
+  const chat = await import('../src/chat.js');
+  const tag = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const acc = accounts.findOrCreate(`bld-msg-${tag}`, 'pw');
+  const made = accounts.createPlayer(acc.uid, `建筑命令${tag}`, {});
+  const leader = made.player;
+  social.createNation(leader, `命令国-${tag}`);
+  const n = social.nationOf(leader);
+  n.treasury = 5000;
+
+  // 客户端 bi.e() → ai.aP → ai.java:2019 走 &msg=，不是 &cmd=
+  const msgHex = Buffer.from('xcountrybuild 0 59', 'utf8').toString('hex');
+  const r = handleMove({ pid: String(leader.id), map: '1', msg: msgHex, t: '1', d: '' });
+  assert.equal(r[0], 15);
+  const magic = social.nationBuildings(n).find(b => b.key === 'magic');
+  assert.ok(magic, 'msg 里的 xcountrybuild 必须被执行');
+  assert.equal(magic.level, 1);
+  assert.equal(n.treasury, 3800, '1 级 1200');
+
+  const world = chat.historyOf('chat:global', 30).map(x => x.text).join('\n');
+  assert.ok(!world.includes('xcountrybuild'), '命令不应被当成聊天广播');
+});
+
+test('r=12 心跳的 &msg= 也执行 xcountrybuild（实机入口）', async () => {
+  const { handleHeartbeat } = await import('../src/handlers.js');
+  const chat = await import('../src/chat.js');
+  const tag = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const acc = accounts.findOrCreate(`bld-hb-${tag}`, 'pw');
+  const made = accounts.createPlayer(acc.uid, `心跳命令${tag}`, {});
+  const leader = made.player;
+  social.createNation(leader, `心跳国-${tag}`);
+  const n = social.nationOf(leader);
+  n.treasury = 5000;
+
+  const msgHex = Buffer.from('xcountrybuild 0 59', 'utf8').toString('hex');
+  const r = handleHeartbeat({ pid: String(leader.id), map: '1', msg: msgHex });
+  assert.ok(r, '心跳应有响应');
+  assert.ok(social.nationBuildings(n).some(b => b.key === 'magic'), 'r=12 的 msg 命令必须执行');
+  const world = chat.historyOf('chat:global', 30).map(x => x.text).join('\n');
+  assert.ok(!world.includes('xcountrybuild'), '命令不应被当成聊天广播');
+});
+
+test('decodeClientText：客户端 &msg= 是 UTF-8 字节 hex', async () => {
+  const { decodeClientText } = await import('../src/codec.js');
+  const hex = s => Buffer.from(s, 'utf8').toString('hex');
+  assert.equal(decodeClientText(hex('xcountrybuild 0 59')), 'xcountrybuild 0 59');
+  assert.equal(decodeClientText(hex('你好')), '你好');
+  assert.equal(decodeClientText('xcountrybuild 0 59'), 'xcountrybuild 0 59', '明文保持');
+  assert.equal(decodeClientText('deadbeef'), 'deadbeef', '非法 UTF-8 不当 hex');
+});
