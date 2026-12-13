@@ -16,6 +16,8 @@ import * as activities from './activities.js';
 import * as pets from './pets.js';
 import * as wedding from './wedding.js';
 import * as economy from './economy.js';
+import * as team from './team.js';
+import * as push from './push.js';
 
 /** URL 解码：客户端用 URLEncoder，空格会变成 '+'。 */
 export function decodeCmdText(raw) {
@@ -72,6 +74,55 @@ export function dispatchXCommand(player, raw, deps = {}) {
   let result = { ok: false, reason: 'unknown_command' };
 
   switch (name) {
+    // ── 队伍：客户端聊天/菜单命令（xteam invite|accept|leave|list）──
+    // 原客户端邀请走 ce type37、接受走 ce type4（见 team.js）；
+    // 这里额外提供一条聊天可见通道，便于客户端里直接操作/排查。
+    case 'xteam': {
+      const sub = String(args[0] ?? '').toLowerCase();
+      const players = Array.isArray(deps.players) ? deps.players : [];
+      const findTarget = (v) => {
+        if (!v) return null;
+        const n = num(v);
+        if (n) return (deps.resolvePlayer && deps.resolvePlayer(n)) || players.find(p => Number(p.id) === n) || null;
+        return players.find(p => String(p.name ?? '') === String(v)) || null;
+      };
+      if (sub === 'invite') {
+        const target = findTarget(args[1]);
+        if (!target) { result = { ok: false, reason: 'target_missing' }; break; }
+        result = team.invite(player, target.id, { players });
+        if (result.ok) {
+          result.target = { id: Number(target.id), name: target.name ?? '' };
+          try { push.notify(target.id, `${player.name ?? '玩家'} 邀请你组队，聊天输入 xteam accept 接受`, { name: '队伍' }); } catch { /* ignore */ }
+        }
+      } else if (sub === 'accept') {
+        const explicit = num(args[1]);
+        const pending = team.pendingFor(player.id);
+        const inviter = explicit || (pending[0]?.fromPid ?? 0);
+        result = team.accept(player, inviter, { players });
+        if (result.ok) {
+          for (const p of result.changed) deps.persistTeam?.(p);
+          try { push.notify(player.id, '你已加入队伍', { name: '队伍' }); } catch { /* ignore */ }
+          const leader = deps.resolvePlayer?.(result.leader);
+          if (leader) { try { push.notify(leader.id, `${player.name ?? '玩家'} 已加入队伍`, { name: '队伍' }); } catch { /* ignore */ } }
+        }
+        result.inviter = inviter;
+      } else if (sub === 'leave') {
+        result = team.leave(player, { players });
+        if (result.ok) for (const p of result.changed) deps.persistTeam?.(p);
+      } else if (sub === 'list') {
+        const leader = team.leaderOf(player);
+        result = {
+          ok: true,
+          leader,
+          members: leader ? team.membersOf(players, leader).map(p => ({ id: Number(p.id), name: p.name ?? '' })) : [],
+          pending: team.pendingFor(player.id).map(v => ({ fromPid: v.fromPid })),
+        };
+      } else {
+        result = { ok: false, reason: 'usage', usage: 'xteam invite <pid|name> | accept [pid] | leave | list' };
+      }
+      break;
+    }
+
     // ── 三币种兑换：360/361/362（bi.java:18908-18912，窗口 66/67/68）
     //    客户端只发金额，汇率由服务端决定（见 economy.EXCHANGE_RATES），
     //    结果通过 xalter_money1/2/3 增量回推（bi.java:19506-19525）。

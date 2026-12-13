@@ -1,6 +1,6 @@
 // 协议 handler 实现。每个 handler 的证据写在注释里，指向 decompiled/*.java 行号。
 // 原则：只返回源码证据支持的字节结构，不猜字段值。
-import { loginResponse, stringTableResponse, ok, i16, utf, u8, i32, playerEntity, pListResponse, loginFullResponse, npcEntity, heartbeatResponse, coScene, resourceSegment, propSegment, bxListResponse, bxNameListResponse, inventorySegment, taskListResponse, beListResponse, battleReportResponse, list23Response, list24Response, mailListResponse, mailDetailResponse, petFusionResponse, bvListResponse, simplePlayerListResponse, searchListResponse, playerDetailListResponse, nationMemberResponse, confirmResponse, equipmentListResponse, profileResponse, warehouseResponse, rankRowsResponse, combatCommandResponse, itemOpResponse, shopListResponse, shopFarmResponse, nationTextResponse, nationBuildingResponse, nationInfoResponse, attributeListResponse, textMessageResponse, moveAckResponse, merchantListResponse, petDetailResponse, skillDetailResponse, itemDetailResponse, commandResultResponse, auctionListResponse, gemListResponse, shopEnterResponse, shopLeaveResponse, mapUpdateResponse, itemUseResponse, skillOpResponse, rankPairListResponse, arenaInfoResponse, arenaDetailResponse, rankListResponse, battleActionResponse, zoneLoginResponse, removePlayerResponse, captchaResponse, skillInfoResponse, sessionCheckResponse, battleStartResponse, versionCheckResponse, accountOpResponse, mapSwitchResponse, marriageBriefResponse, marriageInfoResponse, marriageListResponse, cfListResponse, battleEndResponse, baSegment, monsterGroupsSegment, monsterDefsSegment, battleBvEntity, mapTickBattleResponse, mapTickEmptyResponse, heartbeatBattleResponse, packText, packFaceCoords, questFlagSegment, questListSegment, missionSegment, ceMissionCommand, ceMissionProgress, ceBagAdd, ceHandshakeCommand, cePositionCommand, heartbeatCommands } from './protocol.js';
+import { loginResponse, stringTableResponse, ok, i16, utf, u8, i32, playerEntity, pListResponse, loginFullResponse, npcEntity, heartbeatResponse, coScene, resourceSegment, propSegment, bxListResponse, bxNameListResponse, inventorySegment, taskListResponse, beListResponse, battleReportResponse, list23Response, list24Response, mailListResponse, mailDetailResponse, petFusionResponse, bvListResponse, simplePlayerListResponse, searchListResponse, playerDetailListResponse, nationMemberResponse, confirmResponse, equipmentListResponse, profileResponse, warehouseResponse, rankRowsResponse, combatCommandResponse, itemOpResponse, shopListResponse, shopFarmResponse, nationTextResponse, nationBuildingResponse, nationInfoResponse, attributeListResponse, textMessageResponse, moveAckResponse, merchantListResponse, petDetailResponse, skillDetailResponse, itemDetailResponse, commandResultResponse, auctionListResponse, gemListResponse, shopEnterResponse, shopLeaveResponse, mapUpdateResponse, itemUseResponse, skillOpResponse, rankPairListResponse, arenaInfoResponse, arenaDetailResponse, rankListResponse, battleActionResponse, zoneLoginResponse, removePlayerResponse, captchaResponse, skillInfoResponse, sessionCheckResponse, battleStartResponse, versionCheckResponse, accountOpResponse, mapSwitchResponse, marriageBriefResponse, marriageInfoResponse, marriageListResponse, cfListResponse, battleEndResponse, baSegment, monsterGroupsSegment, monsterDefsSegment, battleBvEntity, mapTickBattleResponse, mapTickEmptyResponse, heartbeatBattleResponse, packText, packFaceCoords, questFlagSegment, questListSegment, missionSegment, ceMissionCommand, ceMissionProgress, ceBagAdd, ceHandshakeCommand, cePositionCommand, heartbeatCommands, ceTeamInviteCommand } from './protocol.js';
 import gameStrings from './game-strings.json' with { type: 'json' };
 import { branding, applyBrandText } from './branding.js';
 import { AccountStore } from './accounts.js';
@@ -25,6 +25,7 @@ import { sessionBindings } from './sessionBinding.js';
 import { sessionTokens } from './sessionTokens.js';
 import { errorResponse } from './protocol.js';
 import * as shop from './shop.js';
+import * as team from './team.js';
 import * as quests from './quests.js';
 import * as mailbox from './mail.js';
 import * as social from './social.js';
@@ -321,6 +322,18 @@ export function mobToBaObject(mob = {}, groupId = 1) {
 const playerPos = new Map(Object.entries(positions.all()));      // pid -> { x, y, dir }（像素）
 const lastMoveT = new Map();      // pid -> 最近一次已应用的移动批次时间戳 t
 const baSyncedMap = new Map();    // pid -> 已经下发过 bit13 的地图 id
+
+// 队伍邀请：ce type33（l=自己，m=目标 pid）。目标必须在线且同图，
+// 客户端才能在请求列表里用 ai.g(邀请者) 找到名字。战斗握手 type50 不参与。
+function teamInviteTargetOf(cmd, map, selfPid) {
+  if (!team.isInviteCommand(cmd)) return 0;
+  const m = Number(cmd.fields?.m) || 0;
+  if (!m || String(m) === String(selfPid)) return 0;
+  if (!accounts.findPlayer(m)) return 0;
+  // 不求目标会话有 mapId：登录快照/心跳可能还没写会话，但客户端已能看到
+  // 邀请者实体（请求列表靠 ai.g(邀请者) 显示名字），先投递即可。
+  return m;
+}
 const pendingMaps = new Map();    // pid -> r=90 选中的目标地图（下一次 r13 生效）
 const chatCursor = new Map();     // pid -> 已下发过的聊天时间戳
 
@@ -707,7 +720,10 @@ export function handleHeartbeat(params = {}) {
   // 聊天：ai.a(...) 的 `&msg=`（ai.java:6100-6118）。
   if (map && params.msg) {
     const cp = playerFor(pid, map);
-    const msgText = decodeClientText(params.msg);
+    let msgText = decodeClientText(params.msg);
+    // 客户端聊天文本会带 1 个频道前缀字母（实机样本 "txteam accept"，
+    // 't'=区域），x 命令判定前必须剥掉，否则命令永远不执行。
+    if (/^[a-z]x[a-z0-9_]/i.test(msgText) && !/^x/i.test(msgText)) msgText = msgText.slice(1);
     if (cp) {
       // ★ 客户端窗口命令（xcountrybuild 等）也走 &msg=（bi.e → ai.aP →
       //   ai.java:2019）。实机 r=12：msg=0078... = "xcountrybuild 0 59"。
@@ -719,6 +735,8 @@ export function handleHeartbeat(params = {}) {
           resolvePlayer: id => accounts.findPlayer(id),
           enterMap: (p, id) => enterMapFor(p.id ?? pid, id),
           onArenaMatch: queueArenaPush,
+          players: accounts.state.players || [],
+          persistTeam: (p) => accounts.updatePlayer(p.id, { teamLeader: p.teamLeader ?? null }),
         });
         if (!cmdRes?.handled) cmdRes = null;
         else {
@@ -756,13 +774,36 @@ export function handleHeartbeat(params = {}) {
     //     i = -5        → 回 e=0：客户端执行后 w.bn=5（单人 PvE 进场确认）
     //   ce.java:1717 case 50 是唯一执行点；head=15 的 ce.c() 只查 e==8，不执行命令。
     //   ★ 同时签发一次性 battle permit，r=33 结算必须凭它（见 battlePermit.js）。
-    if (!pidMismatch) noteBattleHandshake(pid, map?.id ?? mapId, q.commands);
+    //   ★ 队伍邀请是 type37（不是 type50），这里保持真实战斗命令原样。
+    const battleCmds = q.commands.filter(c => !teamInviteTargetOf(c, map, pid));
+    if (!pidMismatch) noteBattleHandshake(pid, map?.id ?? mapId, battleCmds);
+
+    // ── 队伍：邀请 / 接受 / 离队（12-14）────────────────────────
+    // accept 命令的共享 l 是「邀请者」，与请求 pid（被邀请者）不同，
+    // 所以队伍命令不受 pidMismatch 限制，但执行者永远用请求 pid。
+    const actor = playerFor(pid, map);
+    if (actor) {
+      for (const c of q.commands) {
+        const toPid = teamInviteTargetOf(c, map, pid);
+        if (!toPid) continue;
+        team.invite(actor, toPid, { players: accounts.state.players || [] });
+      }
+      const teamRes = team.applyCommands(actor, q.commands, { players: accounts.state.players || [] });
+      if (teamRes.changed) {
+        for (const p of accounts.state.players || []) {
+          if (p && p.teamLeader !== undefined) {
+            accounts.updatePlayer(p.id, { teamLeader: p.teamLeader ?? null });
+          }
+        }
+        map.lastTeam = { at: Date.now(), results: teamRes.results };
+      }
+    }
 
     // ── 客户端 UI 动作（ce type 4/14/15）────────────────────────
     // 「Enter event map」是 ce type4（e=行.f、f=行.g、m=行.e 目标 id），
     // 不是 type15；背包同步是 type14，学技能/商店是 type15 e=3/6。
     // 执行完立即落库，客户端下次拉 r91/r107/r47/r95 就能看到新状态。
-    const actPlayer = pidMismatch ? null : playerFor(pid, map);
+    const actPlayer = pidMismatch ? null : actor;
     if (actPlayer) {
       const actResults = activities.dispatchCommands(actPlayer, q.commands, activityDeps(map));
       if (actResults.length) {
@@ -780,7 +821,7 @@ export function handleHeartbeat(params = {}) {
       }
     }
 
-    const req = [...q.commands].reverse().find(c => c.type === 50);
+    const req = [...battleCmds].reverse().find(c => c.type === 50);
     if (req) {
       const i = Number(req.fields?.i ?? 0);
       const owner = Number(req.l ?? pid ?? 1) || 1;
@@ -797,6 +838,19 @@ export function handleHeartbeat(params = {}) {
   // ★ 任务状态镜像：ce type12/e=82（客户端 az.a(mask,id)，ce.java:1163）
   //   必须夹在心跳命令块里下发，且 head 仍为 12（ai.k @ ai.java:4438）。
   const chunks = [];
+  // 队伍邀请：在 r=12 命令块里下发 ce type37（客户端 ce.b(ce) → ce.d 请求列表）。
+  // 只发给与邀请者同图的玩家，客户端才能用 ai.g(邀请者) 找到名字。
+  const myMap = Number(mapId) || 0;
+  const invNow = Date.now();
+  for (const inv of team.pendingFor(pid).slice(0, 3)) {
+    // 同一邀请只下发一次：重复下发会让客户端把已打开的请求列表
+    // 关掉重建（bi.q()），玩家正在选“接受”时会被打断。
+    if (inv.lastSent) continue;
+    const fromSess = sessions.get(String(inv.fromPid));
+    if (fromSess && fromSess.mapId != null && myMap && Number(fromSess.mapId) !== myMap) continue;
+    team.markInviteSent(pid, inv.fromPid);
+    chunks.push(ceTeamInviteCommand(inv.fromPid, Number(pid) || 1));
+  }
   const synced = Number(posSynced.get(pid) || 0);
   if (synced < 1 && Number(mapId) > 0 && accounts.findPlayer(pid)) {
     const p = playerPosition(pid, map) || map?.entry || map?.spawn;
@@ -1036,6 +1090,8 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
         list.push({
           id: Number(p.id) || 1, gender: p.gender, race: p.race, klass: p.klass, face: p.face,
           bz: items.applyPartCode(p.bz, items.partCodeOf(p)),
+          // bx.bF = 队长 pid（-1 未组队），客户端用它在 bit8 里组装队伍
+          bF: team.bFOf(p),
           x: Math.floor((self.x ?? 48) / TILE_PX),
           y: Math.floor((self.y ?? 48) / TILE_PX),
         });
@@ -1048,6 +1104,7 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
           id: Number(s.pid) || 1,
           gender: op.gender, race: op.race, klass: op.klass, face: op.face,
           bz: items.applyPartCode(op.bz, items.partCodeOf(op)),
+          bF: team.bFOf(op),
           x: s.x, y: s.y,
         });
       }
@@ -1560,11 +1617,30 @@ export function handleMove(params) {
     let xResult = null;
     let chatResult = null;
     let actResults = [];
+    // 队伍命令走 r=15 的 d（客户端 ce.a 队列）：邀请 type50、接受 type1 f=6、
+    // 离队 type36。接受命令的共享 l 是邀请者，所以执行者用 query pid。
+    const teamActor = accounts.findPlayer(String(queryPid || mpid));
+    if (teamActor) {
+      for (const c of decoded.commands || []) {
+        const toPid = teamInviteTargetOf(c, map, queryPid || mpid);
+        if (!toPid) continue;
+        team.invite(teamActor, toPid, { players: accounts.state.players || [] });
+      }
+      const teamRes = team.applyCommands(teamActor, decoded.commands || [], { players: accounts.state.players || [] });
+      if (teamRes.changed) {
+        for (const p of accounts.state.players || []) {
+          if (p && p.teamLeader !== undefined) {
+            accounts.updatePlayer(p.id, { teamLeader: p.teamLeader ?? null });
+          }
+        }
+        map.lastTeam = { at: Date.now(), results: teamRes.results };
+      }
+    }
     if (!pidMismatch) {
       const xp = playerFor(mpid, map);
       if (xp) {
         if (decoded.commands?.length) {
-          noteBattleHandshake(mpid, map.id, decoded.commands);
+          noteBattleHandshake(mpid, map.id, decoded.commands.filter(c => !teamInviteTargetOf(c, map, queryPid || mpid)));
           actResults = activities.dispatchCommands(xp, decoded.commands, activityDeps(map));
         }
         if (params.cmd) {
@@ -1575,6 +1651,8 @@ export function handleMove(params) {
             resolvePlayer: id => accounts.findPlayer(id),
             enterMap: (p, id) => enterMapFor(p.id ?? mpid, id),
             onArenaMatch: queueArenaPush,
+            players: accounts.state.players || [],
+            persistTeam: (p) => accounts.updatePlayer(p.id, { teamLeader: p.teamLeader ?? null }),
           });
           // 国家类命令（创建/加入/退出/踢人/官职）改完后立刻把新身份推回客户端，
           // 否则窗口还按旧的 bG/bI 判断权限。
@@ -1586,12 +1664,15 @@ export function handleMove(params) {
         //   ai.java:2019 拼 &msg=），不是 &cmd=。实机证据（r=15）：
         //   msg=0078... = "xcountrybuild 0 59"。之前一律当聊天广播，命令从未执行。
         if (params.msg && !xResult) {
-          const text = decodeClientText(params.msg).trim();
+          let text = decodeClientText(params.msg).trim();
+          if (/^[a-z]x[a-z0-9_]/i.test(text) && !/^x/i.test(text)) text = text.slice(1);
           if (/^x[a-z0-9_]+/i.test(text)) {
             const cmdRes = xcommands.dispatchXCommand(xp, text, {
               resolvePlayer: id => accounts.findPlayer(id),
               enterMap: (p, id) => enterMapFor(p.id ?? mpid, id),
               onArenaMatch: queueArenaPush,
+              players: accounts.state.players || [],
+              persistTeam: (p) => accounts.updatePlayer(p.id, { teamLeader: p.teamLeader ?? null }),
             });
             if (cmdRes?.handled) {
               xResult = cmdRes;

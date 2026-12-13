@@ -992,6 +992,29 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
   （要么补 `ce.d` 的生产者，要么走客户端已有的数据通道），
   属于需要确认方案的功能开发，不是补一个字段能解决。
 
+### 5.74 队伍链路（服务端模型 + 客户端协议 + 聊天通道）
+
+- **服务端模型**：新增 `server/src/team.js`（invite/accept/leave/applyCommands/
+  bFOf），归属落 `player.teamLeader`（队长=自己、队员=队长）。
+- **客户端协议**（反编译核实）：
+  - 邀请 ce **type37** `l=self,m=target`（bi.java:16057 → ce.c(int,int)）；
+  - 请求下发 r=12 命令块 ce **type37** `l=邀请者,m=被邀请者`
+    → ai.java:4463 `ce.b(ce)` 进 `ce.d`，客户端请求列表可见；
+  - 接受 ce **type4** `e=0,l=m=邀请者,f=m 低 8 位`（ce.b(byte,byte,int,int)）；
+  - 离队 ce **type36** `l=self,m=队长`。
+- **bit8**：bx 列表带 `bF`（-1/队长 pid），客户端 `ai.g()` 按 bF 组队；
+  `bxListResponse` 默认值改为 -1。
+- **聊天可见通道**：`xteam invite|accept|leave|list`。实机发现客户端聊天
+  文本带频道前缀（`txteam accept`），x 命令判定前剥掉首字母后生效。
+- **真机**：两个客户端（pid 24 / pid 1000 队友乙）：
+  - A 社交→队伍→邀请入队→队友乙 → 服务端收到
+    `r=12 d=0000001825000003E8000000`（ce37，m=1000）并登记邀请；
+  - B 客户端请求列表显示「国建618y邀请你入队」；
+  - B 聊天发送 `xteam accept` → 服务端 `team.accept` 成功；
+  - PG：`players(24).teamLeader=24`、`players(1000).teamLeader=24`。
+- **测试**：team.test.js 覆盖邀请/下发 ce37/接受/离队/解散 + xteam 命令；
+  server **666 单测（665 通过 + 1 PG 跳过）**。
+
 ### 6. 验证
 
 - server：**660 单测（659 通过 + 1 条 PG 按需跳过）**，新增
