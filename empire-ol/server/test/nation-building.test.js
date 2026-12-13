@@ -184,3 +184,19 @@ test('decodeClientText：客户端 &msg= 是 UTF-8 字节 hex', async () => {
   assert.equal(decodeClientText('xcountrybuild 0 59'), 'xcountrybuild 0 59', '明文保持');
   assert.equal(decodeClientText('deadbeef'), 'deadbeef', '非法 UTF-8 不当 hex');
 });
+
+test('r=15 &cmd= 也是 UTF-8 hex（ai.f → ai.java:6105）', async () => {
+  const { handleMove } = await import('../src/handlers.js');
+  const tag = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const acc = accounts.findOrCreate(`bld-cmdhex-${tag}`, 'pw');
+  const made = accounts.createPlayer(acc.uid, `命令HEX${tag}`, {});
+  const leader = made.player;
+  social.createNation(leader, `HEX国-${tag}`);
+  const n = social.nationOf(leader);
+  n.treasury = 5000;
+
+  const cmdHex = Buffer.from('xcountrybuild 0 59', 'utf8').toString('hex');
+  const r = handleMove({ pid: String(leader.id), map: '1', cmd: cmdHex, t: '1', d: '' });
+  assert.equal(r[0], 15);
+  assert.ok(social.nationBuildings(n).some(b => b.key === 'magic'), 'hex 编码的 &cmd= 必须解码后执行');
+});

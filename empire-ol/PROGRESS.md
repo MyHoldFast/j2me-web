@@ -670,9 +670,27 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
   `test/nation-building.test.js` 增至 7 项（含 r=15/r=12 `&msg=` 命令、
   `decodeClientText`）。server **628 单测（627 通过 + 1 PG 跳过）**。
 
+### 5.55 宠物窗/建筑滚动槽实机验证 + `&cmd=` hex
+
+- **建筑窗 13–15 槽**：在国家建筑窗按 num8 滚动到底，逐槽截图确认
+  `13: 无建筑`、`14: 无建筑`、`15: 无建筑`，已建的 `9: 2级魔法研究` 保持红字。
+- **`&cmd=` 也是 UTF-8 字节 hex**：`ai.f(String)` → `ai.a(false,8,...)` →
+  `ai.java:6105`；宠物/婚礼命令都走这条链。服务端已与 `&msg=` 一样先
+  `decodeClientText()`。实测 `xcombinepet 0 <主宠> 1 <副宠>` 让 2 只宠物
+  变 1 只并生成融合位，`xdeletecombinepet <宠> 1` 清空融合位
+  （`test/pet-command.test.js` 覆盖）。
+- **宠物窗**：实机 `宠物 → 宠物属性` 打开 `cp(38)`，四页签
+  基本/进阶/数据/融合；num3 可切到「融合」页。页签数据来自宠物实体的
+  `c/d,e/f,g/h` 与 `al/am/an`（cp.java:1013-1047），
+  `protocol.petBattleEntity` 目前固定发 0/空串 → 已有融合位也显示 `--`。
+  这是融合 UI 的剩余缺口（需要定「每槽单属性」还是「五项打包」的数据模型）。
+- **婚礼窗**：客户端没有菜单入口，`xwedding_*`/`xhome_bless` 只出现在婚礼场景
+  的 bj 对象（bi.java:5680-5770）；需先成为夫妻并进入婚礼场景。
+  当前玩家入口仍是聊天命令/运营后台，未新增客户端 UI。
+
 ### 6. 验证
 
-- server：**628 单测（627 通过 + 1 条 PG 按需跳过）**，新增
+- server：**631 单测（630 通过 + 1 条 PG 按需跳过）**，新增
   `test/nation-building.test.js`（4 项：国家建筑建造/升级/拆除、r83 列表逐字节、
   权限、国库/上限）、`test/marriage-chat.test.js`（2 项：聊天求婚/接受、拒绝/找不到角色）、
   `protocol.test.js` 的造型三组断言，新增
