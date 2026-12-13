@@ -66,7 +66,17 @@ test('V2 加载：完整技能/任务/活动进入运行时地图', () => {
   // 12-13 内容扩充：枯木沼泽 / 废弃矿洞与后续任务链
   assert.ok(w.getMap(3), 'map 3 存在');
   assert.ok(w.getMap(4), 'map 4 存在');
+  assert.ok(w.getMap(5), 'map 5 存在');
+  assert.ok(w.getMap(8), 'map 8 存在');
   assert.ok(w.getMap(3).monsterGroups.length >= 4);
+  // 8 图覆盖 1..30+ 等级段，且地图等级段整体递增（内容曲线见 CONTENT-CURVE.md）
+  const bands = w.allMaps().map(m => [Number(m.levelMin) || 1, Number(m.levelMax) || 1]);
+  assert.equal(bands.length, 8);
+  assert.equal(bands[0][0], 1);
+  assert.ok(Math.max(...bands.map(b => b[1])) >= 30);
+  for (let i = 1; i < bands.length; i++) {
+    assert.ok(bands[i][0] >= bands[i - 1][0], `map${i + 1} 起始等级不应低于上一图`);
+  }
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

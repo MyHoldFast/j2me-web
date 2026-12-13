@@ -11,8 +11,9 @@
 ## V2 内容包（推荐；所有新内容都按这个填）
 
 V2 = 全局定义（catalogs）+ 地图摆放（placements），地图只引用 id，不再复制实体。
-一份完整的起点在 `server/content/world.v2.json`（12-13 扩充后：4 图 / 11 怪 /
-6 技能 / 10 任务 / 2 活动 / 4 商店 / 14 物品）。填内容只改这个文件或创作台导出的同结构 JSON。
+一份完整的起点在 `server/content/world.v2.json`（12-13 扩充后：8 图 / 23 怪 /
+10 技能 / 18 任务 / 2 活动 / 8 商店 / 23 物品）。填内容只改这个文件或创作台导出的同结构 JSON。
+世界顺序、等级段与数值曲线见 [`CONTENT-CURVE.md`](CONTENT-CURVE.md)。
 
 ```jsonc
 {
