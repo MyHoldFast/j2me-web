@@ -1948,6 +1948,15 @@ matchOrderWithListing(buyer, seller, listing, order):
   `bi.a(short)` → `r=80&shop=<id>&type=1`；`handleShop` 按 shopId 反查地图。
   真机已打开商店窗（商店/背包两格），商品与价格来自 r=80。
 
+- **bit14 的自动弹窗副作用**：客户端 `ai.a(baArray,D)` 合并完会无条件
+  `bp.a = ai.a(ba2, ai.g.bo)`（ai.java:5790）打开最后一个任务 NPC 的对话。
+  bit14 段末尾必须追加一个空 NPC（当前 8999：无对话/任务/窗口），让
+  `bp.a(ba2)` 返回 null，否则进图就被对话挡住。
+- **客户端接任务 = ce type12/e=82**：`d` 队列里是
+  `[type12][l=pid][m=mask][e=82][i=questId]`；mask bit1=接、bit3=交。
+  服务端 `activities.dispatchCommands` 必须处理 type12（以前只处理 4/14/15，
+  任务只在客户端本地“已接受”，服务端 quests 是空的）。
+
 ## 三十三、宠物融合与出战加成（r=44 / xcombinepet / xdeletecombinepet）
 
 ### 33.0 r=43 是「查看指定宠物」，不是固定回自己的出战宠

@@ -12,6 +12,7 @@ import { missionRow, missionSegment, ceMissionCommand } from '../src/protocol.js
 import { accounts, handleMap, handleHeartbeat } from '../src/handlers.js';
 import { world } from '../src/world.js';
 import * as quests from '../src/quests.js';
+import * as activities from '../src/activities.js';
 import * as push from '../src/push.js';
 
 const map = world.getMap(1);
@@ -188,9 +189,11 @@ test('bit14 真下发任务定义（NPC 挂的 questIds）', () => {
   }
   const n = dis.readShort();
   const seen = [];
+  const groups = [];
   for (let i = 0; i < n; i++) {
     const bk = dis.readShort();
     const cnt = dis.readUByte();
+    groups.push({ bk, cnt });
     for (let j = 0; j < cnt; j++) {
       const az = parseAzFull(dis);
       seen.push({ bk, questId: az.a, name: az.b, p: az.p, r: az.r });
@@ -201,4 +204,20 @@ test('bit14 真下发任务定义（NPC 挂的 questIds）', () => {
   assert.ok(ents.some(e => Number(e.id) === Number(first.bk)), 'bk 必须等于某个挂任务的 NPC id');
   assert.ok(first.questId > 0 && first.name, '任务行要有 id 和名字');
   assert.ok(first.p > 0, 'p 必须是目标 id（不是进度）');
+  // ★ 末尾必须是 8999 空 NPC：客户端 bit14 合并完会无条件打开最后一个
+  //   ba 的对话（ai.java:5790），8999 让 bp.a(ba) 返回 null，避免进图弹窗。
+  const last = groups[groups.length - 1];
+  assert.deepEqual(last, { bk: 8999, cnt: 0 }, 'bit14 末尾必须是空锚点 8999');
+});
+
+test('客户端 ce type12/e82/m6（接任务）→ 服务端 quests 落库', () => {
+  const a = newPlayer('mission-client-accept');
+  const def = quests.allQuestDefs().find(d => Number(d.id) === 1001) || quests.allQuestDefs()[0];
+  const results = activities.dispatchCommands(a.player, [{
+    type: 12, fields: { l: Number(a.pid), m: 6, e: 82, i: Number(def.id) },
+  }]);
+  assert.equal(results.length, 1, '必须有一条处理结果，调用方才会持久化');
+  assert.equal(results[0].ok, true, JSON.stringify(results[0]));
+  const st = quests.stateOf(a.player, def.id);
+  assert.equal(st.state, 'active', '接任务后服务端状态必须是 active');
 });

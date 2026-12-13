@@ -272,6 +272,19 @@ export function dispatchCommands(player, commands = [], deps = {}) {
         }
         return null;
       });
+    } else if (type === 12) {
+      // ★ 客户端接/交任务：`az.a(mask,id)` 先在本地入 aj，再发
+      //   ce type12/e=82（m=mask, i=questId）给服务端。
+      //   证据：az.java:351-408（bit1=接、bit3=交）、ce.java:1155-1166。
+      //   以前这里不处理 type12 → 客户端提示“已接受”，服务端 quests 仍是空。
+      const code = Number(f.e ?? 0) || 0;
+      const id = Number(f.i ?? 0) || 0;
+      const mask = Number(f.m ?? 0) || 0;
+      const entity = Number(f.l ?? 0) || 0;
+      if (code === 82 && id > 0 && (!entity || entity === Number(player.id))) {
+        if (mask & 2) result = quests.accept(player, id);
+        else if (mask & 8) result = quests.claim(player, id);
+      }
     } else if (type === 14) {
       // 同理：type14 是客户端本地背包变更的事后上报
       result = push.inSilence(player.id, () => syncItemCommand(player, f));
