@@ -232,6 +232,26 @@ export function heartbeatCommands(tick, chunks = []) {
  * 参与客户端本地 PvE。`aR` 是宠物饱食度：<=0 时 bv.f() 返回 false，
  * 宠物不会进场（ab.java:158-166 的「Please use pet food」分支）。
  */
+// 融合位显示打包（宠物「融合」页 cp.java:1013-1024）：
+//   客户端把 c 解析成 value*100 + attrCode，再用 av.c(attrCode) 取名字
+//   （av.c(n)=av.d(576+n)：2=最大生命 3=最大法力 4=力量 5=体质 8=敏捷）。
+//   d/f/h 同构，但低两位是天赋等级、高位是天赋 id；服务端没有天赋，
+//   固定发 0 → 客户端显示 `--`。五项加成仍以 fusion.slots 为准，
+//   这里只挑绝对值最大的一项做展示（每槽单属性，匹配客户端页签）。
+const FUSION_ATTR_CODES = [
+  ['hp', 2], ['mp', 3], ['atk', 4], ['def', 5], ['speed', 8],
+];
+
+export function fusionSlotPack(slot) {
+  if (!slot) return 0;
+  let best = 0;
+  for (const [key, code] of FUSION_ATTR_CODES) {
+    const v = Math.max(0, Math.trunc(Number(slot[key]) || 0));
+    if (v > 0 && v > Math.floor(best / 100)) best = v * 100 + code;
+  }
+  return best;
+}
+
 export function petBattleEntity(p = {}) {
   const level = Math.max(1, Number(p.level) || 1);
   const maxHp = Math.max(1, Number(p.maxHp) || 100);
@@ -256,7 +276,11 @@ export function petBattleEntity(p = {}) {
       Q: mcore || 1, R: mcore || 1, S: mcore || 1,
       aL: 0, aM: 0, aN: 0, aO: 0, aP: 0, aQ: 0,
       aT: 0, aU: 0, aV: 0, aZ: 0, aY: 0, aX: 0, aW: 0,
-      c: 0, e: 0, g: 0, d: 0, f: 0, h: 0,
+      // 融合位 1..3：c/e/g = 属性+数值，d/f/h = 天赋（服务端无天赋，发 0）
+      c: fusionSlotPack(p.fusion?.slots?.[0]),
+      e: fusionSlotPack(p.fusion?.slots?.[1]),
+      g: fusionSlotPack(p.fusion?.slots?.[2]),
+      d: 0, f: 0, h: 0,
       al: '', am: '', an: '',
       aR: 100, aS: 0,
       U: Math.max(1, Math.min(maxHp, Number(p.hp) || maxHp)),

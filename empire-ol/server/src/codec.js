@@ -28,16 +28,22 @@ export function describeRequest(params) {
   return { business: all, common };
 }
 
-// 客户端 &msg= 是 **UTF-8 字节的 hex**（ai.h(String) @ ai.java:1998
-//   = av.d(av.c(bytes))，av.d 是 hex 编码）。r=12/r=15 的聊天与窗口命令
-//   （xcountrybuild 等）都走这里；不解码就会把 "0078..." 当文本。
+// 客户端 &msg= / &cmd= 是 `av.c()` 的 **2 字节/字符打包流** 的 hex
+// （ai.h(String) @ ai.java:1998 = av.d(av.c(utf8Bytes))；av.c @ av.java:757
+//  把 UTF-8 解成 2 字节/字符，ASCII 为 `00 xx`，CJK 为 UTF-16BE）。
+// 之前按 UTF-8 解会得到 `\0x\0y`（被控制字符判断拒绝）→ 命令被当聊天丢弃。
 export function decodeClientText(raw) {
   const s = String(raw ?? '');
   if (!s || !/^(?:[0-9a-fA-F]{2})+$/.test(s)) return s;
-  try {
-    const text = Buffer.from(s, 'hex').toString('utf8');
-    if (text.includes('\uFFFD')) return s;               // 非法 UTF-8 → 原文
-    if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(text)) return s;
-    return text;
-  } catch { return s; }
+  const buf = Buffer.from(s, 'hex');
+  if (buf.length % 2 === 0) {
+    const be = Buffer.from(buf); be.swap16();
+    const text = be.toString('utf16le');
+    if (!text.includes('\uFFFD')
+      && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(text)
+      && /[\x20-\x7e\u00a0-\uffff]/.test(text)) {
+      return text;
+    }
+  }
+  return s;
 }

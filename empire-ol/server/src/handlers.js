@@ -1475,7 +1475,7 @@ export function handleMove(params) {
         }
         if (params.cmd) {
           // 客户端 ai.f(String) → a(false,8,...) → `&cmd=` + ai.h() 同样是
-          // **UTF-8 字节 hex**（ai.java:1998/6101-6107）。宠物融合/婚礼都用它。
+          // **2 字节/字符打包流 hex**（ai.java:1998/6101-6107）。宠物融合/婚礼都用它。
           const cmdText = decodeClientText(params.cmd).trim();
           xResult = xcommands.dispatchXCommand(xp, cmdText, {
             resolvePlayer: id => accounts.findPlayer(id),

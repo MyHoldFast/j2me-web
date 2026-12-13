@@ -1880,19 +1880,23 @@ matchOrderWithListing(buyer, seller, listing, order):
   （如 `9: 2级魔法研究`），按 M[] 显示 15 个槽位的建造目录。
   建造命令 `xcountrybuild <slot> <type> true` 经 `&msg=` 执行并扣国库。
   列表可滚动，13/14/15 槽已逐槽确认。
-- **`&cmd=` 同样是 UTF-8 字节 hex**：`ai.f(String)` → `ai.a(false,8,...)` →
+- **`&cmd=` 同样是 2 字节/字符打包流 hex**：`ai.f(String)` → `ai.a(false,8,...)` →
   `ai.java:6105 &cmd=` + `ai.h()`。宠物融合 `xcombinepet`、拆解
   `xdeletecombinepet`、婚礼 `xwedding_*` / `xhome_bless` 都走这条链；
   服务端与 `&msg=` 一样先 `decodeClientText()` 再执行。
 - **宠物窗**：`宠物 → 宠物属性` 打开 `cp(38)`，四个页签
   基本/进阶/数据/融合（`k` 页签用 num1/num3 切换，cp.java:49/51）。
   「融合」页读的是宠物实体的 `c/d`、`e/f`、`g/h`（融合位）和
-  `al/am/an`（被融合宠物名，cp.java:1013-1047）；当前
-  `protocol.petBattleEntity` 这三组字段固定发 0/空串，所以即使服务端已有
-  融合位，客户端该页仍显示 `--`。这是宠物融合 UI 的已知缺口。
-- **婚礼窗**：客户端没有菜单入口，婚礼/祝福界面只存在于婚礼场景的
-  bj 对象（`s2 == 45..51`，bi.java:5680-5770），需要先成为夫妻并进入婚礼场景；
-  玩家入口目前仍是聊天命令与运营后台。
+  `al/am/an`（被融合宠物名，cp.java:1013-1047）。`petBattleEntity` 现在把
+  `fusion.slots` 的前 3 位写进 `c/e/g`（取绝对值最大的一项：
+  hp→2 最大生命、mp→3 最大法力、atk→4 力量、def→5 体质、speed→8 敏捷），
+  `d/f/h` 固定 0（服务端无天赋）。实机融合位 hp20 显示为
+  `融合1 最大生命+20`；确认放弃会发 `xdeletecombinepet 9001 1` 并清空。
+- **婚礼窗边界（已接受）**：客户端没有菜单入口，婚礼/祝福界面只存在于
+  婚礼场景的 bj 对象（`s2 == 45..51`，bi.java:5680-5770），需要先成为夫妻
+  并进入婚礼场景。玩家入口明确采用**聊天命令**（`#marry/#propose/#accept/#reject`），
+  仪式/祝福的客户端场景入口不在本轮范围内；`xwedding_*` / `xhome_bless`
+  服务端命令已就绪。
 
 
 ## 三十三、宠物融合与出战加成（r=44 / xcombinepet / xdeletecombinepet）
@@ -1943,3 +1947,8 @@ matchOrderWithListing(buyer, seller, listing, order):
 - 客户端 `bd` 的槽位编号与本服务 `player.pets[].id` 不是同一命名空间；
   `findPetBySlotOrId` 依次按 id / defId / 槽位值匹配，兼容两种来源。
 - 融合数值公式是服务端定义（客户端只负责展示预览/提交），不是原服逆向值。
+- 融合页展示采用「每槽单属性」：五项加成仍是权威数据，客户端只显示其中
+  绝对值最大的一项；属性编号取 `av.c(code)=av.d(576+code)` 的名字表。
+- 客户端 `&msg=`/`&cmd=` 的 hex 是 `av.c()` 的 **2 字节/字符打包流**，
+  不是 UTF-8 hex；`decodeClientText` 必须按 UTF-16BE 解（ASCII 为 `00 xx`），
+  否则真实客户端的命令会被控制字符判断拒绝。
