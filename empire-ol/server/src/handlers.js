@@ -1106,6 +1106,12 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
           .map(def => questWireRow(def, pl ? quests.stateOf(pl, def.id) : null));
         if (rows.length) ents.push({ id: Number(b.id) || 0, quests: rows });
       }
+      // ★ 收尾锚点：客户端 ai.a(baArray,D)（bit14 合并）最后会无条件执行
+      //   `bp.a = ai.a(ba2, ai.g.bo)`，把**最后一个**任务 NPC 的对话直接弹出来。
+      //   首次 r13 一旦包含 bit14，玩家进图就会被长者对话挡住、方向键全被吃掉。
+      //   8999 是内容里的空 NPC（无对话/无任务/无窗口），追加在最后让
+      //   `bp.a(ba2)` 返回 null，从而不弹任何窗口，任务定义仍然照常合并。
+      if (ents.length) ents.push({ id: 8999, quests: [] });
       return missionSegment(ents);
     }
     case 'tex': return u8(0);                          // ai.f → null → bi.a null 保护
