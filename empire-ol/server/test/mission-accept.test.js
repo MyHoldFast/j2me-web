@@ -162,6 +162,12 @@ test('交付任务后下发 mask=8（完成位 + ai.E(2)）', () => {
   assert.equal(m.m, 8, 'mask=8 → 完成/交付分支');
 });
 
+test('首次 r13（map=-1,b=2304）也必须带 bit14 任务定义段', () => {
+  const buf = handleMap({ pid: '1', map: '-1', b: '2304' });
+  const flags = buf.readInt32BE(29);
+  assert.ok(flags & 16384, '首次全量段必须含 bit14，否则客户端 ba.c 永远为空');
+});
+
 test('bit14 真下发任务定义（NPC 挂的 questIds）', () => {
   const a = newPlayer('mission-ba2');
   const buf = handleMap({ pid: a.pid, map: String(map.id), b: '16384' });
