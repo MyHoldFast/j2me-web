@@ -1,6 +1,6 @@
 // 协议 handler 实现。每个 handler 的证据写在注释里，指向 decompiled/*.java 行号。
 // 原则：只返回源码证据支持的字节结构，不猜字段值。
-import { loginResponse, stringTableResponse, ok, i16, utf, u8, i32, playerEntity, pListResponse, loginFullResponse, npcEntity, heartbeatResponse, coScene, resourceSegment, propSegment, bxListResponse, bxNameListResponse, inventorySegment, taskListResponse, beListResponse, battleReportResponse, list23Response, list24Response, mailListResponse, mailDetailResponse, petFusionResponse, bvListResponse, simplePlayerListResponse, searchListResponse, playerDetailListResponse, nationMemberResponse, confirmResponse, equipmentListResponse, profileResponse, warehouseResponse, rankRowsResponse, combatCommandResponse, itemOpResponse, shopListResponse, shopFarmResponse, nationTextResponse, nationBuildingResponse, nationInfoResponse, attributeListResponse, textMessageResponse, moveAckResponse, merchantListResponse, petDetailResponse, skillDetailResponse, itemDetailResponse, commandResultResponse, auctionListResponse, gemListResponse, shopEnterResponse, shopLeaveResponse, mapUpdateResponse, itemUseResponse, skillOpResponse, rankPairListResponse, arenaInfoResponse, arenaDetailResponse, rankListResponse, battleActionResponse, zoneLoginResponse, removePlayerResponse, captchaResponse, skillInfoResponse, sessionCheckResponse, battleStartResponse, versionCheckResponse, accountOpResponse, mapSwitchResponse, marriageBriefResponse, marriageInfoResponse, marriageListResponse, cfListResponse, battleEndResponse, baSegment, monsterGroupsSegment, monsterDefsSegment, battleBvEntity, mapTickBattleResponse, mapTickEmptyResponse, heartbeatBattleResponse, packText, packFaceCoords, questFlagSegment, questListSegment, missionSegment, ceMissionCommand, ceMissionProgress, ceBagAdd, ceHandshakeCommand, heartbeatCommands } from './protocol.js';
+import { loginResponse, stringTableResponse, ok, i16, utf, u8, i32, playerEntity, pListResponse, loginFullResponse, npcEntity, heartbeatResponse, coScene, resourceSegment, propSegment, bxListResponse, bxNameListResponse, inventorySegment, taskListResponse, beListResponse, battleReportResponse, list23Response, list24Response, mailListResponse, mailDetailResponse, petFusionResponse, bvListResponse, simplePlayerListResponse, searchListResponse, playerDetailListResponse, nationMemberResponse, confirmResponse, equipmentListResponse, profileResponse, warehouseResponse, rankRowsResponse, combatCommandResponse, itemOpResponse, shopListResponse, shopFarmResponse, nationTextResponse, nationBuildingResponse, nationInfoResponse, attributeListResponse, textMessageResponse, moveAckResponse, merchantListResponse, petDetailResponse, skillDetailResponse, itemDetailResponse, commandResultResponse, auctionListResponse, gemListResponse, shopEnterResponse, shopLeaveResponse, mapUpdateResponse, itemUseResponse, skillOpResponse, rankPairListResponse, arenaInfoResponse, arenaDetailResponse, rankListResponse, battleActionResponse, zoneLoginResponse, removePlayerResponse, captchaResponse, skillInfoResponse, sessionCheckResponse, battleStartResponse, versionCheckResponse, accountOpResponse, mapSwitchResponse, marriageBriefResponse, marriageInfoResponse, marriageListResponse, cfListResponse, battleEndResponse, baSegment, monsterGroupsSegment, monsterDefsSegment, battleBvEntity, mapTickBattleResponse, mapTickEmptyResponse, heartbeatBattleResponse, packText, packFaceCoords, questFlagSegment, questListSegment, missionSegment, ceMissionCommand, ceMissionProgress, ceBagAdd, ceHandshakeCommand, cePositionCommand, heartbeatCommands } from './protocol.js';
 import gameStrings from './game-strings.json' with { type: 'json' };
 import { branding, applyBrandText } from './branding.js';
 import { AccountStore } from './accounts.js';
@@ -198,6 +198,7 @@ export function handleMainLogin(params, ctx = {}) {
   //   否则重登后 r13 只回增量段（bit1/bit8 共 ~198 字节），客户端拿不到
   //   co/ba/地面贴图 → 进去是空白地图（12-10 实机反馈）。
   baSyncedMap.delete(pid);
+  posSynced.delete(pid);
   const mapId = Number.parseInt(params.map ?? '1', 10) || 1;
   if (acc) {
     // pid → 登录会话绑定。r=65 只带 pid：优先认请求里的 key，
@@ -636,6 +637,11 @@ export function questWireRow(def = {}, st = null) {
   };
 }
 
+// 登录后前两次心跳给客户端补一条 ce type4 绝对坐标：客户端 bp/bq（格坐标）
+// 只在移动命令里更新，登录时若不补，NPC 交互的目标格会算在 (0,0) 附近，
+// 靠近 NPC 按确定永远「没有人」。两次后停发，避免和本地移动互相拽。
+const posSynced = new Map();
+
 export function handleHeartbeat(params = {}) {
   // ── 竞技场配对：心跳里**不能**推 head=35（12-13 回归调研修正）────────
   // ★ 证据：r=12 的响应解析器是 ai.k(byte[]) @ ai.java:4432，第一行
@@ -790,7 +796,16 @@ export function handleHeartbeat(params = {}) {
 
   // ★ 任务状态镜像：ce type12/e=82（客户端 az.a(mask,id)，ce.java:1163）
   //   必须夹在心跳命令块里下发，且 head 仍为 12（ai.k @ ai.java:4438）。
-  return heartbeatCommands(Date.now() & 0x7fffffff, missionChunks(pid));
+  const chunks = [];
+  const synced = Number(posSynced.get(pid) || 0);
+  if (synced < 1 && Number(mapId) > 0 && accounts.findPlayer(pid)) {
+    const p = playerPosition(pid, map) || map?.entry || map?.spawn;
+    if (p) {
+      chunks.push(cePositionCommand(Number(pid) || 1, Math.floor((Number(p.x) || 0) / 24), Math.floor((Number(p.y) || 0) / 24)));
+      posSynced.set(pid, synced + 1);
+    }
+  }
+  return heartbeatCommands(Date.now() & 0x7fffffff, [...chunks, ...missionChunks(pid)]);
 }
 
 // 地图数据（r=13，响应类型 13，解析 ai.n(byte[]) @ ai.java:5068）

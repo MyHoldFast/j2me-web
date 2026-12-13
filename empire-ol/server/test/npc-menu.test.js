@@ -195,3 +195,40 @@ test('打包文本与 readUTF 两条通道不混用（NPC 名用 readUTF）', ()
   assert.ok(buf.includes(Buffer.from('名字', 'utf8')), 'ba 文本是 readUTF');
   assert.ok(!buf.includes(packText('名字')), 'ba 文本不应是打包流');
 });
+
+test('内容包：宠物训练师 windows code=37 → ba.extra.t=37（打开 bd 融合窗）', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'empire-petnpc-'));
+  fs.writeFileSync(path.join(dir, 'world.json'), fs.readFileSync(PACK));
+  const m1 = new WorldStore(dir).getMap(1);
+  const trainer = (m1.bas || []).find(b => b.name === '宠物训练师');
+  assert.ok(trainer, '地图 1 应有宠物训练师 ba');
+  assert.deepEqual(trainer.extra, [{ id: 37, name: '宠物融合', u: 0, v: 0 }],
+    'code 37 必须进 extra（type-40 → bi.a(short) → new bd()）');
+  assert.deepEqual([trainer.x, trainer.y], [3, 2], 'ba 必须发格坐标（内容包是像素 /24）');
+  const merchant = (m1.bas || []).find(b => b.name === '商人');
+  assert.deepEqual([merchant.x, merchant.y], [5, 4], '商人像素(120,100) → 格(5,4)');
+
+  const dis = new DIS(baSegment([trainer]));
+  const [o] = parseBa(dis);
+  assert.equal(dis.p, dis.b.length);
+  assert.deepEqual(o.extra, [{ t: 37, s: '宠物融合', u: 0, v: 0 }]);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('登录后心跳补 ce type4 绝对坐标（修客户端 bp/bq 交互目标格）', async () => {
+  const { accounts, handleMainLogin, handleHeartbeat } = await import('../src/handlers.js');
+  const tag = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const acc = accounts.findOrCreate(`pos-${tag}`, 'pw');
+  const made = accounts.createPlayer(acc.uid, `坐标${tag}`, {});
+  const pid = String(made.player.id);
+  handleMainLogin({ pid, map: '1' });
+  const r = handleHeartbeat({ pid, map: '1' });
+  assert.equal(r[0], 12);
+  const blobLen = r.readInt16BE(7);
+  assert.ok(blobLen >= 13, '心跳应带命令块');
+  // 响应头 9 字节后：blob=[u8 chunkLen=12][chunk: l(4)+type(1)+m(4)+e+f+pad]
+  assert.equal(r[9], 12, '第一条块长度 12');
+  assert.equal(r[14], 4, '块内 type=4');
+  assert.equal(r[19], 2, 'e = 格 x(2)');
+  assert.equal(r[20], 2, 'f = 格 y(2)');
+});

@@ -704,9 +704,27 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
   `c=2002` 打包；`decodeClientText` 测试改用客户端编码。
   server **632 单测（631 通过 + 1 PG 跳过）**。
 
+### 5.57 宠物训练师 NPC + 客户端格坐标同步
+
+- **内容**：`world.v2.json` 新增 NPC 8200「宠物训练师」，
+  `windows:[{name:'宠物融合', code:37}]` → ba.extra t=37
+  （type-40 → `bi.a(short 37)` → `new bd()` 融合窗）。放在地图 1 登录点右侧。
+- **坐标单位修正（关键）**：`baSegment` 的 `bp/bq` 是格坐标，内容包摆放是像素；
+  `world.js` 之前直接下发像素，所有 NPC 都在地图外格（商人 120,100）。
+  统一 `tileOf(v)=floor(v/24)` 后，商人 (5,4)、训练师 (3,2)。
+- **登录补 ce type4**：客户端自己的 `bp/bq` 只在移动命令里更新，登录为 (0,0)，
+  交互目标格算错。r=12 首次心跳补 `ce type4`（`ce.java:2401`：e=byte9、
+  f=byte10、l=bytes1..4）。实机 tooltip 从 `荒村(0,0)` 变为 `荒村(2,2)`。
+- **测试**：`test/npc-menu.test.js` 新增训练师 extra=37、格坐标、ce type4
+  字节断言；`middleware.test.js` 心跳预热（一次性坐标包）。server
+  **634 单测（633 通过 + 1 PG 跳过）**。
+- **仍未完成**：在本机运行时里按 OK 仍未弹出训练师菜单（tooltip 正确、NPC 已
+  在格 3,2），说明还差客户端 ba 交互目标/facing 或 ba 表注册的最后一环；
+  下一步需要在运行时里直接读 `ai.g.bp/bq/bo` 与 `ai.D.c()` 返回值。
+
 ### 6. 验证
 
-- server：**632 单测（631 通过 + 1 条 PG 按需跳过）**，新增
+- server：**634 单测（633 通过 + 1 条 PG 按需跳过）**，新增
   `test/nation-building.test.js`（4 项：国家建筑建造/升级/拆除、r83 列表逐字节、
   权限、国库/上限）、`test/marriage-chat.test.js`（2 项：聊天求婚/接受、拒绝/找不到角色）、
   `protocol.test.js` 的造型三组断言，新增

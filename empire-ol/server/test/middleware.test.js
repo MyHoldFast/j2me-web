@@ -148,6 +148,8 @@ test('r=12 心跳必须保留命令队列回执（不能拆成纯 ping/pong）',
   push.clearMissions(String(p.player.id));
   push.clearProgress(String(p.player.id));
 
+  // 登录后第一条心跳会补一次 ce type4 绝对坐标（客户端 bp/bq），先预热掉
+  handleHeartbeat({ r: '12', pid: p.player.id, map: '1', d: '' });
   const empty = handleHeartbeat({ r: '12', pid: p.player.id, map: '1', d: '' });
   const withQueue = handleHeartbeat({ r: '12', pid: p.player.id, map: '1', d: '0000004532FFFFFFFF00FFFB' });
 
