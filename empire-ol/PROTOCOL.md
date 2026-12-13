@@ -2025,6 +2025,11 @@ matchOrderWithListing(buyer, seller, listing, order):
     `xteam leave` / `xteam list`；客户端聊天文本会带 1 个频道前缀字母
     （实机 `txteam accept`），x 命令判定前必须剥掉。
 
+- **宠物技能段**：bvDetailEntity 末尾 = `u8 条数` + 每条
+  `u8 槽位 + bzRecord`（ai.a(dis,false) @ ai.java:3511 先读槽位）。
+  固定写 0 会让宠物技能窗永远为空；漏槽位字节会让 r13 整段错位。
+  模板默认技能由 `pets.skillsOf` 提供。
+
 ## 三十三、宠物融合与出战加成（r=44 / xcombinepet / xdeletecombinepet）
 
 ### 33.0 r=43 是「查看指定宠物」，不是固定回自己的出战宠

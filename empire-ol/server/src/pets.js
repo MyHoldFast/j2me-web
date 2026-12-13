@@ -10,6 +10,19 @@ const PET_DEFS = [
   { defId: 9003, name: '野猪崽', baseHp: 100, baseMp: 0, atk: 12, def: 6, speed: 90 },
 ];
 
+// 宠物默认技能（模板自带一个主动技能）：学习/升级模型后续再扩。
+const PET_SKILLS = {
+  9001: [{ id: 1, level: 1 }],   // 基础剑术
+  9002: [{ id: 2, level: 1 }],   // 烈火斩
+  9003: [{ id: 3, level: 1 }],   // 疾风步
+};
+
+export function skillsOf(pet) {
+  if (!pet) return [];
+  if (Array.isArray(pet.skills) && pet.skills.length) return pet.skills.map(x => ({ ...x }));
+  return (PET_SKILLS[Number(pet.defId)] || []).map(x => ({ ...x }));
+}
+
 let seq = 0;
 function nextId() {
   seq = (seq + 1) % 1_000_000;
