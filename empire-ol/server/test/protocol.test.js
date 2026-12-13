@@ -392,17 +392,19 @@ test('coScene ap 段编码 [u8 count][i16 id][u8 flag][u8 gx][u8 gy]', () => {
 // ★ 语义变更（12-06）：J/K/L 不再跟随全局 map.spawn（最后一个移动的人），
 //   而是「该玩家自己的位置」；没有记录时回落到地图固定出生点 entry。
 //   否则多客户端会互相拽位、碰撞判定用错坐标（见 handlers.playerPosition）。
-test('r=13 响应头 n4/n5/n6 回落到地图出生点 entry（ai.java:5109）', () => {
-  const m = world.getMap(1);
-  const original = { ...m.entry };
+test('r=13 响应头 n4/n5/n6 = 金币/银币/铜币（ai.g.J/K/L，不是坐标）', async () => {
+  const { accounts } = await import('../src/handlers.js');
+  const acc = accounts.findPlayer('1') || accounts.findOrCreate('hdr-money', 'pw').player;
+  const pid = String(acc.id ?? 1);
+  const old = { gold: acc.gold, silver: acc.silver, copper: acc.copper };
   try {
-    m.entry = { x: 240, y: 168, dir: 2 };   // 只改内存，不落盘
-    const b = handleMap();
-    assert.equal(b.readInt32BE(17), 240);   // J
-    assert.equal(b.readInt32BE(21), 168);  // K
-    assert.equal(b.readInt32BE(25), 2);    // L
+    acc.gold = 4321; acc.silver = 65; acc.copper = 7;
+    const b = handleMap({ pid });
+    assert.equal(b.readInt32BE(17), 4321);  // J = 金币
+    assert.equal(b.readInt32BE(21), 65);    // K = 银币
+    assert.equal(b.readInt32BE(25), 7);     // L = 铜币
   } finally {
-    m.entry = original;
+    acc.gold = old.gold; acc.silver = old.silver; acc.copper = old.copper;
   }
 });
 
@@ -423,10 +425,7 @@ test('登录后会话格坐标与 playerPos 同源（bit8 自实体不再落到 
     const s = sessions.get(pid);
     assert.equal(s.x, 5, '登录后会话 x 必须是 entry 的格子坐标');
     assert.equal(s.y, 4, '登录后会话 y 必须是 entry 的格子坐标');
-    // 服务端碰撞判定用的 playerPosition 也是 entry → 两端一致
-    const b = handleMap({ r: '13', map: '-1', b: '2304', pid });
-    assert.equal(b.readInt32BE(17), 120);
-    assert.equal(b.readInt32BE(21), 96);
+    // r13 头是货币；落点走 bit8（sessions/playerPosition 同源），下面已断言 s.x/s.y
   } finally {
     m.entry = originalEntry;
     if (originalSpawn) m.spawn = originalSpawn;
@@ -1052,7 +1051,9 @@ test('r93 寄售搜索：bu + ae + 丢弃 UTF + aa/ab/ac/ad（空结果也合法
   // 没有挂单时 count=0，客户端自己提示；这里只锁结构与消费完。
   const b = handleItemDetail({ type: '2', name: '不存在的物品名' });
   assert.equal(b[0], 93);
-  assert.equal(b.readInt16BE(1), 1, 'status 必须是 1，客户端才打开结果框');
+  // type=2/3 搜索走 cg(45)（含购买），客户端只在 status 2/3 时打开它；
+  // 只有 type=1「我的寄售」用 status=1 → cg(46)（撤销寄售）。
+  assert.equal(b.readInt16BE(1), 2, 'type=2 → status=2');
   assert.equal(b[3], 2, '分类/标记回显 type');
   const n = b[4];
   assert.ok(n >= 0);
@@ -1405,7 +1406,8 @@ test('r15 type1 命令推动坐标，type2 只转向', () => {
 });
 
 // ── 传送门：踩到 portal 格子 → 下一次 r13 切图 ──
-test('踩传送门后下一次 r13 切到目标地图并使用目标落点', () => {
+test('踩传送门后下一次 r13 切到目标地图并使用目标落点', async () => {
+  const { sessions } = await import('../src/sessions.js');
   const m = world.getMap(1);
   const origPortals = m.portals;
   const origSpawn = { ...m.spawn };
@@ -1416,8 +1418,9 @@ test('踩传送门后下一次 r13 切到目标地图并使用目标落点', () 
     handleMove({ r: '15', map: '1', d: '00000058f2' });
     const b = handleMap({ r: '13', pid: '88', map: '1', b: '2304' });
     assert.equal(b.readInt32BE(5), 2, '响应头 mapId 应为目标地图');
-    assert.equal(b.readInt32BE(17), 96, '落点 X 使用 portal.targetX');
-    assert.equal(b.readInt32BE(21), 96, '落点 Y 使用 portal.targetY');
+    // 落点不再走响应头（J/K/L 是货币），看 bit8 写入的会话格坐标。
+    const pos = sessions.get('88');
+    assert.deepEqual([pos.x, pos.y], [4, 4], 'portal.targetX/Y = 96px → 格 (4,4)');
   } finally {
     m.portals = origPortals;
     m.spawn = origSpawn;
@@ -1425,14 +1428,14 @@ test('踩传送门后下一次 r13 切到目标地图并使用目标落点', () 
   }
 });
 
-test('playerEntity 的 J/K/L 使用传入坐标', () => {
-  const b = playerEntity({ id: 1, x: 120, y: 96, dir: 2 });
+test('playerEntity 的 J/K/L = 金币/银币/铜币（不是坐标）', () => {
+  const b = playerEntity({ id: 1, gold: 120, silver: 96, copper: 2 });
   // id(4) + 5×i16(10) + P(i16,2) + U(i32,4) + V/as/at(6) + bw(1)
   // → W(4) X(4) 之后是 J/K/L
   let p = 4 + 10 + 2 + 4 + 6 + 1 + 4 + 4;
-  assert.equal(b.readInt32BE(p), 120);      // J = x
-  assert.equal(b.readInt32BE(p + 4), 96);   // K = y
-  assert.equal(b.readInt32BE(p + 8), 2);    // L = dir
+  assert.equal(b.readInt32BE(p), 120);      // J = 金币
+  assert.equal(b.readInt32BE(p + 4), 96);   // K = 银币
+  assert.equal(b.readInt32BE(p + 8), 2);    // L = 铜币
 });
 
 test('r20 双分支：type=100 → be；其它 → cf 列表', () => {
