@@ -256,6 +256,17 @@ test('内容包：拍卖师 windows code=23 → ba.extra（bi.a(short 23) 市场
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('内容包：竞技场管理员 windows code=43 → ba.extra（bi.a(short 43) 比武场）', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'empire-arenanpc-'));
+  fs.writeFileSync(path.join(dir, 'world.json'), fs.readFileSync(PACK));
+  const m1 = new WorldStore(dir).getMap(1);
+  const host = (m1.bas || []).find(b => b.name === '竞技场管理员');
+  assert.ok(host, '地图 1 应有竞技场管理员 ba');
+  assert.deepEqual(host.extra.map(x => x.id), [43], '43 = 比武场（bi.java:5790 → r=47）');
+  assert.deepEqual([host.x, host.y], [4, 4], '像素(96,96) → 格(4,4)');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('内容包：婚礼司仪 windows 44/45 → ba.extra（客户端婚礼入口）', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'empire-wednpc-'));
   fs.writeFileSync(path.join(dir, 'world.json'), fs.readFileSync(PACK));
