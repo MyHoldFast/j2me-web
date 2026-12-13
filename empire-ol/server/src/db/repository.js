@@ -19,6 +19,11 @@ export function mapAccountRow(r = {}) {
     uid: String(r.uid),
     salt: r.salt,
     pwdHash: r.pwd_hash,
+    pwdAlgo: r.pwd_algo == null ? '' : String(r.pwd_algo),
+    secondaryHash: r.secondary_hash == null ? '' : String(r.secondary_hash),
+    secondarySalt: r.secondary_salt == null ? '' : String(r.secondary_salt),
+    secondaryAlgo: r.secondary_algo == null ? '' : String(r.secondary_algo),
+    secondaryAt: Number(r.secondary_at) || 0,
     key: r.session_key,
     role: r.role == null ? '' : String(r.role),
     banned: !!r.banned,
@@ -35,6 +40,11 @@ export function toAccountRow(a = {}) {
     uid: Number(a.uid) || 0,
     salt: a.salt,
     pwd_hash: a.pwdHash,
+    pwd_algo: a.pwdAlgo == null || a.pwdAlgo === '' ? null : String(a.pwdAlgo),
+    secondary_hash: a.secondaryHash == null || a.secondaryHash === '' ? null : String(a.secondaryHash),
+    secondary_salt: a.secondarySalt == null || a.secondarySalt === '' ? null : String(a.secondarySalt),
+    secondary_algo: a.secondaryAlgo == null || a.secondaryAlgo === '' ? null : String(a.secondaryAlgo),
+    secondary_at: Number(a.secondaryAt) || 0,
     session_key: a.key,
     role: a.role == null || a.role === '' ? null : String(a.role),
     banned: !!a.banned,
@@ -124,15 +134,22 @@ export class PlayerRepository {
       for (const a of list) {
         const r = toAccountRow(a);
         await c.query(
-          `INSERT INTO accounts (un, uid, salt, pwd_hash, session_key, role, banned, ban_reason, created_at, last_login_at)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+          `INSERT INTO accounts (un, uid, salt, pwd_hash, session_key, role, banned, ban_reason, created_at, last_login_at, pwd_algo, secondary_hash, secondary_salt, secondary_algo, secondary_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
            ON CONFLICT (un) DO UPDATE SET
+             salt = EXCLUDED.salt,
+             pwd_hash = EXCLUDED.pwd_hash,
+             pwd_algo = EXCLUDED.pwd_algo,
+             secondary_hash = EXCLUDED.secondary_hash,
+             secondary_salt = EXCLUDED.secondary_salt,
+             secondary_algo = EXCLUDED.secondary_algo,
+             secondary_at = EXCLUDED.secondary_at,
              session_key = EXCLUDED.session_key,
              last_login_at = EXCLUDED.last_login_at,
              role = EXCLUDED.role,
              banned = EXCLUDED.banned,
              ban_reason = EXCLUDED.ban_reason`,
-          [r.un, r.uid, r.salt, r.pwd_hash, r.session_key, r.role, r.banned, r.ban_reason, r.created_at, r.last_login_at],
+          [r.un, r.uid, r.salt, r.pwd_hash, r.session_key, r.role, r.banned, r.ban_reason, r.created_at, r.last_login_at, r.pwd_algo, r.secondary_hash, r.secondary_salt, r.secondary_algo, r.secondary_at],
         );
       }
     });

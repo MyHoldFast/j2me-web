@@ -10,6 +10,8 @@ import { handle, register, setFallback, setValidatorLogger } from './router.js';
 import { getPatchedJar } from './jar-service.js';
 import { attachWebSocket } from './wsGateway.js';
 import { handleHttpApi, sessionTokenOf, corsHeaders } from './httpApi.js';
+import { sessionTokens } from './sessionTokens.js';
+import { redactUrl } from './redact.js';
 import { clientIp } from './net.js';
 import { world } from './world.js';
 import { sessions } from './sessions.js';
@@ -273,9 +275,20 @@ export function createServer(config = loadConfig()) {
       return;
     }
 
-    // ── 调试状态：/debug/state（本地联调用，便于确认服务端坐标/会话/战斗）──
+    // ── 调试状态：/debug/state（默认关闭；开启后仍要求 admin token）──
     if (pathname === '/debug/state') {
-      res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+      if (!config.debugState) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Not Found');
+        return;
+      }
+      const rec = sessionTokens.verify(sessionTokenOf(req));
+      if (!rec || rec.role !== 'admin') {
+        res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ ok: false, error: '需要管理员 token' }));
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify({
         spawn: world?.getMap(1)?.spawn,
         sessions: [...(sessions?.byPid?.entries?.() || [])].map(([pid, s]) => ({ pid, ...s })),
@@ -347,7 +360,8 @@ export function createServer(config = loadConfig()) {
 
       if (config.logLevel !== 'silent') {
         const d = describeRequest(params);
-        console.log(`[${new Date().toISOString()}] ${req.method} ${req.url}`);
+        // URL 里可能有 pwd/key/s（r=60/r=58），日志必须脱敏。
+        console.log(`[${new Date().toISOString()}] ${req.method} ${redactUrl(req.url)}`);
         console.log(`  cmd=${result.cmd} handled=${result.handled} business=${JSON.stringify(d.business)}`);
       }
 
@@ -457,7 +471,10 @@ if (isMain) {
   server.listen(config.port, config.host, () => {
     console.log(`${branding.product.nameEn} (${branding.product.name}) local server listening on http://${config.host}:${config.port}`);
     console.log(`brand -> ${branding.legal.copyright} · ${branding.legal.disclaimer}`);
-    console.log(`captures -> ${config.captureDir}`);
+    if (config.captureRequests) {
+      console.warn(`[capture] 抓包已开启 -> ${config.captureDir}（含会话数据；生产环境请关闭）`);
+    }
+    console.log(`captures -> ${config.captureRequests ? config.captureDir : 'off'}`);
     console.log(`unknownPolicy=${config.unknownPolicy}`);
   });
   // 额外端口（同一 handler，便于客户端 RMS 留有旧端口时也能连上）

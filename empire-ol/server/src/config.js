@@ -10,6 +10,10 @@ export function loadConfig(env = process.env) {
   };
   const port = int(env.EMPIRE_SERVER_PORT, 18790);
   const publicHost = env.EMPIRE_SERVER_HOST || env.EMPIRE_BIND_HOST || '127.0.0.1';
+  // 生产开关只影响「安全默认值」，不改变已有显式配置。
+  const isProd = /^(1|true|yes|on|production|prod)$/i.test(
+    String(env.NODE_ENV || env.EMPIRE_ENV || ''),
+  );
   return {
     host: env.EMPIRE_BIND_HOST || '127.0.0.1',
     port,
@@ -23,23 +27,29 @@ export function loadConfig(env = process.env) {
       .split(',').map(x => Number.parseInt(x.trim(), 10))
       .filter(n => Number.isFinite(n) && n > 0 && n !== port),
     captureDir: env.EMPIRE_CAPTURE_DIR || new URL('../captures/', import.meta.url).pathname,
-    // 未识别的请求是否落盘抓包（逆向期必须开）
-    captureRequests: bool(env.EMPIRE_CAPTURE_REQUESTS, true),
+    // 抓包默认关闭（抓包会落请求 URL/body，历史实现还会带 pwd）。
+    // 只有本机逆向/排障时显式开：EMPIRE_CAPTURE_REQUESTS=1。
+    captureRequests: bool(env.EMPIRE_CAPTURE_REQUESTS, false),
     // 未实现命令的响应策略：empty(空 200) / error(500) / echo(回显 body)
     unknownPolicy: env.EMPIRE_UNKNOWN_POLICY || 'empty',
     logLevel: env.EMPIRE_LOG_LEVEL || 'info',
     // 只有显式信任反代时才读 X-Forwarded-For；否则用 socket 地址做会话绑定。
     trustProxy: bool(env.EMPIRE_TRUST_PROXY, false),
 
+    // /debug/state 默认关闭；开启后仍要求 admin token（见 index.js）。
+    debugState: bool(env.EMPIRE_DEBUG_STATE, false),
+
     // ── WebSocket / JSON API（新 Web 客户端、GM、客服）──────────────
     wsPath: env.EMPIRE_WS_PATH || '/ws',
-    // WS Origin 白名单，逗号分隔；* 表示不校验（仅本地/内网建议）
-    wsOrigin: env.EMPIRE_WS_ORIGIN || '*',
+    // WS Origin 白名单，逗号分隔。
+    // 生产（NODE_ENV=production）默认空 = 只允许同源；开发默认 *。
+    wsOrigin: env.EMPIRE_WS_ORIGIN != null ? env.EMPIRE_WS_ORIGIN : (isProd ? '' : '*'),
     wsMaxMessageBytes: int(env.EMPIRE_WS_MAX_MESSAGE_BYTES, 256 * 1024),
     wsRatePerSec: int(env.EMPIRE_WS_RATE_PER_SEC, 30),
     authRatePerMin: int(env.EMPIRE_AUTH_RATE_PER_MIN, 10),
     tokenTtlMs: int(env.EMPIRE_TOKEN_TTL_MS, 24 * 60 * 60 * 1000),
-    // HTTP JSON API 的 CORS；生产应配具体域名
-    corsOrigin: env.EMPIRE_CORS_ORIGIN || '*',
+    // HTTP JSON API 的 CORS；生产默认空 = 不发 ACAO（只允许同源）。
+    corsOrigin: env.EMPIRE_CORS_ORIGIN != null ? env.EMPIRE_CORS_ORIGIN : (isProd ? '' : '*'),
+    isProd,
   };
 }

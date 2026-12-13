@@ -1,0 +1,27 @@
+# Docker 构建上下文只保留运行必需内容。
+# 原版 JAR / APK / 反编译产物 / 创作台 node_modules 都不进镜像。
+*
+!server/
+!server/**
+!tools/
+!tools/**
+!analysis/
+!analysis/i18n-zh.json
+!branding/
+!branding/**
+!deploy/
+!deploy/**
+
+# 运行数据与依赖
+server/node_modules
+server/.data
+server/captures
+server/.cache
+server/*.log
+server/.server.log
+server/.server.pid
+
+# 部署私有文件
+deploy/.env
+deploy/backups
+deploy/data

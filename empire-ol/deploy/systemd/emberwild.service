@@ -1,0 +1,37 @@
+# 裸机（非 Docker）部署单元示例。
+#   sudo cp deploy/systemd/emberwild.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now emberwild
+#
+# /etc/emberwild.env 至少包含：
+#   NODE_ENV=production
+#   EMPIRE_PG_URL=postgres://empire:***@127.0.0.1:5432/empire
+#   EMPIRE_BIND_HOST=0.0.0.0
+#   EMPIRE_SERVER_PORT=18790
+#   EMPIRE_SERVER_HOST=play.example.com
+#   EMPIRE_CAPTURE_REQUESTS=0
+#   EMPIRE_DEBUG_STATE=0
+[Unit]
+Description=Emberwild game server (monolith)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=emberwild
+Group=emberwild
+WorkingDirectory=/opt/emberwild/empire-ol/server
+EnvironmentFile=/etc/emberwild.env
+ExecStart=/usr/bin/node src/index.js
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/emberwild/empire-ol/server/.data /opt/emberwild/empire-ol/server/.cache
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target
