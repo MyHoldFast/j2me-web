@@ -135,17 +135,20 @@ export function dispatchXCommand(player, raw, deps = {}) {
     case 'xcountrydegraderank':
       result = callIf(social.removeOfficer, player, num(args[0]));
       break;
-    case 'xcountrybuild':
-      // 客户端：xcountrybuild <建筑id> <等级> [true]（bi.java:12681/18223）
-      result = social.buildNationBuilding(player, num(args[0]), num(args[1]) || 1);
+    case 'xcountrybuild': {
+      // 客户端：xcountrybuild <槽位> <建筑类型> [true]（bi.java:12681/18223）
+      const slot = num(args[0]);
+      const type = num(args[1]);
+      result = social.buildNationBuilding(player, type, 1, { slot });
       break;
+    }
     case 'xcountryupgrade':
-      // 客户端：xcountryupgrade <建筑id> [true]（bi.java:12709/18327）
-      result = social.upgradeNationBuilding(player, num(args[0]));
+      // 客户端：xcountryupgrade <槽位> [true]（bi.java:12709/18327）
+      result = social.upgradeNationBuilding(player, num(args[0]), { slot: num(args[0]) });
       break;
     case 'xcountrybuilingremove':
-      // 客户端：xcountrybuilingremove <建筑id>（bi.java:1382）
-      result = social.removeNationBuilding(player, num(args[0]));
+      // 客户端：xcountrybuilingremove <槽位>（bi.java:1382）
+      result = social.removeNationBuilding(player, num(args[0]), { slot: num(args[0]) });
       break;
     case 'xopencountry':
       result = { ok: true, nation: nationOf(player) ? social.listNations().find(x => x.id === nationOf(player).id) : null };
