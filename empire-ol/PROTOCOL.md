@@ -1938,6 +1938,16 @@ matchOrderWithListing(buyer, seller, listing, order):
   [u8 count]` + `[u8 a][utf c][i32 b]`；0 行会被客户端当成
   「E-mail list failed to obtain system」。
 
+- **bit14（16384）任务定义段**：必须放进 r13 首次 BASE，否则客户端
+  `ba.a(dis,mask=2)` 永远收不到任务定义，`ba.c` 为空 → NPC 菜单没有任务。
+  首次请求（map=-1 / b=0）即下发。
+- **az 尾部 af/ag 保持 0**：`ba.a(az,ba)`（ba.java:453）= `!az.d &&
+  af==map && ag==npc`，为 true 时 `bp.a(ba)` 会 `continue` 跳过该任务
+  （bp.java:861）。把真实 map/npc 写进去反而让可接任务从 NPC 菜单消失。
+- **商店**：商人 `shopId` → `ba.extra {id:shopId}` → `bp(40)` →
+  `bi.a(short)` → `r=80&shop=<id>&type=1`；`handleShop` 按 shopId 反查地图。
+  真机已打开商店窗（商店/背包两格），商品与价格来自 r=80。
+
 ## 三十三、宠物融合与出战加成（r=44 / xcombinepet / xdeletecombinepet）
 
 ### 33.0 r=43 是「查看指定宠物」，不是固定回自己的出战宠

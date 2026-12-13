@@ -590,6 +590,9 @@ export function missionRow(def = {}) {
     i16(0), utf(''), utf(''), u8(0), u8(0), i16(0), utf(''), u8(0), u8(0), u8(0),
     // ap / aq（链）与 声望 / 国家贡献
     i16(def.ap ?? 0), u8(0), u8(0), i16(def.aq ?? 0), i16(sh(def.rep)), i16(sh(def.contrib)),
+    // af/ag 必须保持 0：客户端 `ba.a(az,ba)` = `!az.d && af==map && ag==npc`
+    // 为 true 时任务会被**跳过**（bp.java:861）。填真实 map/npc 反而让可接
+    // 任务从 NPC 菜单消失；0 表示“不属于任何 NPC”，可接任务才会被列出。
     i32(0), i32(0), i32(0), i32(0), i32(0), i32(0),
   ]);
 }

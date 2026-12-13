@@ -86,7 +86,7 @@ test('handleMap 头部与 flags 正确（必须含 bit 256 才能让 ai.n 返回
   assert.equal(b.readInt32BE(5), 1);        // n3 mapId
   // 12-11：bit13(ba 怪物) + bit16(怪物组) + bit17(怪物定义) 必须三件套一起下发
   // 12-13：追加 value 4（az.ak 任务状态位图）——不整块下发，客户端会留着上次的位
-  const expectedFlags = 2 | 4 | 8 | 16 | 256 | 2048 | 8192 | 0x10000 | 0x20000 | 0x100000 | 524288;
+  const expectedFlags = 2 | 4 | 8 | 16 | 256 | 2048 | 8192 | 16384 | 0x10000 | 0x20000 | 0x100000 | 524288;
   assert.equal(b.readInt32BE(29), expectedFlags);
   assert.ok(b.length > 33);                 // 含玩家实体 + ba 物件
   // NPC 只来自 bit13 的 ba 实体（bit3 是已接任务列表，不是 NPC 列表）
