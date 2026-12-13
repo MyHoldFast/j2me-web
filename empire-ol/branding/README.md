@@ -108,8 +108,8 @@ node tools/apply-branding.mjs build/empire-zh-local.jar /tmp/emberwild.jar
 ```
 
 输出前会做**品牌残留检查**：`lakoo`、`拉阔`、`Empire`、`帝国`、`©2009`、`©2011`、
-`Pinoyden`、`dzebb`、`mzoneph`、`ykhandler`、`211.147.250.193`、`gmp.i139.cn`、
-`lkt/bbs` 任一命中都会报错并拒绝产出 JAR。
+`Pinoyden`、`HUI 2.02`、`More Handler App`、`dzebb`、`mzoneph`、`ykhandler`、
+`211.147.250.193`、`gmp.i139.cn`、`lkt/bbs` 任一命中都会报错并拒绝产出 JAR。
 
 ## 5. 新增一条替换规则
 

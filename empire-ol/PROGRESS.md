@@ -587,8 +587,8 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
     `帝国OL-local*.jar`；站点只保留 `emberwild-local-<hash>.jar`。
   - `apply-branding` 新增 `BG.png`（原版 “Handler's Mod by dzebb” 水印）、
     class 常量池裸 `lakoo`、旧支付域名（`211.147.250.193` / `gmp.i139.cn` /
-    `10.0.0.172`）、`lkt/bbs` 路径以及主菜单底部
-    `©2011 Pinoyden.com.ph` 的替换。
+    `10.0.0.172`）、`lkt/bbs` 路径、主菜单底部 `©2011 Pinoyden.com.ph`
+    以及 HandlerUI 设置页的 `HUI 2.02` / `More Handler App` 的替换。
   - `MIDlet-Name` 从 `EmberwildHandlerUI` 改为 `Emberwild`，不再保留 HandlerUI 后缀。
   - 新增**品牌残留检查**：`lakoo/拉阔/Empire/帝国/©2009/dzebb/mzoneph/ykhandler/
     旧支付域名/lkt/bbs` 任一命中就报错并拒绝输出 JAR；`jar-service` 随之失败，

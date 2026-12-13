@@ -86,7 +86,7 @@ function patchTextTable(entry, fmt) {
 // ---- 3) class 常量池 ----
 // 统一替换品牌词。裸 "lakoo" 是旧 WAP 支付渠道键（本项目不做充值），
 // 替换成当前品牌不会影响主流程；留着反而是可被检索到的原作品牌。
-const BRAND_CONSTANT_RE = /Empire|lakoo|拉阔|帝国|©2009|©2011|Pinoyden|211\.147\.250\.193|gmp\.i139\.cn|10\.0\.0\.172|lkt\/bbs|Handler's Mod|dzebb|mzoneph|ykhandler/;
+const BRAND_CONSTANT_RE = /Empire|lakoo|拉阔|帝国|©2009|©2011|Pinoyden|HUI 2\.02|More Handler App|211\.147\.250\.193|gmp\.i139\.cn|10\.0\.0\.172|lkt\/bbs|Handler's Mod|dzebb|mzoneph|ykhandler/;
 
 function patchClassUtf8(bytes) {
   if (bytes.readUInt32BE(0) !== 0xcafebabe) return { data: bytes, changed: 0 };
@@ -145,6 +145,8 @@ const FORBIDDEN = [
   ['©2009', /©2009/],
   ['©2011', /©2011/],
   ['Pinoyden', /Pinoyden/i],
+  ['HUI 2.02', /HUI 2\.02/],
+  ['More Handler App', /More Handler App/],
   ['dzebb', /dzebb/i],
   ['mzoneph', /mzoneph/i],
   ['ykhandler', /ykhandler/i],
