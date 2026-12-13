@@ -196,6 +196,18 @@ test('打包文本与 readUTF 两条通道不混用（NPC 名用 readUTF）', ()
   assert.ok(!buf.includes(packText('名字')), 'ba 文本不应是打包流');
 });
 
+test('内容包：商人 shopId=1001 → ba.extra 带商店入口（bp.java:320）', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'empire-shopnpc-'));
+  fs.writeFileSync(path.join(dir, 'world.json'), fs.readFileSync(PACK));
+  const m1 = new WorldStore(dir).getMap(1);
+  const host = (m1.bas || []).find(b => b.name === '商人');
+  assert.ok(host, '地图 1 应有商人 ba');
+  const shopRow = host.extra.find(x => Number(x.id) === 1001);
+  assert.ok(shopRow, '商人必须下发商店 extra（id=shopId 1001），否则客户端没有商店入口');
+  assert.ok(shopRow.name.includes('商店'), `菜单名应含商店：${shopRow.name}`);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('内容包：宠物训练师 windows code=37 → ba.extra.t=37（打开 bd 融合窗）', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'empire-petnpc-'));
   fs.writeFileSync(path.join(dir, 'world.json'), fs.readFileSync(PACK));
