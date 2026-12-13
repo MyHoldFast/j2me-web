@@ -1900,11 +1900,12 @@ matchOrderWithListing(buyer, seller, listing, order):
   登录时是 (0,0)，NPC 交互目标格跟着错。r=12 心跳补一条
   `ce type4`（`ce.java:2401`：e=byte9、f=byte10、l=bytes1..4），
   首次心跳把玩家格坐标写回客户端；实机 tooltip 从 `(0,0)` 变为 `(2,2)`。
-- **婚礼窗边界（已接受）**：客户端没有菜单入口，婚礼/祝福界面只存在于
-  婚礼场景的 bj 对象（`s2 == 45..51`，bi.java:5680-5770），需要先成为夫妻
-  并进入婚礼场景。玩家入口明确采用**聊天命令**（`#marry/#propose/#accept/#reject`），
-  仪式/祝福的客户端场景入口不在本轮范围内；`xwedding_*` / `xhome_bless`
-  服务端命令已就绪。
+- **婚礼客户端入口（12-13 已加 NPC）**：内容包新增 NPC 8201「婚礼司仪」，
+  `windows:[{name:'婚礼列表',code:44},{name:'举办婚礼',code:45}]` →
+  ba.extra t=44/45 → `bi.a(short)`；44 打开
+  「婚礼列表 / 申请举办 / 我的祝福」，45 打开「举办婚礼」。
+  r=50 已按 type 0/1/2/3 返回祝福/本场/时段列表（`handleMarriage`）。
+  聊天命令 `#marry/#propose/#accept/#reject` 仍保留为备用入口。
 
 
 ## 三十三、宠物融合与出战加成（r=44 / xcombinepet / xdeletecombinepet）
