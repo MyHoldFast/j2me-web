@@ -858,9 +858,25 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - **测试**：npc-menu 新增拍卖师 extra=23 / 格坐标断言。
   server **659 单测（658 通过 + 1 PG 跳过）**；content:check OK。
 
+### 5.65 竞技/比武入口真机闭环（r=47 列表 + xapplymatch）
+
+- **入口定位**：客户端窗口码 **43** → `ai.A()` = `r=47&pid=`（bi.java:5790），
+  r=47 响应 `ai.j` 解析成 `b` 窗（比武场列表）。以前没有对应 NPC。
+- **内容**：新增 NPC 8203「竞技场管理员」，`windows:[{name:'比武场',code:43}]`，
+  放在地图 1 (4,4)（像素 96,96）。
+- **服务端**：`handleMail` 的 r=47 分支本来就返回 `arena.opponentsOf`
+  （按等级差 ≤10 过滤），无需改协议。
+- **真机**：走到 (4,3) 面向下 → 菜单「比武场 / 比武场 / 离开」（e 文本 + extra 43）
+  → r=47 → 列表「验收amxlg5tpw Lv5」；选中 → 选项（查看详情/观战/参战/返回）
+  → 参战 → 确认框（金币 80 / 银 10 / 铜 5）→ 确定 →
+  客户端发 `xapplymatch 2`（r=15 的 `&cmd=` UTF-16BE）；
+  `/api/arena` 返回 `me.queued=true`、`queue.size=1`。
+- **测试**：npc-menu 新增竞技场管理员 extra=43 / 格坐标断言。
+  server **660 单测（659 通过 + 1 PG 跳过）**；content:check OK。
+
 ### 6. 验证
 
-- server：**659 单测（658 通过 + 1 条 PG 按需跳过）**，新增
+- server：**660 单测（659 通过 + 1 条 PG 按需跳过）**，新增
   `test/nation-building.test.js`（4 项：国家建筑建造/升级/拆除、r83 列表逐字节、
   权限、国库/上限）、`test/marriage-chat.test.js`（2 项：聊天求婚/接受、拒绝/找不到角色）、
   `protocol.test.js` 的造型三组断言，新增

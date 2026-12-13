@@ -1971,6 +1971,11 @@ matchOrderWithListing(buyer, seller, listing, order):
   `ba.extra {id:23}`（当前内容：拍卖师 8202）。「我的寄售物品」发
   `r=93&type=1`；「撤销寄售」发 `r=94&op=2&mid=<listingId>`。
 
+- **竞技/比武入口**：客户端窗口码 **43** → `ai.A()` = `r=47&pid=`
+  （bi.java:5790）；r=47 响应 `ai.j` 解析为 `b` 窗（比武场列表）。
+  「参战」确认后发 **`xapplymatch <opponentPid>`**（bi.java:11681）。
+  服务端 r=47 = `arena.opponentsOf`（等级差 ≤10），xapplymatch 入队。
+
 ## 三十三、宠物融合与出战加成（r=44 / xcombinepet / xdeletecombinepet）
 
 ### 33.0 r=43 是「查看指定宠物」，不是固定回自己的出战宠
