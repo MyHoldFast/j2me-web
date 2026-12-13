@@ -64,9 +64,11 @@ function readBu(b, p) {
   for (let k = 0; k < 6; k++) p.i16();     // u..z
   p.u8(); p.i16(); p.u8(); p.i16();        // H/I J/K
   p.u8(); p.u8(); p.u8(); p.u8(); p.i16(); // b R c d e
+  // case3（type 27）到 e 就结束，直接 L/M/N/O（ai.java:2724-2755）
+  if (isCase3) { p.u8(); p.i16(); p.i16(); p.u8(); return; }
   const f = p.i16(); if (f > 0) { p.u8(); p.utf(); }
   p.i16(); p.u8(); p.i16();                // ag/ah/ai
-  if (isCase3 || isCase1) { p.u8(); p.i16(); p.i16(); p.u8(); }
+  if (isCase1) { p.u8(); p.i16(); p.i16(); p.u8(); }
   else p.i16();
 }
 

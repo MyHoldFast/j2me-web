@@ -56,6 +56,19 @@ test('r=44 预览：int[12] 布局、字节消费完、不修改宠物', () => {
   assert.equal(JSON.stringify(pets.list(p)), before, '预览不得改数据');
 });
 
+test('r=44 只选主宠（pet2=-1）不能误判 same_pet', () => {
+  const { p, a } = twoPets('preview-one');
+  const buf = handlePetCombine({ r: '44', pid: String(p.id), pet1: String(a.defId), pet2: '-1', type: '1' });
+  const r = reader(buf);
+  assert.equal(r.u8(), 44);
+  assert.equal(r.i16(), 0, 'status 必须 0，否则客户端弹模态错误框');
+  assert.equal(r.u8(), 1, 'type');
+  for (let i = 0; i < 6; i++) r.i16();
+  for (let i = 0; i < 3; i++) r.i32();
+  r.u8(); r.u8();
+  assert.equal(r.pos, buf.length, 'int[12] 恰好消费完');
+});
+
 test('xcombinepet：主宠保留、副宠消失、属性增加、融合位 +1', () => {
   const { p, a, b } = twoPets('combine');
   const hp0 = a.maxHp;

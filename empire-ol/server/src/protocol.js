@@ -322,7 +322,9 @@ export function playerEntity(opts = {}) {
   parts.push(i32(0), i32(0));               // Z, aa
   parts.push(u8(0));                        // ac
   parts.push(i32(0), i32(0));               // ad, ae
-  parts.push(u8(0), u8(0), u8(0));          // an, ao, I
+  // an = 宠物栏容量（am 构造 `new am(g)` 会 `a(g.an)` → h = an*10+19）。
+  // 默认 3 → 20..49 槽（30 个宠物位），与客户端 bd/cp 的固定扫描区间一致。
+  parts.push(u8(opts.petBagLevel ?? 3), u8(0), u8(0)); // an, ao, I
   parts.push(u8(0), u8(0), u8(0));          // 3 个未使用 readByte
   parts.push(i32(0), i32(0));               // aB, aG
   parts.push(utf(opts.name ?? 'Player'));   // aH = name
@@ -877,6 +879,20 @@ export function buItem(it = {}) {
     u8(pick(it, 'd', 'd', 0) & 0xff),
     i16(pick(it, 'e', 'e')),
   );
+  // ★ case3（type=27 宠物）在 `e` 之后**直接**是 L/M/N/O：
+  //   ai.b @ ai.java:2724-2755 的 case3 没有 f/g/h 与 ag/ah/ai。
+  //   以前这里把 case1 的字段也写进 case3，宠物 bu 会多 9 字节，
+  //   客户端读完整个背包段后位置错位 → 后续 bit 段解析异常 → 退回登录。
+  if (isCase3) {
+    parts.push(
+      u8(pick(it, 'L', 'L', 0) & 0xff),
+      i16(pick(it, 'M', 'M')),
+      i16(pick(it, 'N', 'N')),
+      u8(pick(it, 'O', 'O', 0) & 0xff),
+    );
+    return Buffer.concat(parts);
+  }
+
   // ★ 必须先用数值判断再写字节：i16() 返回 Buffer，直接比较会恒为假，
   //   导致服务端不写 g/h 而客户端按 f>0 去读 → 越界（12-05 测试抓到）
   const fVal = pick(it, 'f', 'f');
@@ -887,8 +903,8 @@ export function buItem(it = {}) {
     u8(pick(it, 'enchantValue', 'ah') & 0xff),
     i16(pick(it, 'enchantExtra', 'ai')),
   );
-  if (isCase3 || isCase1) {
-    parts.push(                                                      // case1/3 独有 L M N O
+  if (isCase1) {
+    parts.push(                                                      // case1 独有 L M N O
       u8(pick(it, 'L', 'L', 0) & 0xff),
       i16(pick(it, 'M', 'M')),
       i16(pick(it, 'N', 'N')),
