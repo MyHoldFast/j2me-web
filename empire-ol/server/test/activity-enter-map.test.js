@@ -51,7 +51,7 @@ test('r91 行：e=目标地图 id、f/g=进入格坐标（内容配置才下发�
   assert.equal(noMap.e, 0, '没配地图 → e=0，客户端不显示「进入活动地图」');
 });
 
-test('心跳 type4 进图：pendingMaps 记地图+格坐标，下一次 r13 生效', () => {
+test('心跳 type4 进图：pendingMaps 记地图+格坐标，下一次 r13 生效', async () => {
   const p = newPlayer('hb-enter');
   const d = queue(p.id, 2, 5, 6);
   const hb = handleHeartbeat({ r: '12', pid: String(p.id), map: MAP, d });
@@ -60,8 +60,10 @@ test('心跳 type4 进图：pendingMaps 记地图+格坐标，下一次 r13 生�
   const map = handleMap({ r: '13', pid: String(p.id), map: MAP, b: '0', t: '1' });
   assert.equal(map[0], 13);
   assert.equal(map.readInt32BE(5), 2, 'r13 头 mapId = 目标地图');
-  assert.equal(map.readInt32BE(17), 5 * 24, 'x = e*24');
-  assert.equal(map.readInt32BE(21), 6 * 24, 'y = f*24');
+  // ★ 头 n4/n5/n6 现在是金币/银币/铜币（ai.g.J/K/L），坐标走 bit8 的 bx 实体。
+  const { sessions } = await import('../src/sessions.js');
+  const pos = sessions.get(p.id);
+  assert.deepEqual([pos.x, pos.y], [5, 6], 'bit8 落点 = type4 的格坐标（e,f）');
 });
 
 test('活动 id 不是地图：type4 仍走任务/活动分发（不被误传送）', () => {

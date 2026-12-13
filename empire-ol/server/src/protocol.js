@@ -304,10 +304,13 @@ export function playerEntity(opts = {}) {
   // ★ bw = 等级：HUD 显示 "Lv" + bv.bw，见 v.java:1453
   parts.push(u8(opts.level ?? 1));          // bw
   // ★ W/X = 经验当前/最大：HUD 经验条读 bv.c(11)/c(80)，见 v.java:1476
-  // ★ J/K/L = 玩家 x/y/朝向（ai.n case 2 → bv.b(bx) 会拷贝这三个字段）。
-  //   虽然 bit256 头的 n4/n5/n6 最后会覆盖它们，但增量响应不含 bit256 时必须靠这里。
+  // ★ J/K/L = **金币/银币/铜币**，不是坐标：
+  //   - 商店/购买校验直接比较 `ai.g.J >= bu.ab`（bi.java:15891、b.java:241）；
+  //   - 主界面金币显示 `String.valueOf(ai.g.J)`（bi.java:13317）。
+  //   坐标来自 bit8/bit9 的 bx 实体（bx.java:815 `b(bx)` 拷贝 bp/bq），
+  //   这里发 x/y 会让客户端把像素坐标当金币（旧 bug：买 50 金币显示「只有 48」）。
   parts.push(i32(opts.exp ?? 0), i32(opts.expMax ?? 100),
-             i32(opts.x ?? 0), i32(opts.y ?? 0), i32(opts.dir ?? 0)); // W,X,J,K,L
+             i32(opts.gold ?? 0), i32(opts.silver ?? 0), i32(opts.copper ?? 0)); // W,X,J,K,L
   parts.push(i32(0));                       // M
   for (let i = 0; i < 4; i++) parts.push(i16(0)); // aq[4]
   // ★ ai.F = 战斗随机种子：ai.n(dis) @ ai.java:3389 读入，bi.java:10409

@@ -242,15 +242,24 @@ export function dispatchCommands(player, commands = [], deps = {}) {
           return map ? shop.buy(player, map, { defId: id, count: amount })
             : { ok: false, reason: 'no_map' };
         }
-        // e=1 按物品 id 买（ai.c(id)：cost V/W/X/Y，ce.java:1250-1279）
-        // 只有当前地图商店真的卖这个 id 才镜像，避免凭空成交。
+        // e=1 商店货架购买（ce.java:1255-1290）：
+        //   `ai.c(this.j)` = 商店商品向量 t 的**下标**，不是 defId；
+        //   i = 商店 id（ai.M），f = 数量。真机样本 ce15：
+        //   e=1 f=1 g=1 i=1001 j=2 → 买 shop 1001 货架第 3 件（交易卡 46581）。
+        //   老样本（j 直接是 defId）保留兜底。
         if (code === 1) {
           const map = deps.map || null;
           if (!map) return { ok: false, reason: 'no_map' };
-          const sold = Array.isArray(map.shopItems)
-            && map.shopItems.some(r => Number(r.id ?? r.defId) === Number(id));
-          if (!sold) return null;
-          return shop.buy(player, map, { defId: id, count: amount });
+          const rows = Array.isArray(map.shopItems) ? map.shopItems : [];
+          const shopId = Number(f.i ?? 0) || 0;
+          const idx = Number(f.j ?? 0);
+          let defId = 0;
+          if (shopId && Number.isInteger(idx) && idx >= 0 && idx < rows.length) {
+            defId = Number(rows[idx].id ?? rows[idx].defId) || 0;
+          }
+          if (!defId && rows.some(r => Number(r.id ?? r.defId) === Number(id))) defId = id;
+          if (!defId) return null;
+          return shop.buy(player, map, { defId, count: amount });
         }
         // e=4 升级/加点（ce.java:1366-1404）：
         //   `bv.e(j)` 取已学技能 bz → 校验 → `bz.c(entity)` 算花费（按等级三角：

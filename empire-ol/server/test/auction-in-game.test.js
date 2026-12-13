@@ -328,7 +328,7 @@ test('r=93 type=3 过滤器：value = av.e(byte[4])（部位/品质/等级段/�
 
   // 金创药 level=1、无品质字段（默认普通）
   const goldOnly = parseR93(handleItemDetail({ pid: seller.id, type: '3', value: pack(0, 0, 0, 1), page: '0' }));
-  assert.equal(goldOnly.status, 1);
+  assert.equal(goldOnly.status, 2, 'type=3 → status=2 → 客户端打开 cg(45)（含购买），不是 cg(46) 撤销寄售');
   assert.ok(goldOnly.rows.some(r => r.ab === 90), '货币=黄金 能看到');
 
   const silver = parseR93(handleItemDetail({ pid: seller.id, type: '3', value: pack(0, 0, 0, 2), page: '0' }));
@@ -345,7 +345,7 @@ test('r=93 type=3 过滤器：value = av.e(byte[4])（部位/品质/等级段/�
 
   // 空结果不再退静态样例（否则过滤/搜索会失真）
   const none = parseR93(handleItemDetail({ pid: seller.id, type: '2', name: '绝对不存在的物品', page: '0' }));
-  assert.equal(none.status, 1);
+  assert.equal(none.status, 2, 'type=2 也是搜索结果窗 cg(45)');
   assert.equal(none.rows.length, 0);
 });
 

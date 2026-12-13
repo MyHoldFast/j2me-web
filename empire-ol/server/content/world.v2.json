@@ -1805,6 +1805,14 @@
         "durability": 80,
         "durabilityMax": 100,
         "reqLevel": 27
+      },
+      {
+        "id": 46581,
+        "name": "交易卡",
+        "desc": "在市场寄售/收购物品所需的凭证，购买后消耗一张。",
+        "type": 0,
+        "level": 1,
+        "price": 10
       }
     ],
     "equipment": [
@@ -2088,6 +2096,11 @@
           {
             "itemId": 10090,
             "price": 200,
+            "count": 1
+          },
+          {
+            "itemId": 46581,
+            "price": 10,
             "count": 1
           }
         ]

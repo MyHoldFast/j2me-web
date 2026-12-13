@@ -1976,6 +1976,23 @@ matchOrderWithListing(buyer, seller, listing, order):
   「参战」确认后发 **`xapplymatch <opponentPid>`**（bi.java:11681）。
   服务端 r=47 = `arena.opponentsOf`（等级差 ≤10），xapplymatch 入队。
 
+- **r13 响应头 n4/n5/n6 = 三币种**（`ai.g.J/K/L`，ai.java:5109）：
+  客户端购买校验 `ai.g.J >= bu.ab`（bi.java:15891）、主界面金币
+  `String.valueOf(ai.g.J)`（bi.java:13317）。发像素坐标会让客户端
+  把 48px 当 48 金币而拒绝购买。玩家坐标只走 bit8/bit9 的 bx 实体。
+  playerEntity 的 J/K/L 同样是金币/银币/铜币。
+- **r=93 结果窗由 status 决定**：type=1（我的寄售）→ status=1 →
+  `cg(46)`（只有撤销寄售）；type=2/3（搜索/过滤）→ status=2 →
+  `cg(45)`（含 `av.d(1)` 购买）。一律回 1 会让别人的挂单也显示撤销寄售。
+- **商店购买 ce type15 e=1**：`i`=商店 id、`j`=货架下标（`ai.c(j)`
+  @ai.java:889 取 `ai.t` 向量）、`f`=数量；**不是 defId**。
+  e=6 才是按 defId 买。真机样本 `0F01010103E90002`（shop 1001 第 3 件）。
+- **寄售资格**：客户端 `ai.e(ai.g)` 检查背包 46581-46584（交易卡）。
+  交易卡要放进商店/掉落，否则「寄售物品」只弹「寄售物品需持有交易卡」。
+- **任务击杀/交付**：接取 mask=1、交付 mask=8（ce type12/e=82）。
+  击杀由客户端本地战斗结算 r=33（bs=2）触发服务端 `quests.onKill`；
+  交付在任务 NPC 菜单首项「完成 <任务名>」。
+
 ## 三十三、宠物融合与出战加成（r=44 / xcombinepet / xdeletecombinepet）
 
 ### 33.0 r=43 是「查看指定宠物」，不是固定回自己的出战宠

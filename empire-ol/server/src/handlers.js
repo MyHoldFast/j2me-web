@@ -978,9 +978,12 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
       const pc = m?.player || {};
       const acc = accounts.findPlayer(pid) || {};
       const selfPos = playerPosition(pid, m) || { x: 100, y: 100, dir: 0 };
+      const money = moneyOf(acc);
       return playerEntity({
         id: Number(acc.id ?? 1) || 1,
         ...selfPos,
+        // ★ J/K/L = 金币/银币/铜币（见 protocol.playerEntity 注释）。
+        gold: money.gold, silver: money.silver, copper: money.copper,
         name: acc.name ?? 'Player',
         // ★ HUD/战斗的当前 HP 都读这个字段。用等级上限满血呈现，
         //   避免历史结算把残血写成“上限”后一进战斗就被秒（见 stats.js）。
@@ -1296,20 +1299,21 @@ export function handleMap(params = {}) {
     if (Number.isFinite(n) && n > 0) flags = n;
   }
 
-  // ★ 服务端权威坐标：ai.n(byte[]) case 256 @ ai.java:5109 把响应头的
-  //   n4/n5/n6 直接赋给 ai.g.J / ai.g.K / ai.g.L（玩家坐标与朝向）。
-  //   这里从 world.spawn 取，改 world.json 的 spawn 即可改变玩家落点。
-  // ★ J/K/L 用“该玩家自己的位置”，不是全局 spawn：多客户端在线时
-  //   全局 spawn 会被别人的移动覆盖，导致客户端被拽位、战斗碰撞判定失准。
+  // ★ 响应头 n4/n5/n6 → `ai.g.J/K/L`（ai.n case 256 @ ai.java:5109）。
+  //   客户端把这三个字段当 **金币/银币/铜币** 用：购买校验 `ai.g.J >= bu.ab`
+  //   （bi.java:15891）、主界面金币显示 `String.valueOf(ai.g.J)`（bi.java:13317）。
+  //   以前这里发的是像素坐标，导致「买 50 金币显示只有 48」而买不了。
+  // ★ 玩家坐标不在这里：bit8/bit9 的 bx 实体带 bp/bq（bx.java:815），
+  //   bit8 从 playerPosition 取值，多客户端/传送门都以它为准。
   const headerPid = Number.parseInt(params.pid ?? '1', 10) || 1;
-  const spawn = playerPosition(headerPid, world.getMap(map));
+  const headerMoney = moneyOf(accounts.findPlayer(headerPid) || {});
   const parts = [
     u8(13),
     i32(0),        // n2 版本
     i32(map),      // n3 mapId
     i32(0),        // bi
     i32(1),        // bk
-    i32(spawn.x ?? 100), i32(spawn.y ?? 100), i32(spawn.dir ?? 0),  // J/K/L
+    i32(headerMoney.gold), i32(headerMoney.silver), i32(headerMoney.copper),  // J/K/L
     i32(flags),
   ];
   // 严格按 bit 升序写段（ai.n 顺序解析）
@@ -2082,7 +2086,12 @@ export function handleItemDetail(params = {}) {
   });
   // 空结果就回 count=0：客户端 `bi.java:8188` 会自己提示「没有寄售请求」，
   // 不要退回静态样例（那会让过滤器/搜索结果失真）。
-  return itemDetailResponse(slice, type & 0xff, 1);
+  // ★ status 决定客户端打开哪个结果窗：type=1（我的寄售）→ status=1 →
+  //   cg(46)（标题「Consignment items have been」，选项只有撤销寄售）；
+  //   type=2/3（搜索/过滤器）→ status=2 → cg(45)（标题「Exchange」，选项含
+  //   `av.d(1)` 购买）。以前一律回 1，导致搜索别人的挂单也显示「撤销寄售」。
+  const status = type === 1 ? 1 : 2;
+  return itemDetailResponse(slice, type & 0xff, status);
 }
 
 function itemNameOf(listing = {}) {
