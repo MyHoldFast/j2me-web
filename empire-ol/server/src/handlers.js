@@ -1644,25 +1644,52 @@ export function handleQuestOp(params = {}) {
   return r;
 }
 
-// ★ 修正（12-05）：分发器映射
-//   case 43 → ai.j(byte[],StringBuffer) @5757 → ai.a(dis,true,false) @3632（宠物/角色详情实体）
-//   case 44 → ai.k(byte[],Vector) @2515 → int[12]（宠物属性详情，bd 窗口）
-//   case 47 → ai.j(byte[],Vector) @2468 → aq 列表（竞技场对手，class b）
+// ★ 分发器映射（12-13 再次校正）
+//   case 43 → ai.j(byte[],StringBuffer) @5757 → ai.a(dis,true,false) @3632：
+//     请求 ai.e(n2,n3) @2140 = `pid,petid,tid`，返回**被查看的宠物实体**
+//     （petid=宠物 id，tid=所属角色；缺省用自己出战宠物）。
+//   case 44 → ai.k(byte[],Vector) @2515 → int[12]：宠物融合预览（不是属性详情）
+//   case 47 → ai.j(byte[],Vector) @2468 → aq 列表（竞技场对手）
 // 之前把 43 当邮件列表、47 当 bv 列表是把 case 号看串了，已按分发器改正。
 export function handlePetDetail(params = {}) {
   const m = mapOf(params);
-  const p = accounts.findPlayer(String(params.pid ?? '0'));
+  const pid = String(params.pid ?? '0');
+  const p = accounts.findPlayer(pid);
   const ov = m?.petDetail || {};
-  if (p) {
-    const d = pets.toDetail(p);
+  const wantedRaw = String(params.petid ?? '');
+  const wanted = Number.parseInt(wantedRaw, 10);
+  const targetPid = String(params.tid ?? '');
+  let owner = p;
+  let pet = null;
+  const findIn = (player) => {
+    if (!player || !wantedRaw) return null;
+    return (player.pets || []).find(x => String(x.id) === wantedRaw
+      || (Number.isFinite(wanted) && (Number(x.defId) === wanted || Number(x.id) === wanted))) || null;
+  };
+  pet = findIn(p);
+  if (!pet && targetPid) {
+    owner = accounts.findPlayer(targetPid);
+    pet = findIn(owner);
+  }
+  if (!pet && wantedRaw) {
+    // 跨角色查看：先按宠物字符串 id，再按 defId 回退。
+    owner = (accounts.state.players || []).find(x => (x.pets || []).some(y => String(y.id) === wantedRaw)) || owner;
+    pet = owner ? (owner.pets || []).find(y => String(y.id) === wantedRaw) : null;
+    if (!pet && Number.isFinite(wanted)) {
+      owner = (accounts.state.players || []).find(x => (x.pets || []).some(y => Number(y.defId) === wanted)) || owner;
+      pet = owner ? (owner.pets || []).find(y => Number(y.defId) === wanted) : null;
+    }
+  }
+  if (owner) {
+    const d = pets.toDetail(owner, pet);
     if (d) {
       return petDetailResponse({
-        id: 1,
+        ...ov,
+        id: Number(pet?.defId) || Number(pet?.id) || 1,
         name: d.name,
         level: d.level,
         U: d.hp, V: d.mp, W: d.maxHp, X: d.maxMp,
         b: d.atk, k: d.def,
-        ...ov,
       });
     }
   }

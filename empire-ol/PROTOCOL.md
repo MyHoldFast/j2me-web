@@ -1858,6 +1858,14 @@ matchOrderWithListing(buyer, seller, listing, order):
 
 ## 三十三、宠物融合与出战加成（r=44 / xcombinepet / xdeletecombinepet）
 
+### 33.0 r=43 是「查看指定宠物」，不是固定回自己的出战宠
+
+- 请求 `ai.e(int n2,int n3) @ ai.java:2140`：`r=43&pid=&petid=&tid=`。
+- 响应 `ai.j(byte[],StringBuffer) @5757`：`[43][i16 status]` + bv 实体。
+- `petid` 是宠物 id/模板，`tid` 是所属角色；缺省才用自己的出战宠物。
+- 服务端 `handlePetDetail` 现在按 petid/tid 解析（跨角色也可查看），
+  找不到才回退到当前出战宠/内容默认。
+
 ### 33.1 修正：r=44 不是「宠物属性详情」
 
 - 请求构造 `ai.b(int,int,int) @ ai.java:2510`：

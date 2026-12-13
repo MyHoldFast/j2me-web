@@ -556,9 +556,17 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
   2 活动 / 8 商店 / 9 NPC / 12 传送门，OK。
 - `content.test.js` 增加 8 图、等级段覆盖到 30+ 的断言。
 
+### 5.50 r=43 宠物查看按 petid/tid 解析
+
+- r=43 请求是 `pid,petid,tid`（ai.e @2140），响应 ai.j @5757 返回被查看的
+  bv 宠物实体；以前固定回自己的出战宠，查看别人宠物/宠物技能时数据错。
+- `handlePetDetail` 现在按 petid（id/defId）优先、tid（所属角色）回退，
+  跨角色可查看；找不到才回退当前出战宠/内容默认。
+- `test/pet-combine.test.js` 增加跨角色查看断言（612 单测）。
+
 ### 6. 验证
 
-- server：**611 单测（610 通过 + 1 条 PG 按需跳过）**，新增
+- server：**612 单测（611 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、
