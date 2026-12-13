@@ -245,6 +245,17 @@ test('登录后心跳补 ce type4 绝对坐标（修客户端 bp/bq 交互目标
   assert.equal(r[20], 2, 'f = 格 y(2)');
 });
 
+test('内容包：拍卖师 windows code=23 → ba.extra（bi.a(short 23) 市场菜单）', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'empire-aucnpc-'));
+  fs.writeFileSync(path.join(dir, 'world.json'), fs.readFileSync(PACK));
+  const m1 = new WorldStore(dir).getMap(1);
+  const host = (m1.bas || []).find(b => b.name === '拍卖师');
+  assert.ok(host, '地图 1 应有拍卖师 ba');
+  assert.deepEqual(host.extra.map(x => x.id), [23], '23 = 市场菜单（bi.java:5873）');
+  assert.deepEqual([host.x, host.y], [2, 5], '像素(48,120) → 格(2,5)');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('内容包：婚礼司仪 windows 44/45 → ba.extra（客户端婚礼入口）', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'empire-wednpc-'));
   fs.writeFileSync(path.join(dir, 'world.json'), fs.readFileSync(PACK));

@@ -1966,6 +1966,11 @@ matchOrderWithListing(buyer, seller, listing, order):
   c=发件人、b=发件人 id、e=标题、f=正文、l/m/n=金/银/铜、
   k=附件数量、t=附件 bu。客户端先开 110 页，再“查看”打开 ak 信件窗。
 
+- **拍卖市场入口**：客户端窗口码 **23**（`bi.java:5873`）打开 `av.aq`
+  市场菜单（我的寄售物品/寄售物品/求购/…）。NPC 需要下发
+  `ba.extra {id:23}`（当前内容：拍卖师 8202）。「我的寄售物品」发
+  `r=93&type=1`；「撤销寄售」发 `r=94&op=2&mid=<listingId>`。
+
 ## 三十三、宠物融合与出战加成（r=44 / xcombinepet / xdeletecombinepet）
 
 ### 33.0 r=43 是「查看指定宠物」，不是固定回自己的出战宠
