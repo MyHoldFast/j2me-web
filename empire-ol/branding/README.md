@@ -34,6 +34,7 @@ branding/
     ├── client-icon.svg/.png         # MIDlet 图标 48×48（不透明）
     ├── client-logo.svg/.png         # 竖版客户端 Logo 79×112（透明）
     ├── client-wordmark.svg/.png     # 横版客户端 Logo 120×63（透明）
+    ├── background.svg/.png          # 客户端 /BG.png 130×130（替换 Handler's Mod 水印）
     ├── logo-mark-512.png            # 应用商店/文档用大图
     └── logo-wordmark-720.png        # 文档/横幅用大图
 ```
@@ -93,14 +94,22 @@ node server/src/index.js
 
 1. `META-INF/MANIFEST.MF`：MIDlet 名称/厂商/描述；删除原厂付费与推广地址
 2. `t1/t2/t4/t5` 文案表：逐条应用 `legacy.replacements`
-3. class 常量池：UI 文案中的 `Empire` / `lakoo` / `©2009` 等
-4. 图片：`title/title.png`、`icon.png`、`logo/0.png`、`logo/1.png`
+3. class 常量池：UI 文案中的 `Empire` / `lakoo` / `©2009` / 旧支付域名 / `lkt/bbs`
+4. 图片：`title/title.png`、`icon.png`、`logo/0.png`、`logo/1.png`、`BG.png`
+
+> **站点部署也必须走这条流水线。** `tools/e2e.sh` 在 patch 前强制执行
+> `apply-branding.mjs`；曾经漏掉这一步，导致 `games/jar/帝国OL-local-*.jar`
+> 仍是 `lakoo.cn` / “Powered by Lakoo” 的原始包。
 
 单独运行：
 
 ```bash
 node tools/apply-branding.mjs build/empire-zh-local.jar /tmp/emberwild.jar
 ```
+
+输出前会做**品牌残留检查**：`lakoo`、`拉阔`、`Empire`、`帝国`、`©2009`、`©2011`、
+`Pinoyden`、`dzebb`、`mzoneph`、`ykhandler`、`211.147.250.193`、`gmp.i139.cn`、
+`lkt/bbs` 任一命中都会报错并拒绝产出 JAR。
 
 ## 5. 新增一条替换规则
 
@@ -119,7 +128,15 @@ cd server && npm test            # 含 branding.test.js：配置/覆盖/迁移/�
 cd studio && npm test            # 含创作台 branding API 视图
 ```
 
-`server/test/branding.test.js` 会检查四个客户端 PNG 的尺寸是否与 JAR 槽位一致，改图后如果尺寸不对会直接失败。
+`server/test/branding.test.js` 会检查五个客户端 PNG（含 `BG.png` 130×130）的尺寸是否与 JAR 槽位一致，
+并验证 `MIDlet-Name` 不再包含 `HandlerUI`、旧支付/渠道域名会被替换。改图后如果尺寸不对会直接失败。
+
+站点交付前建议再跑一次：
+
+```bash
+EMPIRE_SERVER_PORT=18790 bash tools/e2e.sh host.docker.internal
+# 解包 games/jar/emberwild-local-*.jar，确认 MANIFEST 是 Emberwild、无 lakoo 残留
+```
 
 ## 7. 有意保留的内部标识
 

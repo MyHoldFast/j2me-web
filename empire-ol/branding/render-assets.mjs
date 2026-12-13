@@ -42,6 +42,8 @@ const TARGETS = [
   { svg: 'client-wordmark.svg', png: 'client-wordmark.png', width: 120, height: 63, transparent: true },
   { svg: 'logo-mark.svg',      png: 'logo-mark-512.png',  width: 512, height: 512, transparent: true },
   { svg: 'logo-wordmark.svg',  png: 'logo-wordmark-720.png', width: 720, height: 180, transparent: true },
+  // 客户端 /BG.png：130×130，原版是 “Handler's Mod by dzebb” 水印，必须换成自有标识。
+  { svg: 'background.svg',      png: 'background.png',     width: 130, height: 130, transparent: true },
 ];
 
 const chrome = findChrome();

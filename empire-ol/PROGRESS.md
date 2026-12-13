@@ -575,6 +575,36 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - 实测：adopt 后 r13 响应含宠物名，长度增加；pet-combine 新增 r13 bL 逐字节断言。
 - 服务端 PvP 仍保留 `combatBonus` 属性近似（客户端 PvP 行不含宠物单位）。
 
+### 5.52 品牌交付补齐：站点 JAR 不再漏替换
+
+- **现象**：站点启动客户端后仍看到 “Powered by Lakoo / 拉阔” 启动 Logo。
+- **根因**：`tools/e2e.sh` 只做 `patch-jar` / `patch-i18n` / `patch-auto-send`，
+  **没有调用 `apply-branding.mjs`**。服务端 `/empire.jar` 走了品牌流水线，但站点
+  `games/jar/帝国OL-local-*.jar` 是未替换的原始包，MANIFEST 仍是
+  `lakoo.cn <HandlerUI-Mod>`、`title/logo/0.png` 仍是原作图。
+- **修复**：
+  - `e2e.sh` 在 URL patch 前强制执行 `apply-branding`，并删除旧命名的
+    `帝国OL-local*.jar`；站点只保留 `emberwild-local-<hash>.jar`。
+  - `apply-branding` 新增 `BG.png`（原版 “Handler's Mod by dzebb” 水印）、
+    class 常量池裸 `lakoo`、旧支付域名（`211.147.250.193` / `gmp.i139.cn` /
+    `10.0.0.172`）、`lkt/bbs` 路径以及主菜单底部
+    `©2011 Pinoyden.com.ph` 的替换。
+  - `MIDlet-Name` 从 `EmberwildHandlerUI` 改为 `Emberwild`，不再保留 HandlerUI 后缀。
+  - 新增**品牌残留检查**：`lakoo/拉阔/Empire/帝国/©2009/dzebb/mzoneph/ykhandler/
+    旧支付域名/lkt/bbs` 任一命中就报错并拒绝输出 JAR；`jar-service` 随之失败，
+    不会再把脏包发给客户端。
+  - `jar-service.brandMtime()` 纳入工具脚本和 `analysis/i18n-zh.json` 的 mtime，
+    只改脚本不改配置时也会使缓存失效。
+  - `site-deploy/jar`、移动端 `apps/mobile/web/jar`、Android assets 的
+    `jar/` + `jar-manifest.json` + `jar-icons/` 同步为
+    `emberwild-local-4bcb90f6.jar`，旧 `帝国OL-local-4295d754.jar` 全部删除。
+- **验证**：解包站点 JAR：`MIDlet-Name: Emberwild`，
+  `grep -ri 'lakoo|拉阔|dzebb|211.147|gmp.i139|帝国|Empire'` 无命中；
+  `/__jars` 显示 `Emberwild | Emberwild Studio`；`title/logo/icon/BG.png`
+  均为 Emberwild 原创资源。
+- **注意**：浏览器 IndexedDB 里已导入的旧 `帝国OL-local-*` 本机游戏不会被服务端删除，
+  需要在该站「本机」页手动移除；服务端已不再提供旧包。
+
 ### 6. 验证
 
 - server：**613 单测（612 通过 + 1 条 PG 按需跳过）**，新增

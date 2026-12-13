@@ -30,8 +30,10 @@ SITE_JAR_DIR="/Users/huangqinchao/work/project/xiaochao-bawang/games/jar"
 # 早期这里用的是 Downloads 的英文版，t4/t5 是英文 → 主菜单/战斗菜单会显示英文。
 if [ -f "$ROOT/build/empire-zh-local.jar" ]; then
   SRC_JAR="$ROOT/build/empire-zh-local.jar"
+  HAS_AV_STATIC=1
 else
   SRC_JAR="/Users/huangqinchao/Downloads/empireonli_fzakjph5.jar"
+  HAS_AV_STATIC=0
 fi
 OUT_JAR=""   # 实际路径在 patch 后按内容哈希生成
 
@@ -45,11 +47,19 @@ fi
 echo "服务端在 :$PORT 监听 ✓"
 
 echo
-echo "=== 2. patch JAR（URL + 区服表） ==="
+echo "=== 2. 品牌替换（logo/标题/图标/manifest/文案） ==="
+# ★ 站点 JAR 必须走品牌流水线；否则 MANIFEST 仍是 lakoo.cn、title/logo
+#   还是原作品牌（侵权）。服务端 /empire.jar 已经走这条，手动 e2e 也不能漏。
+TMP_BRAND="$(mktemp -t empire-brand).jar"
+node tools/apply-branding.mjs "$SRC_JAR" "$TMP_BRAND"
+SRC_JAR="$TMP_BRAND"
+
+echo
+echo "=== 3. patch JAR（URL + 区服表） ==="
 TMP1="$(mktemp -t empire-s1).jar"
 EMPIRE_SERVER_HOST="$HOST" EMPIRE_SERVER_PORT="$PORT" \
   node tools/patch-jar.mjs "$SRC_JAR" "$TMP1"
-if [ "$SRC_JAR" = "$ROOT/build/empire-zh-local.jar" ]; then
+if [ "$HAS_AV_STATIC" = "1" ]; then
   # 汉化版构建里 av.class 的 <clinit> 已经预置了区服表（Local + 地址），
   # 再跑 patch-av-static 会找不到 aconst_null 锚点，直接跳过。
   echo "汉化版 JAR 已内置区服表，跳过 patch-av-static"
@@ -80,9 +90,11 @@ TMP2="$TMP4"
 HASH="$(shasum -a 256 "$TMP2" | cut -c1-8)"
 OUT_JAR="$SITE_JAR_DIR/${BRAND_ID}-local-$HASH.jar"
 cp "$TMP2" "$OUT_JAR"
-rm -f "$TMP2"
+rm -f "$TMP2" "$TMP_BRAND"
 # 清掉同系列的旧版本，避免 /__jars 里堆一长串
 find "$SITE_JAR_DIR" -maxdepth 1 -name "${BRAND_ID}-local*.jar" ! -name "${BRAND_ID}-local-$HASH.jar" -delete 2>/dev/null || true
+# 旧品牌文件名（帝国OL-local-*.jar）也必须清掉，否则库里还能选到未替换品牌/旧端口的包。
+find "$SITE_JAR_DIR" -maxdepth 1 -name '帝国OL-local*.jar' -delete 2>/dev/null || true
 echo "部署: $(basename "$OUT_JAR")  (sha256:$HASH)"
 
 echo
