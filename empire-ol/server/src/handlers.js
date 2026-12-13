@@ -29,6 +29,7 @@ import * as mailbox from './mail.js';
 import * as social from './social.js';
 import * as pets from './pets.js';
 import * as arena from './arena.js';
+import * as wedding from './wedding.js';
 import * as auction from './auction.js';
 import * as gems from './gems.js';
 import * as activities from './activities.js';
@@ -190,6 +191,8 @@ export function handleMainLogin(params, ctx = {}) {
     //   当增量推一遍（xalter_money1/2/3 → bv.a(15/16/17)，bi.java:19506-19525），
     //   之后只推「变动量」，避免每帧重复下发。
     try { push.moneyDelta(pid, moneyOf(acc)); } catch { /* 推送失败不阻塞登录 */ }
+    // 配偶 id/名字（xalter_coupleid/name → bv.aG/aH）；没有婚姻时客户端保持空白。
+    try { wedding.pushCouple(pid); } catch { /* 推送失败不阻塞登录 */ }
     // ★ 每次登录都重置到地图固定出生点 entry：
     //   - 首次登录不能继承 map.spawn（最后一个移动者的位置）；
     //   - 重登时客户端会按 r13 头部的 J/K/L 落位，服务端若保留旧位置会与
@@ -2937,14 +2940,21 @@ export function handleMapSwitch(params = {}) {
 // r=50 婚姻/结婚信息（分发器 case 50 按 bi.C 选 ai.f/h/g）
 // 请求的 type 对应 bi.C：0→h（成员列表）、1→f（简要数值）、2/3→g（申请/记录）
 export function handleMarriage(params = {}) {
-  const m = mapOf(params);
+  // 12-13：r=50 不再回静态占位，改为真实婚礼状态（wedding.js）。
+  //   type 0 → 祝福列表（新人对 + 祝福数）
+  //   type 1 → 本人婚礼：已收祝福数 + 距开始秒数
+  //   type 2 → 婚礼列表；type 3 → 申请列表（20 个时段，bq.d=slot）
+  const pid = String(params.pid ?? '0');
   const mode = Number.parseInt(params.type ?? '0', 10) || 0;
   if (mode === 1) {
-    const b = m?.marriageBrief || {};
-    return marriageBriefResponse(b.s2 ?? 0, b.s3 ?? 0);
+    const s = wedding.summaryOf(pid);
+    return marriageBriefResponse(s?.blessings ?? 0, s?.seconds ?? 0);
   }
-  if (mode === 2 || mode === 3) return marriageListResponse(m?.marriageList || []);
-  return marriageInfoResponse(m?.marriageInfo || []);
+  if (mode === 2 || mode === 3) {
+    const style = Number.parseInt(params.mapid ?? '0', 10) || null;
+    return marriageListResponse(wedding.slotRows(style, { mode }));
+  }
+  return marriageInfoResponse(wedding.blessingRows());
 }
 
 // r=85 国家成员（ai.A @ ai.java:5040）

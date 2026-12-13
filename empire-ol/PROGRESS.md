@@ -496,9 +496,22 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
   退回默认伤害。
 - `test/world-defaults.test.js`（1 项）锁住这一点。
 
+### 5.45 结婚 / 婚礼 / 祝福（PROTOCOL.md §32 / LIVEOPS）
+
+- 婚姻从静态占位改为真实状态：`marriages` 双向记录，登录/结婚时推
+  `xalter_coupleid/name`（客户端 bv.aG/aH）。
+- 婚礼时段（20 槽 × 中式/西式）、399 金主持、宾客加入、祝福计数去重、
+  invite/ready/start/vows/candy/restart；推送 `xalter_wedding_state/ready`。
+- r=50 四模式改为真实数据：祝福列表 / 本人婚礼摘要 / 婚礼列表 / 申请列表；
+  逐字节复刻 ai.f/g/h。
+- 边界：客户端没有求婚请求，婚姻由 `/api/weddings/marry|divorce` 建立；
+  祝福的时限增益未实现（只记祝福数）。
+- `test/wedding.test.js`（8 项）：双向婚姻/推送、399 金主持、祝福去重、
+  仪式推送、离婚清空、xcommand、r=50 四种模式字节消费完。
+
 ### 6. 验证
 
-- server：**595 单测（594 通过 + 1 条 PG 按需跳过）**，新增
+- server：**603 单测（602 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、

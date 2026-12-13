@@ -15,6 +15,7 @@ import * as pets from './pets.js';
 import * as arena from './arena.js';
 import * as auction from './auction.js';
 import * as gems from './gems.js';
+import * as wedding from './wedding.js';
 import * as skills from './skills.js';
 import * as gm from './gm.js';
 import * as chat from './chat.js';
@@ -55,6 +56,7 @@ export function handleLiveOpsApi(req, res, pathname, config = {}, deps = {}) {
   if (!pathname.startsWith('/api/')) return false;
   // 拍卖领域层通过注入解析器获取玩家对象（退款/结算需要），避免依赖 accounts。
   auction.setPlayerResolver(pid => accounts.findPlayer(pid));
+  wedding.setPlayerResolver(pid => accounts.findPlayer(pid));
   // 已由 httpApi 处理的路径不再进入（auth / me / presence / admin/players / admin/broadcast）
   const handled = [
     '/api/auth/login', '/api/auth/logout', '/api/me', '/api/presence',
@@ -1040,6 +1042,74 @@ export function handleLiveOpsApi(req, res, pathname, config = {}, deps = {}) {
         if (p) savePlayer(accounts, p);
       }
       return ok({ settled: res.settled });
+    });
+  }
+
+  // ── 结婚 / 婚礼 / 祝福 ─────────────────────────────────────────
+  if (method === 'GET' && pathname === '/api/weddings') {
+    const pid = q.get('pid');
+    return ok({
+      weddings: wedding.list(),
+      marriage: pid ? wedding.marriageOf(pid) : null,
+      summary: pid ? wedding.summaryOf(pid) : null,
+      stats: wedding.stats(),
+    });
+  }
+
+  if (method === 'POST' && pathname === '/api/weddings/apply') {
+    return bodyOr(body => {
+      const r = ownPlayer(body.pid);
+      if (r.error) return send(r);
+      const res = wedding.apply(r.player, { style: body.style, slot: body.slot });
+      if (res.ok) savePlayer(accounts, r.player);
+      return res.ok ? ok({ result: res, gold: goldOf(r.player) }) : fail(400, res.reason || '申请失败', res);
+    });
+  }
+
+  if (method === 'POST' && pathname === '/api/weddings/bless') {
+    return bodyOr(body => {
+      const r = ownPlayer(body.pid);
+      if (r.error) return send(r);
+      const res = wedding.bless(r.pid, body.weddingId);
+      return res.ok ? ok({ result: res }) : fail(400, res.reason || '祝福失败', res);
+    });
+  }
+
+  if (method === 'POST' && pathname === '/api/weddings/invite') {
+    return bodyOr(body => {
+      const r = ownPlayer(body.pid);
+      if (r.error) return send(r);
+      const res = wedding.invite(r.pid, body.targetPid);
+      return res.ok ? ok({ result: res }) : fail(400, res.reason || '邀请失败', res);
+    });
+  }
+
+  if (method === 'POST' && /^\/api\/weddings\/(ready|start|vows|candy|restart)$/.test(pathname)) {
+    return bodyOr(body => {
+      const r = ownPlayer(body.pid);
+      if (r.error) return send(r);
+      const op = pathname.split('/').pop();
+      const res = wedding[op](r.pid);
+      return res.ok ? ok({ result: res }) : fail(400, res.reason || '操作失败', res);
+    });
+  }
+
+  if (method === 'POST' && pathname === '/api/weddings/marry') {
+    if (!isAdmin()) return fail(403, '需要管理员权限');
+    return bodyOr(body => {
+      const res = wedding.marry({
+        hostPid: body.hostPid, spousePid: body.spousePid,
+        style: body.style, startAt: body.startAt, actor: session()?.uid || 'admin',
+      });
+      return res.ok ? ok({ result: res }) : fail(400, res.reason || '结婚失败', res);
+    });
+  }
+
+  if (method === 'POST' && pathname === '/api/weddings/divorce') {
+    if (!isAdmin()) return fail(403, '需要管理员权限');
+    return bodyOr(body => {
+      const res = wedding.divorce(body.pid, { actor: session()?.uid || 'admin' });
+      return res.ok ? ok({ result: res }) : fail(400, res.reason || '离婚失败', res);
     });
   }
 
