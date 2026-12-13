@@ -80,7 +80,9 @@
       { "find": "dzebb", "replace": "Emberwild Studio" },
       { "find": "©2011 Pinoyden.com.ph", "replace": "©2026 烬野工坊" },
       { "find": "Pinoyden.com.ph", "replace": "emberwild.example" },
-      { "find": "©2011", "replace": "©2026" }
+      { "find": "©2011", "replace": "©2026" },
+      { "find": "More Handler App", "replace": "More Emberwild" },
+      { "find": "HUI 2.02", "replace": "Emberwild 2.02" }
     ]
   }
 }

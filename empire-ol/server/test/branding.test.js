@@ -63,6 +63,8 @@ test('历史品牌文案统一替换，不再残留原厂名称', () => {
     ['lkt/bbs/myalbum.do', 'emberwild/bbs/myalbum.do'],
     ["Handler's Mod by dzebb", 'Emberwild by Emberwild Studio'],
     ['©2011 Pinoyden.com.ph', '©2026 烬野工坊'],
+    ['HUI 2.02', 'Emberwild 2.02'],
+    ['More Handler App', 'More Emberwild'],
   ];
   for (const [input, expected] of samples) {
     assert.equal(applyBrandText(input), expected, input);
