@@ -1114,10 +1114,16 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
       //   证据：ai.n @5243 `case 16: ai.c(dis) → am → ai.g.bN`。
       //   之前写成 bit16(65536)，客户端实际调用 ai.i(dis) 读属性表，
       //   把物品字节当数组长度 → NegativeArraySizeException → 退回登录（已实证堆栈）。
-      // 对齐 main：bit4 走世界模板背包（客户端 ai.c 的已知可用样本），
-      // 玩家自己的背包稍后由 r20/r40 等专用命令同步。
+      // ★ 12-13：宠物就是背包 20..49 槽的 bu（type=27）。
+      //   bd.java:226 融合窗只扫 20..49 且要求 `bu.c()`（r==27）。
+      //   以前 bit4 只发地图模板物品，客户端 `ai.h()` 里没有宠物 →
+      //   训练师融合窗的“主宠/副宠”列表只有“返回”。这里把玩家宠物
+      //   转成 bu 行一起下发；宠物 id 放在 bu.e，使 `bu.v()`（d<<24|c<<16|e）
+      //   恰好等于 defId，xcombinepet/r=44 都按 defId 匹配。
       const items = world.getMap(mapId)?.inventory || [];
-      return items.length ? inventorySegment(items) : u8(0);
+      const usedSlots = items.map(it => Number(it.slot ?? it.i)).filter(Number.isFinite);
+      const rows = [...items, ...petBagRows(accounts.findPlayer(pid), usedSlots)];
+      return rows.length ? inventorySegment(rows) : u8(0);
     }
     case 'stats': {
       // bit16 (65536) → ai.i(dis) @ ai.java:3202：
@@ -1152,6 +1158,39 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
     case 'monster': return u8(0);
     default: return Buffer.alloc(0);
   }
+}
+
+// 宠物 → 背包行（bu）。客户端把 20..49 槽当宠物栏（bd.java:226 / cp.java 融合页）：
+//   - type/r = 27 → `bu.c()` 为真，才是“宠物”而不是普通道具
+//   - slot/i = 20 + 序号
+//   - d/c/e 组成 `bu.v()`（d<<24 | c<<16 | e）；c/d 为 0、e=defId，
+//     于是客户端发给服务端的宠物 id 就是 defId（服务端按 id/defId 都能匹配）
+//   - m=名字、t=等级（bd 列表显示 `m + " " + t`）
+export function petBagRows(player, reservedSlots = []) {
+  const pets = Array.isArray(player?.pets) ? player.pets : [];
+  // 客户端 `am.a(bu)`（am.java:39-55）遇到已占用槽直接返回 -2、不会覆盖，
+  // 所以宠物槽必须避开已下发的道具槽（bit4 的世界模板背包 20/21 就是宝石）。
+  const taken = new Set((reservedSlots || []).map(Number).filter(Number.isFinite));
+  let slot = 20;
+  return pets.slice(0, 30).map((p) => {
+    while (taken.has(slot)) slot++;
+    const row = {
+    type: 27,
+    slot,
+    id: Number(p.defId) || 0,
+    name: p.name || '',
+    q: p.species || '',
+    t: Number(p.level) || 1,
+    count: 1,
+    c: 0,
+    d: 0,
+    e: Number(p.defId) || 0,
+    U: 0,
+    };
+    taken.add(slot);
+    slot++;
+    return row;
+  });
 }
 
 export function handleMap(params = {}) {

@@ -156,9 +156,17 @@ export function combineResult(pet, type = 1) {
 
 /** r=44：只计算预览，不改数据（客户端还会弹确认框）。 */
 export function previewCombine(player, pet1, pet2, type = 1) {
-  const main = findPetBySlotOrId(player, pet1, pet2);
-  const vice = findPetBySlotOrId(player, pet2, pet1);
+  // ★ 客户端选完主宠就会立刻用 pet1=<主宠>、pet2=-1 拉一次预览
+  //   （bi.java:11446 case 171 / n2==24）。此时不能拿 pet1 去顶 pet2，
+  //   否则服务端判成 same_pet，客户端弹「不能选择同一只宠物」的模态框，
+  //   后面的方向键全被弹窗吃掉。只有一个宠物的 id 时回主宠自身数据即可。
+  const main = findPet(player, pet1);
   if (!main) return { ok: false, reason: 'pet1_missing' };
+  const second = String(pet2 ?? '');
+  if (!second || second === '0' || second === '-1') {
+    return { ok: true, main: { ...main }, vice: null, result: combineResult(main, type) };
+  }
+  const vice = findPet(player, pet2);
   if (!vice) return { ok: false, reason: 'pet2_missing' };
   if (String(main.id) === String(vice.id)) return { ok: false, reason: 'same_pet' };
   if (fusionOf(main).slots.length >= FUSION_MAX) return { ok: false, reason: 'fusion_full' };
