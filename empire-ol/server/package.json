@@ -10,7 +10,9 @@
     "content:check": "node src/contentPack.js",
     "content:export": "node tools/export-content.mjs",
     "db:up": "docker compose up -d pg",
-    "verify:reconnect": "node ../tools/verify-reconnect.mjs"
+    "verify:reconnect": "node ../tools/verify-reconnect.mjs",
+    "verify:hardening": "node ../tools/verify-hardening.mjs",
+    "loadtest": "node ../tools/loadtest.mjs"
   },
   "dependencies": {
     "pg": "^8.23.1",

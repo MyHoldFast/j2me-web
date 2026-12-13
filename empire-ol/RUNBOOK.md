@@ -49,7 +49,8 @@ npm run dev
 | `EMPIRE_SERVER_HOST` | 同 BIND_HOST | patch 进 JAR 的主机 |
 | `EMPIRE_SERVER_HOST_ADDR` | 无 | 直接指定完整 host:port（优先于上面两个） |
 | `EMPIRE_CAPTURE_DIR` | `server/captures/` | 抓包落盘目录 |
-| `EMPIRE_CAPTURE_REQUESTS` | `true` | 是否记录请求 |
+| `EMPIRE_CAPTURE_REQUESTS` | **`false`** | 是否记录请求；需逆向时显式开 `1`（URL/body 已脱敏） |
+| `EMPIRE_DEBUG_STATE` | `false` | `/debug/state`；开启后仍要求 admin token |
 | `EMPIRE_UNKNOWN_POLICY` | `empty` | 未实现命令响应：`empty`/`error`/`echo` |
 | `EMPIRE_LOG_LEVEL` | `info` | `silent` 关闭日志 |
 | `EMPIRE_AUTH_MODE` | `strict` | pid 会话绑定：`strict`/`warn`/`off` |
@@ -57,13 +58,14 @@ npm run dev
 | `EMPIRE_TRUST_PROXY` | `0` | 只有可信反代后才开，启用 `X-Forwarded-For` |
 | `EMPIRE_ALLOW_TEST_LOGIN` | `0` | 仅联调：空账号/空密码登录 test1234 |
 | `EMPIRE_WS_PATH` | `/ws` | WebSocket 路径（与 HTTP 共用端口） |
-| `EMPIRE_WS_ORIGIN` | `*` | WS Origin 白名单，生产配具体域名 |
+| `EMPIRE_WS_ORIGIN` | 开发 `*` / 生产空（同源） | WS Origin 白名单 |
 | `EMPIRE_WS_MAX_MESSAGE_BYTES` | `262144` | WS 单条消息上限 |
 | `EMPIRE_WS_RATE_PER_SEC` | `30` | WS 每连接每秒消息数 |
 | `EMPIRE_AUTH_RATE_PER_MIN` | `10` | 登录接口每 IP 每分钟上限 |
 | `EMPIRE_TOKEN_TTL_MS` | `86400000` | 会话 token 有效期（24h，滑动续期） |
-| `EMPIRE_CORS_ORIGIN` | `*` | HTTP JSON API 的 CORS |
-| `EMPIRE_ADMIN_USERS` | 空 | 临时管理员白名单（逗号分隔） |
+| `EMPIRE_CORS_ORIGIN` | 开发 `*` / 生产空（同源） | HTTP JSON API 的 CORS |
+| `EMPIRE_ADMIN_USERS` | 空 | 临时管理员白名单（逗号分隔，生产建议写 accounts.role） |
+| `EMPIRE_PWD_*` | scrypt 固定参数 | 新密码为 scrypt(N=16384,r=8,p=1)，旧 sha256 登录时自动升级 |
 
 ### 2. patch JAR
 
@@ -111,6 +113,26 @@ node tools/verify-ws-flow.mjs ws://127.0.0.1:8910/ws
 
 覆盖：hello → login → welcome(token) → r63 → r65 → r13 → 订阅 chat:global → 聊天广播。
 协议细节见 `WEBSOCKET.md`。
+
+## 3.6 上线前硬化自检
+
+```bash
+cd server
+npm run verify:hardening   # 抓包/日志脱敏/debug/CORS/WS Origin
+npm run verify:reconnect   # 真重启：permit/绑定/幂等恢复
+node ../tools/loadtest.mjs --base http://127.0.0.1:18790 --seconds 5 --concurrency 20
+```
+
+生产部署（Docker Compose / systemd / 备份 / 恢复 / 反代）见 [`deploy/README.md`](deploy/README.md)。
+
+**安全默认值（12-13 起）**：
+
+- 抓包默认关闭；开启后 URL/参数 body/Authorization 也会脱敏；
+- 控制台日志不再打印 `pwd=` 明文；
+- `/debug/state` 默认 404，开启后需要 admin token；
+- `NODE_ENV=production` 时 CORS/WS Origin 默认只允许同源；
+- 新密码使用 scrypt，旧 sha256 账号登录成功时自动升级；改密不再破坏二级密码；
+- 密码变更/二级密码现在会真正写入 PostgreSQL（旧实现 upsert 漏了这些列）。
 
 ## 4. 看抓包
 

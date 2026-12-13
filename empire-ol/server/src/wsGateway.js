@@ -39,9 +39,22 @@ function publicPlayers(uid) {
   }));
 }
 
-function originAllowed(origin, config = {}) {
-  const allowed = String(config.wsOrigin || '*');
+function originAllowed(origin, config = {}, host = '') {
+  // 空配置 = 只允许同源（生产默认）；'*' = 不校验（仅开发/内网）。
+  const raw = config.wsOrigin;
+  const allowed = raw == null ? '*' : String(raw);
   if (allowed === '*') return true;
+  if (allowed === '') {
+    // 同源模式：非浏览器客户端（J2ME 走 HTTP，不会带 Origin）放行；
+    // 带 Origin 的浏览器必须与 Host 一致。
+    if (!origin) return true;
+    try {
+      return new URL(origin).host === String(host || '');
+    } catch {
+      return false;
+    }
+  }
+  // 显式白名单：必须带 Origin 且命中。
   if (!origin) return false;
   return allowed.split(',').map(s => s.trim()).filter(Boolean).includes(origin);
 }
@@ -89,7 +102,7 @@ export function attachWebSocket(server, config = {}) {
       rejectUpgrade(socket, '404 Not Found');
       return;
     }
-    if (!originAllowed(req.headers.origin, config)) {
+    if (!originAllowed(req.headers.origin, config, req.headers.host)) {
       rejectUpgrade(socket, '403 Forbidden');
       return;
     }

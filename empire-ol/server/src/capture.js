@@ -5,9 +5,11 @@
 //   等价证明，光有请求不够——r=33 的 p/hp/ehp 里没有当时的攻防数值，
 //   必须把同一场战斗前后 r13 bit1（玩家实体）/ r87（属性表）的响应一起留下来，
 //   才能反推客户端当时用的属性输入。
-//   ⚠ 响应里含会话 key（r=60）等敏感字段，捕获目录只应放在本机开发环境。
+//   ⚠ 响应里含会话 key（r=60）等敏感字段，捕获默认关闭；
+//     仅在本机逆向/排障时显式开 EMPIRE_CAPTURE_REQUESTS=1，且捕获目录不要长期保留。
 import fs from 'node:fs';
 import path from 'node:path';
+import { redactUrl, redactParamsText, redactHeaders, hasSensitiveParams } from './redact.js';
 
 let seq = 0;
 let rseq = 0;
@@ -19,14 +21,18 @@ export function makeCapture(config) {
 
   const capture = function capture(req, body) {
     if (!config.captureRequests) return;
+    // ★ 脱敏：URL 里的 pwd/key/token 一律替换；body 若像参数串则同时清掉
+    //   bodyHex，避免「日志里看不到但抓包里能还原」的假脱敏。
+    const text = safeText(body);
+    const sensitiveBody = hasSensitiveParams(text);
     const record = {
       seq: ++seq,
       ts: new Date().toISOString(),
       method: req.method,
-      url: req.url,
-      headers: req.headers,
-      bodyHex: body.toString('hex'),
-      bodyText: safeText(body),
+      url: redactUrl(req.url),
+      headers: redactHeaders(req.headers),
+      bodyHex: sensitiveBody ? '' : body.toString('hex'),
+      bodyText: sensitiveBody ? redactParamsText(text) : text,
       bodyLength: body.length,
     };
     fs.appendFileSync(reqFile, JSON.stringify(record) + '\n');
@@ -39,7 +45,7 @@ export function makeCapture(config) {
     const record = {
       seq: ++rseq,
       ts: new Date().toISOString(),
-      url,
+      url: redactUrl(url),
       status: Number(status) || 200,
       bodyHex: bytes.toString('hex'),
       bodyLength: bytes.length,

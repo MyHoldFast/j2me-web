@@ -462,9 +462,27 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
   `EMPIRE_RECONNECT_JSON=1` 两种后端全过。
 - `test/liveops-state-hydration.test.js`（1 项）：引用稳定 + 5 个 store 重新 hydrate。
 
+### 5.42 P0 上线硬化（安全默认值 + 部署/备份/压测）
+
+- **抓包默认关闭**（`EMPIRE_CAPTURE_REQUESTS=false`）：`capture.js` 对 URL、
+  参数 body、Authorization/Cookie 脱敏；敏感 body 不再保留 bodyHex。
+- **日志脱敏**：`index.js` 访问日志走 `redactUrl`，r=60 的 `pwd=` 不再进日志。
+- **`/debug/state` 默认 404**；`EMPIRE_DEBUG_STATE=1` 开启后仍要求 admin token（普通 token 403）。
+- **生产 CORS/WS 默认同源**：`NODE_ENV=production` 时 `wsOrigin/corsOrigin` 为空；
+  CORS 白名单不再「未命中回退第一个」，WS 空配置按 Host 校验同源。
+- **密码 scrypt**：新账号 scrypt(N=16384,r=8,p=1)；历史 sha256 登录成功时原地升级
+  （保留 salt），定长 timingSafeEqual；改密/重置也走 scrypt。
+- **二级密码独立 salt + scrypt**：改主密码不再让二级密码失效；旧 sha256 二级密码兼容。
+- **PG 持久化修复**：`saveAccounts` 的 upsert 现在更新 `salt/pwd_hash/pwd_algo` 与
+  二级密码列（此前改密在 PG 模式下不落库、二级密码完全没入库）；schema 新增列。
+- **部署**：`deploy/Dockerfile`、`docker-compose.yml`（pg + game、健康检查、只读 JAR 挂载）、
+  systemd 单元、`backup.sh`/`restore.sh`（pg_dump + 内容包 + 保留天数）、`deploy/README.md`。
+- **压测**：`tools/loadtest.mjs`（keep-alive、RPS、p50/p90/p99、429 单独统计）。
+- **自检**：`tools/verify-hardening.mjs`（生产默认值起真实进程，验证 6 项）。
+
 ### 6. 验证
 
-- server：**575 单测（574 通过 + 1 条 PG 按需跳过）**，新增
+- server：**590 单测（589 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、

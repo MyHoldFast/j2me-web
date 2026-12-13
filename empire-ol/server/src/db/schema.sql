@@ -26,6 +26,13 @@ CREATE TABLE IF NOT EXISTS accounts (
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS role TEXT;
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS banned BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS ban_reason TEXT NOT NULL DEFAULT '';
+-- 密码算法：NULL/空 = 历史 sha256；'scrypt' = 新格式。
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS pwd_algo TEXT;
+-- 二级密码（r=28）也持久化；此前只存内存，重启即丢。
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS secondary_hash TEXT;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS secondary_salt TEXT;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS secondary_algo TEXT;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS secondary_at BIGINT NOT NULL DEFAULT 0;
 
 CREATE UNIQUE INDEX IF NOT EXISTS accounts_uid_idx ON accounts (uid);
 

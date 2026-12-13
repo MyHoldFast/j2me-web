@@ -23,16 +23,24 @@ function loginLimiter(config = {}) {
 }
 
 function corsHeaders(req, config = {}) {
-  const allowed = String(config.corsOrigin || '*');
+  // 显式 '*' 才放通所有来源；空配置 = 只允许同源（不发 ACAO）。
+  // 配置了白名单时，只有请求 Origin 命中才回该 Origin，不再「回退到第一个」。
+  const allowed = config.corsOrigin == null ? '*' : String(config.corsOrigin);
   const origin = req.headers?.origin || '';
-  const value = allowed === '*' ? '*' : (allowed.split(',').map(s => s.trim()).includes(origin) ? origin : allowed.split(',')[0].trim());
-  return {
-    'Access-Control-Allow-Origin': value,
+  let value = '';
+  if (allowed === '*') value = '*';
+  else if (origin) {
+    const list = allowed.split(',').map(s => s.trim()).filter(Boolean);
+    if (list.includes(origin)) value = origin;
+  }
+  const headers = {
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Session-Token',
     'Access-Control-Max-Age': '600',
     'Vary': 'Origin',
   };
+  if (value) headers['Access-Control-Allow-Origin'] = value;
+  return headers;
 }
 
 function json(req, res, config, status, obj) {

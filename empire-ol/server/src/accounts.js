@@ -145,8 +145,40 @@ export class AccountStore {
     }
   }
 
+  // 旧版/二级密码兼容用：sha256(salt:pwd)。新密码一律走 scrypt。
   static #hash(pwd, salt) {
     return crypto.createHash('sha256').update(`${salt}:${pwd}`).digest('hex');
+  }
+
+  // 慢哈希：scrypt(N=16384,r=8,p=1,32B)。数据库泄露时比裸 sha256 难爆破得多。
+  static #scrypt(pwd, salt) {
+    return crypto.scryptSync(String(pwd ?? ''), String(salt ?? ''), 32, {
+      N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024,
+    }).toString('hex');
+  }
+
+  /** 定长十六进制比较，避免字符串比较的早退时序差异。 */
+  static #equal(a, b) {
+    const A = Buffer.from(String(a ?? ''), 'hex');
+    const B = Buffer.from(String(b ?? ''), 'hex');
+    return A.length > 0 && A.length === B.length && crypto.timingSafeEqual(A, B);
+  }
+
+  static #hashFor(algo, pwd, salt) {
+    return algo === 'scrypt' ? AccountStore.#scrypt(pwd, salt) : AccountStore.#hash(pwd, salt);
+  }
+
+  /** 按账号当前算法校验主密码（历史账号仍是 sha256）。 */
+  static #verifyPassword(acc, pwd) {
+    const algo = acc.pwdAlgo === 'scrypt' ? 'scrypt' : 'sha256';
+    return AccountStore.#equal(AccountStore.#hashFor(algo, pwd, acc.salt), acc.pwdHash);
+  }
+
+  /** 设置主密码；keepSalt=true 用于「登录时把旧 sha256 升级成 scrypt」。 */
+  static #setPassword(acc, pwd, { keepSalt = false } = {}) {
+    if (!keepSalt) acc.salt = crypto.randomBytes(16).toString('hex');
+    acc.pwdHash = AccountStore.#scrypt(pwd, acc.salt);
+    acc.pwdAlgo = 'scrypt';
   }
 
   // 登录：账号不存在则注册；存在则校验密码
@@ -163,9 +195,13 @@ export class AccountStore {
       if (existing.banned) {
         return { ok: false, error: existing.banReason || '账号已被封禁', code: -115 };
       }
-      const h = AccountStore.#hash(pwd, existing.salt);
-      if (h !== existing.pwdHash) {
+      if (!AccountStore.#verifyPassword(existing, pwd)) {
         return { ok: false, error: '密码错误', code: -104 };
+      }
+      // 历史账号：登录成功时把 sha256 平滑升级成 scrypt（保留 salt，
+      // 这样旧的 secondaryHash 仍然能用；下次改密再换 salt）。
+      if (existing.pwdAlgo !== 'scrypt') {
+        AccountStore.#setPassword(existing, pwd, { keepSalt: true });
       }
       existing.lastLoginAt = now;
       // 每次登录换新的 session key
@@ -180,10 +216,10 @@ export class AccountStore {
 
     // 首次登录即注册
     const uid = String(this.state.nextUid++);
-    const salt = crypto.randomBytes(8).toString('hex');
+    const salt = crypto.randomBytes(16).toString('hex');
     const key = crypto.randomBytes(16).toString('hex');
     this.state.accounts[name] = {
-      uid, salt, pwdHash: AccountStore.#hash(pwd, salt), key,
+      uid, salt, pwdHash: AccountStore.#scrypt(pwd, salt), pwdAlgo: 'scrypt', key,
       role: this.roleOf(name),
       banned: false, banReason: '',
       createdAt: now, lastLoginAt: now,
@@ -208,7 +244,9 @@ export class AccountStore {
     if (!acc) return { ok: false, error: '账号不存在' };
     const text = String(pwd ?? '');
     if (text.length < 6) return { ok: false, error: '密码至少 6 位' };
-    acc.secondaryHash = AccountStore.#hash(text, acc.salt);
+    acc.secondarySalt = crypto.randomBytes(8).toString('hex');
+    acc.secondaryHash = AccountStore.#scrypt(text, acc.secondarySalt);
+    acc.secondaryAlgo = 'scrypt';
     acc.secondaryAt = Date.now();
     const un = this.#nameOfAccount(acc);
     if (un) this.#markAccount(un);
@@ -221,8 +259,10 @@ export class AccountStore {
     const acc = this.findAccountByUid(uid);
     if (!acc) return { ok: false, error: '账号不存在' };
     if (!acc.secondaryHash) return { ok: false, error: '未设置二级密码' };
-    const h = AccountStore.#hash(String(pwd ?? ''), acc.salt);
-    if (h !== acc.secondaryHash) return { ok: false, error: '二级密码错误' };
+    const algo = acc.secondaryAlgo === 'scrypt' ? 'scrypt' : 'sha256';
+    const salt = acc.secondarySalt || acc.salt;   // 旧存档二级密码用主 salt
+    const h = AccountStore.#hashFor(algo, String(pwd ?? ''), salt);
+    if (!AccountStore.#equal(h, acc.secondaryHash)) return { ok: false, error: '二级密码错误' };
     return { ok: true };
   }
 
@@ -282,8 +322,9 @@ export class AccountStore {
     const a = this.state.accounts[name];
     if (!a) return { ok: false, error: '账号不存在', code: -105 };
     if (!newPwd || String(newPwd).length < 4) return { ok: false, error: '新密码至少 4 位', code: -106 };
-    a.salt = crypto.randomBytes(8).toString('hex');
-    a.pwdHash = AccountStore.#hash(newPwd, a.salt);
+    // 旧二级密码是用主 salt 算的：换 salt 前先把它固定下来，否则改密后二级密码失效。
+    if (a.secondaryHash && !a.secondarySalt) a.secondarySalt = a.salt;
+    AccountStore.#setPassword(a, newPwd);
     a.key = crypto.randomBytes(16).toString('hex');
     sessionTokens.revokeUid(a.uid);
     this.#markAccount(name);
@@ -297,11 +338,11 @@ export class AccountStore {
     const a = this.state.accounts[name];
     if (!a) return { ok: false, error: '账号不存在', code: -105 };
     if (!newPwd || String(newPwd).length < 4) return { ok: false, error: '新密码至少 4 位', code: -106 };
-    if (AccountStore.#hash(oldPwd, a.salt) !== a.pwdHash) {
+    if (!AccountStore.#verifyPassword(a, oldPwd)) {
       return { ok: false, error: '旧密码错误', code: -104 };
     }
-    a.salt = crypto.randomBytes(8).toString('hex');
-    a.pwdHash = AccountStore.#hash(newPwd, a.salt);
+    if (a.secondaryHash && !a.secondarySalt) a.secondarySalt = a.salt;
+    AccountStore.#setPassword(a, newPwd);
     a.key = crypto.randomBytes(16).toString('hex');
     sessionTokens.revokeUid(a.uid);
     this.#markAccount(name);

@@ -29,12 +29,18 @@ function fakeRepo(overrides = {}) {
 
 test('账号行映射：role/banned/banReason 双向映射（纯函数，不依赖 PG）', () => {
   const acc = {
-    un: 'alice', uid: '7', salt: 's', pwdHash: 'h', key: 'k',
-    role: 'admin', banned: true, banReason: '作弊', createdAt: 11, lastLoginAt: 22,
+    un: 'alice', uid: '7', salt: 's', pwdHash: 'h', pwdAlgo: 'scrypt',
+    secondaryHash: 'sh', secondarySalt: 'ss', secondaryAlgo: 'scrypt', secondaryAt: 33,
+    key: 'k', role: 'admin', banned: true, banReason: '作弊', createdAt: 11, lastLoginAt: 22,
   };
   const row = toAccountRow(acc);
   assert.equal(row.un, 'alice');
   assert.equal(row.pwd_hash, 'h');
+  assert.equal(row.pwd_algo, 'scrypt');
+  assert.equal(row.secondary_hash, 'sh');
+  assert.equal(row.secondary_salt, 'ss');
+  assert.equal(row.secondary_algo, 'scrypt');
+  assert.equal(row.secondary_at, 33);
   assert.equal(row.session_key, 'k');
   assert.equal(row.role, 'admin');
   assert.equal(row.banned, true);
@@ -43,6 +49,11 @@ test('账号行映射：role/banned/banReason 双向映射（纯函数，不依�
   const back = mapAccountRow(row);
   assert.equal(back.uid, '7');
   assert.equal(back.pwdHash, 'h');
+  assert.equal(back.pwdAlgo, 'scrypt');
+  assert.equal(back.secondaryHash, 'sh');
+  assert.equal(back.secondarySalt, 'ss');
+  assert.equal(back.secondaryAlgo, 'scrypt');
+  assert.equal(back.secondaryAt, 33);
   assert.equal(back.key, 'k');
   assert.equal(back.role, 'admin');
   assert.equal(back.banned, true);
@@ -93,6 +104,11 @@ test('loadAll 回载 role/banned/banReason；saveAccounts 写入并 upsert 这�
   assert.match(calls[0].text, /role = EXCLUDED\.role/);
   assert.match(calls[0].text, /banned = EXCLUDED\.banned/);
   assert.match(calls[0].text, /ban_reason = EXCLUDED\.ban_reason/);
+  // 密码/二级密码字段也必须在冲突时更新，否则改密在 PG 模式下不落库。
+  assert.match(calls[0].text, /salt = EXCLUDED\.salt/);
+  assert.match(calls[0].text, /pwd_hash = EXCLUDED\.pwd_hash/);
+  assert.match(calls[0].text, /pwd_algo = EXCLUDED\.pwd_algo/);
+  assert.match(calls[0].text, /secondary_hash = EXCLUDED\.secondary_hash/);
   assert.deepEqual(calls[0].params.slice(5, 8), ['admin', true, 'bad']);
 });
 
