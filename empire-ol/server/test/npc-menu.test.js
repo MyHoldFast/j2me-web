@@ -232,3 +232,17 @@ test('登录后心跳补 ce type4 绝对坐标（修客户端 bp/bq 交互目标
   assert.equal(r[19], 2, 'e = 格 x(2)');
   assert.equal(r[20], 2, 'f = 格 y(2)');
 });
+
+test('内容包：婚礼司仪 windows 44/45 → ba.extra（客户端婚礼入口）', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'empire-wednpc-'));
+  fs.writeFileSync(path.join(dir, 'world.json'), fs.readFileSync(PACK));
+  const m1 = new WorldStore(dir).getMap(1);
+  const host = (m1.bas || []).find(b => b.name === '婚礼司仪');
+  assert.ok(host, '地图 1 应有婚礼司仪 ba');
+  assert.deepEqual(host.extra.map(x => x.id), [44, 45], '44=婚礼列表 / 45=举办婚礼（bi.java:5665/5716）');
+  assert.deepEqual([host.x, host.y], [4, 2], '像素(96,48) → 格(4,2)');
+  const dis = new DIS(baSegment([host]));
+  const [o] = parseBa(dis);
+  assert.deepEqual(o.extra.map(x => x.t), [44, 45]);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
