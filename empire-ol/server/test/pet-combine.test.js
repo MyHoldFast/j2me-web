@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import * as pets from '../src/pets.js';
 import { fighterOf } from '../src/stats.js';
 import { ID } from '../src/powers.js';
-import { accounts, playerFor, handlePetCombine } from '../src/handlers.js';
+import { accounts, playerFor, handlePetCombine, handlePetDetail } from '../src/handlers.js';
 import { world } from '../src/world.js';
 import { dispatchXCommand } from '../src/xcommands.js';
 
@@ -107,4 +107,22 @@ test('出战宠物给服务端战斗加属性（fighterOf）', () => {
   assert.ok(buffed[ID.MELEE_DEF] > base[ID.MELEE_DEF], '防御提高');
   assert.ok(buffed[ID.SPEED] > base[ID.SPEED], '速度提高');
   assert.ok(buffed[ID.HP] <= buffed[ID.MAX_HP], '当前血不超过上限');
+});
+
+test('r=43 查看指定玩家的指定宠物（petid/tid），不是自己的出战宠', () => {
+  const owner = makePlayer('owner');
+  const viewer = makePlayer('viewer');
+  const pet = pets.adopt(owner, 9003, '展示宠').pet;
+  pet.maxHp = 321; pet.hp = 300;
+  const buf = handlePetDetail({
+    r: '43', pid: String(viewer.id),
+    petid: String(pet.id), tid: String(owner.id),
+  });
+  assert.equal(buf[0], 43);
+  assert.equal(buf.readInt16BE(1), 0);
+  const id = buf.readInt32BE(3);
+  const n = buf.readUInt16BE(7);
+  const name = buf.subarray(9, 9 + n).toString('utf8');
+  assert.equal(id, Number(pet.defId));
+  assert.equal(name, '展示宠');
 });
