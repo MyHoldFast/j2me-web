@@ -217,6 +217,82 @@
           1009,
           1010
         ]
+      },
+      {
+        "id": 8105,
+        "name": "峡谷斥候",
+        "sprite": 212,
+        "kind": 0,
+        "type": 1,
+        "modelId": 212,
+        "dialogue": {
+          "d": "峡谷斥候",
+          "e": "对话",
+          "f": "峡谷里的岩石巨人会掉落护腕。",
+          "g": "风蚀峡谷的风会割伤人，小心。"
+        },
+        "shopId": 1005,
+        "questIds": [
+          1011,
+          1012
+        ]
+      },
+      {
+        "id": 8106,
+        "name": "黑鸦密探",
+        "sprite": 212,
+        "kind": 0,
+        "type": 1,
+        "modelId": 212,
+        "dialogue": {
+          "d": "黑鸦密探",
+          "e": "对话",
+          "f": "黑鸦首领藏在堡垒最深处。",
+          "g": "想进堡垒？先过黑鸦哨卫这一关。"
+        },
+        "shopId": 1006,
+        "questIds": [
+          1013,
+          1014
+        ]
+      },
+      {
+        "id": 8107,
+        "name": "熔岩铁匠",
+        "sprite": 212,
+        "kind": 0,
+        "type": 1,
+        "modelId": 212,
+        "dialogue": {
+          "d": "熔岩铁匠",
+          "e": "对话",
+          "f": "熔岩核心能锻造最硬的战甲。",
+          "g": "裂谷的火焰永远不会熄。"
+        },
+        "shopId": 1007,
+        "questIds": [
+          1015,
+          1016
+        ]
+      },
+      {
+        "id": 8108,
+        "name": "天空祭司",
+        "sprite": 212,
+        "kind": 0,
+        "type": 1,
+        "modelId": 212,
+        "dialogue": {
+          "d": "天空祭司",
+          "e": "对话",
+          "f": "祭坛主守护着天空碎片。",
+          "g": "天空祭坛只向最勇敢的人开放。"
+        },
+        "shopId": 1008,
+        "questIds": [
+          1017,
+          1018
+        ]
       }
     ],
     "objects": [],
@@ -641,6 +717,480 @@
             "max": 1
           }
         ]
+      },
+      {
+        "id": 5501,
+        "name": "风蚀蜥蜴",
+        "bz": 401,
+        "hp": 260,
+        "level": 15,
+        "bt": 0,
+        "bv": 3,
+        "ax": 0,
+        "shorts": [
+          8,
+          13,
+          0,
+          26,
+          0,
+          10,
+          7,
+          7,
+          0,
+          13,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "drops": [
+          {
+            "defId": 20007,
+            "chance": 5000,
+            "min": 1,
+            "max": 2
+          },
+          {
+            "defId": 20008,
+            "chance": 2000,
+            "min": 1,
+            "max": 1
+          }
+        ]
+      },
+      {
+        "id": 5502,
+        "name": "峡谷秃鹫",
+        "bz": 401,
+        "hp": 240,
+        "level": 16,
+        "bt": 0,
+        "bv": 3,
+        "ax": 0,
+        "shorts": [
+          8,
+          15,
+          0,
+          28,
+          0,
+          10,
+          7,
+          7,
+          0,
+          15,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "drops": [
+          {
+            "defId": 20008,
+            "chance": 2500,
+            "min": 1,
+            "max": 1
+          }
+        ]
+      },
+      {
+        "id": 5503,
+        "name": "岩石巨人",
+        "bz": 212,
+        "hp": 420,
+        "level": 18,
+        "bt": 0,
+        "bv": 3,
+        "ax": 0,
+        "shorts": [
+          10,
+          18,
+          0,
+          32,
+          0,
+          12,
+          9,
+          9,
+          0,
+          18,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "drops": [
+          {
+            "defId": 10094,
+            "chance": 1200,
+            "min": 1,
+            "max": 1
+          },
+          {
+            "defId": 20008,
+            "chance": 4000,
+            "min": 2,
+            "max": 3
+          }
+        ]
+      },
+      {
+        "id": 5601,
+        "name": "黑鸦盗贼",
+        "bz": 212,
+        "hp": 320,
+        "level": 19,
+        "bt": 0,
+        "bv": 3,
+        "ax": 0,
+        "shorts": [
+          9,
+          17,
+          0,
+          34,
+          0,
+          11,
+          8,
+          8,
+          0,
+          17,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "drops": [
+          {
+            "defId": 20008,
+            "chance": 3000,
+            "min": 1,
+            "max": 2
+          }
+        ]
+      },
+      {
+        "id": 5602,
+        "name": "黑鸦法师",
+        "bz": 212,
+        "hp": 300,
+        "level": 20,
+        "bt": 0,
+        "bv": 3,
+        "ax": 0,
+        "shorts": [
+          10,
+          19,
+          0,
+          36,
+          0,
+          12,
+          9,
+          9,
+          0,
+          19,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "drops": [
+          {
+            "defId": 20008,
+            "chance": 3500,
+            "min": 1,
+            "max": 2
+          },
+          {
+            "defId": 10095,
+            "chance": 900,
+            "min": 1,
+            "max": 1
+          }
+        ]
+      },
+      {
+        "id": 5603,
+        "name": "黑鸦首领",
+        "bz": 212,
+        "hp": 650,
+        "level": 23,
+        "bt": 0,
+        "bv": 3,
+        "ax": 0,
+        "shorts": [
+          12,
+          22,
+          0,
+          40,
+          0,
+          14,
+          11,
+          11,
+          0,
+          22,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "drops": [
+          {
+            "defId": 10095,
+            "chance": 1800,
+            "min": 1,
+            "max": 1
+          },
+          {
+            "defId": 20009,
+            "chance": 1500,
+            "min": 1,
+            "max": 1
+          }
+        ]
+      },
+      {
+        "id": 5701,
+        "name": "熔岩犬",
+        "bz": 401,
+        "hp": 420,
+        "level": 23,
+        "bt": 0,
+        "bv": 3,
+        "ax": 0,
+        "shorts": [
+          11,
+          21,
+          0,
+          42,
+          0,
+          13,
+          10,
+          10,
+          0,
+          21,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "drops": [
+          {
+            "defId": 20009,
+            "chance": 4000,
+            "min": 1,
+            "max": 2
+          }
+        ]
+      },
+      {
+        "id": 5702,
+        "name": "火元素",
+        "bz": 401,
+        "hp": 480,
+        "level": 25,
+        "bt": 0,
+        "bv": 3,
+        "ax": 0,
+        "shorts": [
+          12,
+          23,
+          0,
+          44,
+          0,
+          14,
+          11,
+          11,
+          0,
+          23,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "drops": [
+          {
+            "defId": 20009,
+            "chance": 4500,
+            "min": 1,
+            "max": 2
+          },
+          {
+            "defId": 10096,
+            "chance": 900,
+            "min": 1,
+            "max": 1
+          }
+        ]
+      },
+      {
+        "id": 5703,
+        "name": "熔岩领主",
+        "bz": 212,
+        "hp": 900,
+        "level": 28,
+        "bt": 0,
+        "bv": 3,
+        "ax": 0,
+        "shorts": [
+          15,
+          27,
+          0,
+          50,
+          0,
+          17,
+          13,
+          13,
+          0,
+          27,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "drops": [
+          {
+            "defId": 10096,
+            "chance": 2000,
+            "min": 1,
+            "max": 1
+          },
+          {
+            "defId": 20009,
+            "chance": 6000,
+            "min": 2,
+            "max": 4
+          }
+        ]
+      },
+      {
+        "id": 5801,
+        "name": "天空守卫",
+        "bz": 212,
+        "hp": 600,
+        "level": 27,
+        "bt": 0,
+        "bv": 3,
+        "ax": 0,
+        "shorts": [
+          13,
+          25,
+          0,
+          48,
+          0,
+          15,
+          12,
+          12,
+          0,
+          25,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "drops": [
+          {
+            "defId": 20011,
+            "chance": 4000,
+            "min": 1,
+            "max": 2
+          }
+        ]
+      },
+      {
+        "id": 5802,
+        "name": "雷鹰",
+        "bz": 401,
+        "hp": 550,
+        "level": 28,
+        "bt": 0,
+        "bv": 3,
+        "ax": 0,
+        "shorts": [
+          13,
+          27,
+          0,
+          50,
+          0,
+          16,
+          12,
+          12,
+          0,
+          27,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "drops": [
+          {
+            "defId": 20011,
+            "chance": 4500,
+            "min": 1,
+            "max": 2
+          },
+          {
+            "defId": 10097,
+            "chance": 800,
+            "min": 1,
+            "max": 1
+          }
+        ]
+      },
+      {
+        "id": 5803,
+        "name": "天空祭坛主",
+        "bz": 212,
+        "hp": 1500,
+        "level": 30,
+        "bt": 0,
+        "bv": 3,
+        "ax": 0,
+        "shorts": [
+          18,
+          30,
+          0,
+          60,
+          0,
+          20,
+          16,
+          16,
+          0,
+          30,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "drops": [
+          {
+            "defId": 10097,
+            "chance": 2500,
+            "min": 1,
+            "max": 1
+          },
+          {
+            "defId": 10098,
+            "chance": 1500,
+            "min": 1,
+            "max": 1
+          },
+          {
+            "defId": 20011,
+            "chance": 8000,
+            "min": 3,
+            "max": 5
+          }
+        ]
       }
     ],
     "monsterGroups": [
@@ -751,6 +1301,102 @@
         "members": [
           {
             "id": 5403,
+            "flag": 0
+          }
+        ]
+      },
+      {
+        "id": 8,
+        "name": "风蚀峡谷",
+        "members": [
+          {
+            "id": 5501,
+            "flag": 0
+          },
+          {
+            "id": 5502,
+            "flag": 0
+          }
+        ]
+      },
+      {
+        "id": 9,
+        "name": "岩石巨人",
+        "members": [
+          {
+            "id": 5503,
+            "flag": 0
+          }
+        ]
+      },
+      {
+        "id": 10,
+        "name": "黑鸦哨卫",
+        "members": [
+          {
+            "id": 5601,
+            "flag": 0
+          },
+          {
+            "id": 5602,
+            "flag": 0
+          }
+        ]
+      },
+      {
+        "id": 11,
+        "name": "黑鸦首领",
+        "members": [
+          {
+            "id": 5603,
+            "flag": 0
+          }
+        ]
+      },
+      {
+        "id": 12,
+        "name": "熔岩群兽",
+        "members": [
+          {
+            "id": 5701,
+            "flag": 0
+          },
+          {
+            "id": 5702,
+            "flag": 0
+          }
+        ]
+      },
+      {
+        "id": 13,
+        "name": "熔岩领主",
+        "members": [
+          {
+            "id": 5703,
+            "flag": 0
+          }
+        ]
+      },
+      {
+        "id": 14,
+        "name": "天空守卫",
+        "members": [
+          {
+            "id": 5801,
+            "flag": 0
+          },
+          {
+            "id": 5802,
+            "flag": 0
+          }
+        ]
+      },
+      {
+        "id": 15,
+        "name": "天空祭坛主",
+        "members": [
+          {
+            "id": 5803,
             "flag": 0
           }
         ]
@@ -934,6 +1580,133 @@
         "durability": 80,
         "durabilityMax": 100,
         "reqLevel": 12
+      },
+      {
+        "id": 20007,
+        "name": "风蚀药剂",
+        "desc": "恢复 300 点生命",
+        "type": 27,
+        "level": 14,
+        "heal": 300,
+        "price": 150
+      },
+      {
+        "id": 20008,
+        "name": "黑鸦羽",
+        "desc": "黑鸦堡垒掉落的黑色羽毛",
+        "type": 0,
+        "s": 1,
+        "p": 1,
+        "B": 1,
+        "count": 1,
+        "price": 250
+      },
+      {
+        "id": 20009,
+        "name": "熔岩核心",
+        "desc": "熔岩生物体内的炽热核心",
+        "type": 0,
+        "s": 1,
+        "p": 1,
+        "B": 1,
+        "count": 1,
+        "price": 400
+      },
+      {
+        "id": 20011,
+        "name": "天空碎片",
+        "desc": "天空祭坛散落的发光碎片",
+        "type": 0,
+        "s": 1,
+        "p": 1,
+        "B": 1,
+        "count": 1,
+        "price": 600
+      },
+      {
+        "id": 10094,
+        "name": "风蚀护腕",
+        "desc": "风蚀峡谷的轻便护腕",
+        "type": 13,
+        "s": 1,
+        "p": 1,
+        "B": 1,
+        "count": 1,
+        "attr1Id": 81,
+        "attr1Val": 9,
+        "attr2Id": 82,
+        "attr2Val": 5,
+        "durability": 80,
+        "durabilityMax": 100,
+        "reqLevel": 15
+      },
+      {
+        "id": 10095,
+        "name": "黑鸦法袍",
+        "desc": "黑鸦法师的暗纹法袍",
+        "type": 13,
+        "s": 1,
+        "p": 1,
+        "B": 1,
+        "count": 1,
+        "attr1Id": 81,
+        "attr1Val": 12,
+        "attr2Id": 83,
+        "attr2Val": 8,
+        "durability": 90,
+        "durabilityMax": 110,
+        "reqLevel": 20
+      },
+      {
+        "id": 10096,
+        "name": "熔岩战甲",
+        "desc": "熔岩领主掉落的炽热战甲",
+        "type": 13,
+        "s": 1,
+        "p": 1,
+        "B": 1,
+        "count": 1,
+        "attr1Id": 82,
+        "attr1Val": 18,
+        "attr2Id": 81,
+        "attr2Val": 10,
+        "durability": 110,
+        "durabilityMax": 130,
+        "reqLevel": 25
+      },
+      {
+        "id": 10097,
+        "name": "天空之刃",
+        "desc": "天空祭坛的雷光长剑",
+        "type": 12,
+        "s": 1,
+        "p": 1,
+        "B": 1,
+        "count": 1,
+        "attr1Id": 80,
+        "attr1Val": 28,
+        "attr2Id": 81,
+        "attr2Val": 10,
+        "durability": 100,
+        "durabilityMax": 120,
+        "reqLevel": 28
+      },
+      {
+        "id": 10098,
+        "name": "祭坛护符",
+        "desc": "天空祭坛主的护符",
+        "type": 14,
+        "s": 1,
+        "p": 1,
+        "B": 1,
+        "count": 1,
+        "attr1Id": 82,
+        "attr1Val": 12,
+        "attr2Id": 83,
+        "attr2Val": 10,
+        "durability": 80,
+        "durabilityMax": 100,
+        "reqLevel": 27
       }
     ],
     "equipment": [
@@ -982,6 +1755,56 @@
         "name": "精铁剑",
         "title": "矿洞武器",
         "level": 12,
+        "gx": 8,
+        "gy": 6,
+        "face": 0,
+        "bM": 0
+      },
+      {
+        "id": 10094,
+        "name": "风蚀护腕",
+        "title": "峡谷护腕",
+        "level": 15,
+        "gx": 8,
+        "gy": 6,
+        "face": 0,
+        "bM": 0
+      },
+      {
+        "id": 10095,
+        "name": "黑鸦法袍",
+        "title": "黑鸦法袍",
+        "level": 20,
+        "gx": 8,
+        "gy": 6,
+        "face": 0,
+        "bM": 0
+      },
+      {
+        "id": 10096,
+        "name": "熔岩战甲",
+        "title": "熔岩战甲",
+        "level": 25,
+        "gx": 8,
+        "gy": 6,
+        "face": 0,
+        "bM": 0
+      },
+      {
+        "id": 10097,
+        "name": "天空之刃",
+        "title": "天空之刃",
+        "level": 28,
+        "gx": 8,
+        "gy": 6,
+        "face": 0,
+        "bM": 0
+      },
+      {
+        "id": 10098,
+        "name": "祭坛护符",
+        "title": "祭坛护符",
+        "level": 27,
         "gx": 8,
         "gy": 6,
         "face": 0,
@@ -1083,6 +1906,72 @@
         "crit": 8,
         "reqLevel": 6,
         "cost": 3
+      },
+      {
+        "id": 7,
+        "name": "风刃",
+        "kind": "attack",
+        "attackType": 2,
+        "useMP": 18,
+        "round": 1,
+        "maxLevel": 9,
+        "power1": 60,
+        "powerValue1": 34,
+        "power2": 61,
+        "powerValue2": 10,
+        "hits": 1,
+        "reqLevel": 14,
+        "cost": 4
+      },
+      {
+        "id": 8,
+        "name": "暗影箭",
+        "kind": "attack",
+        "attackType": 3,
+        "useMP": 22,
+        "round": 1,
+        "maxLevel": 9,
+        "power1": 60,
+        "powerValue1": 40,
+        "power2": 61,
+        "powerValue2": 12,
+        "hits": 1,
+        "reqLevel": 18,
+        "cost": 5
+      },
+      {
+        "id": 9,
+        "name": "熔岩爆裂",
+        "kind": "attack",
+        "attackType": 3,
+        "useMP": 28,
+        "round": 2,
+        "maxLevel": 9,
+        "power1": 60,
+        "powerValue1": 52,
+        "power2": 61,
+        "powerValue2": 10,
+        "hits": 1,
+        "crit": 8,
+        "reqLevel": 22,
+        "cost": 6
+      },
+      {
+        "id": 10,
+        "name": "天空裁决",
+        "kind": "attack",
+        "attackType": 1,
+        "useMP": 32,
+        "round": 2,
+        "maxLevel": 9,
+        "power1": 60,
+        "powerValue1": 66,
+        "power2": 61,
+        "powerValue2": 12,
+        "hits": 2,
+        "crit": 10,
+        "reqLevel": 26,
+        "cost": 7
       }
     ],
     "shops": [
@@ -1176,6 +2065,102 @@
             "count": 1
           }
         ]
+      },
+      {
+        "id": 1005,
+        "name": "峡谷补给",
+        "mapId": 5,
+        "currency": "gold",
+        "sellRate": 0.5,
+        "items": [
+          {
+            "itemId": 20007,
+            "price": 150,
+            "count": 1
+          },
+          {
+            "itemId": 20004,
+            "price": 80,
+            "count": 1
+          },
+          {
+            "itemId": 10094,
+            "price": 2200,
+            "count": 1
+          }
+        ]
+      },
+      {
+        "id": 1006,
+        "name": "黑鸦补给",
+        "mapId": 6,
+        "currency": "gold",
+        "sellRate": 0.5,
+        "items": [
+          {
+            "itemId": 20007,
+            "price": 170,
+            "count": 1
+          },
+          {
+            "itemId": 20002,
+            "price": 40,
+            "count": 1
+          },
+          {
+            "itemId": 10095,
+            "price": 3600,
+            "count": 1
+          }
+        ]
+      },
+      {
+        "id": 1007,
+        "name": "熔岩补给",
+        "mapId": 7,
+        "currency": "gold",
+        "sellRate": 0.5,
+        "items": [
+          {
+            "itemId": 20007,
+            "price": 190,
+            "count": 1
+          },
+          {
+            "itemId": 20004,
+            "price": 100,
+            "count": 1
+          },
+          {
+            "itemId": 10096,
+            "price": 5200,
+            "count": 1
+          }
+        ]
+      },
+      {
+        "id": 1008,
+        "name": "天空补给",
+        "mapId": 8,
+        "currency": "gold",
+        "sellRate": 0.5,
+        "items": [
+          {
+            "itemId": 20007,
+            "price": 220,
+            "count": 1
+          },
+          {
+            "itemId": 20003,
+            "price": 150,
+            "count": 1
+          },
+          {
+            "itemId": 10097,
+            "price": 8000,
+            "count": 1
+          }
+        ]
       }
     ],
     "portals": [
@@ -1200,6 +2185,54 @@
       {
         "id": 4,
         "name": "废弃矿洞 → 枯木沼泽",
+        "gatePropId": 9004,
+        "animation": "pulse"
+      },
+      {
+        "id": 5,
+        "name": "废弃矿洞 → 风蚀峡谷",
+        "gatePropId": 9004,
+        "animation": "pulse"
+      },
+      {
+        "id": 6,
+        "name": "风蚀峡谷 → 废弃矿洞",
+        "gatePropId": 9004,
+        "animation": "pulse"
+      },
+      {
+        "id": 7,
+        "name": "风蚀峡谷 → 黑鸦堡垒",
+        "gatePropId": 9004,
+        "animation": "pulse"
+      },
+      {
+        "id": 8,
+        "name": "黑鸦堡垒 → 风蚀峡谷",
+        "gatePropId": 9004,
+        "animation": "pulse"
+      },
+      {
+        "id": 9,
+        "name": "黑鸦堡垒 → 熔岩裂谷",
+        "gatePropId": 9004,
+        "animation": "pulse"
+      },
+      {
+        "id": 10,
+        "name": "熔岩裂谷 → 黑鸦堡垒",
+        "gatePropId": 9004,
+        "animation": "pulse"
+      },
+      {
+        "id": 11,
+        "name": "熔岩裂谷 → 天空祭坛",
+        "gatePropId": 9004,
+        "animation": "pulse"
+      },
+      {
+        "id": 12,
+        "name": "天空祭坛 → 熔岩裂谷",
         "gatePropId": 9004,
         "animation": "pulse"
       }
@@ -1431,6 +2464,202 @@
         "minLevel": 12,
         "prerequisites": [
           1009
+        ]
+      },
+      {
+        "id": 1011,
+        "name": "峡谷试炼",
+        "type": "kill",
+        "count": 5,
+        "desc": "击败 5 只风蚀峡谷怪物",
+        "targetDefIds": [
+          5501,
+          5502
+        ],
+        "reward": {
+          "exp": 2200,
+          "gold": 1200,
+          "items": [
+            {
+              "defId": 20007,
+              "count": 3
+            }
+          ]
+        },
+        "giverNpcId": 8105,
+        "minLevel": 14,
+        "chainNextId": 1012
+      },
+      {
+        "id": 1012,
+        "name": "岩石巨人",
+        "type": "kill",
+        "count": 1,
+        "desc": "击败岩石巨人",
+        "targetDefIds": [
+          5503
+        ],
+        "reward": {
+          "exp": 3200,
+          "gold": 1800,
+          "items": [
+            {
+              "defId": 10094,
+              "count": 1
+            }
+          ]
+        },
+        "giverNpcId": 8105,
+        "minLevel": 15,
+        "prerequisites": [
+          1011
+        ]
+      },
+      {
+        "id": 1013,
+        "name": "黑鸦哨卫",
+        "type": "kill",
+        "count": 5,
+        "desc": "击败 5 只黑鸦哨卫",
+        "targetDefIds": [
+          5601,
+          5602
+        ],
+        "reward": {
+          "exp": 4200,
+          "gold": 2400,
+          "items": [
+            {
+              "defId": 20008,
+              "count": 3
+            }
+          ]
+        },
+        "giverNpcId": 8106,
+        "minLevel": 18,
+        "chainNextId": 1014
+      },
+      {
+        "id": 1014,
+        "name": "黑鸦首领",
+        "type": "kill",
+        "count": 1,
+        "desc": "击败黑鸦首领",
+        "targetDefIds": [
+          5603
+        ],
+        "reward": {
+          "exp": 6000,
+          "gold": 3600,
+          "items": [
+            {
+              "defId": 10095,
+              "count": 1
+            }
+          ]
+        },
+        "giverNpcId": 8106,
+        "minLevel": 19,
+        "prerequisites": [
+          1013
+        ]
+      },
+      {
+        "id": 1015,
+        "name": "熔岩群兽",
+        "type": "kill",
+        "count": 5,
+        "desc": "击败 5 只熔岩生物",
+        "targetDefIds": [
+          5701,
+          5702
+        ],
+        "reward": {
+          "exp": 7200,
+          "gold": 4200,
+          "items": [
+            {
+              "defId": 20009,
+              "count": 3
+            }
+          ]
+        },
+        "giverNpcId": 8107,
+        "minLevel": 22,
+        "chainNextId": 1016
+      },
+      {
+        "id": 1016,
+        "name": "熔岩领主",
+        "type": "kill",
+        "count": 1,
+        "desc": "击败熔岩领主",
+        "targetDefIds": [
+          5703
+        ],
+        "reward": {
+          "exp": 10000,
+          "gold": 6000,
+          "items": [
+            {
+              "defId": 10096,
+              "count": 1
+            }
+          ]
+        },
+        "giverNpcId": 8107,
+        "minLevel": 23,
+        "prerequisites": [
+          1015
+        ]
+      },
+      {
+        "id": 1017,
+        "name": "天空守卫",
+        "type": "kill",
+        "count": 5,
+        "desc": "击败 5 只天空守卫",
+        "targetDefIds": [
+          5801,
+          5802
+        ],
+        "reward": {
+          "exp": 12000,
+          "gold": 7200,
+          "items": [
+            {
+              "defId": 20011,
+              "count": 3
+            }
+          ]
+        },
+        "giverNpcId": 8108,
+        "minLevel": 26,
+        "chainNextId": 1018
+      },
+      {
+        "id": 1018,
+        "name": "天空祭坛主",
+        "type": "kill",
+        "count": 1,
+        "desc": "击败天空祭坛主",
+        "targetDefIds": [
+          5803
+        ],
+        "reward": {
+          "exp": 18000,
+          "gold": 10000,
+          "items": [
+            {
+              "defId": 10097,
+              "count": 1
+            }
+          ]
+        },
+        "giverNpcId": 8108,
+        "minLevel": 27,
+        "prerequisites": [
+          1017
         ]
       }
     ],
@@ -2898,6 +4127,13 @@
             "gy": 1,
             "frame": 1,
             "anim": true
+          },
+          {
+            "propId": 9004,
+            "gx": 12,
+            "gy": 9,
+            "frame": 1,
+            "anim": true
           }
         ],
         "portals": [
@@ -2906,6 +4142,1478 @@
             "x": 1,
             "y": 1,
             "targetMapId": 3,
+            "targetX": 48,
+            "targetY": 48
+          },
+          {
+            "portalId": 5,
+            "x": 12,
+            "y": 9,
+            "targetMapId": 5,
+            "targetX": 48,
+            "targetY": 48
+          }
+        ]
+      },
+      "resources": [
+        {
+          "id": 500,
+          "file": "real_ground_sand.png"
+        },
+        {
+          "id": 501,
+          "file": "real_ground_pale.png"
+        },
+        {
+          "id": 510,
+          "file": "real_ground_brown.png"
+        },
+        {
+          "id": 511,
+          "file": "real_ground_grass.png"
+        }
+      ],
+      "legacy": {}
+    },
+    {
+      "id": 5,
+      "name": "风蚀峡谷",
+      "width": 16,
+      "height": 12,
+      "layers": 1,
+      "tiles": [
+        {
+          "id": 399,
+          "cols": 7,
+          "rows": 2
+        },
+        {
+          "id": 447,
+          "cols": 6,
+          "rows": 12,
+          "walk": false
+        },
+        {
+          "id": 491,
+          "cols": 4,
+          "rows": 2
+        },
+        {
+          "id": 500,
+          "cols": 4,
+          "rows": 2
+        },
+        {
+          "id": 510,
+          "cols": 4,
+          "rows": 2
+        }
+      ],
+      "grid": [
+        [
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6,
+          3
+        ],
+        [
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6
+        ],
+        [
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          93,
+          94,
+          91,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1
+        ],
+        [
+          1,
+          6,
+          3,
+          0,
+          5,
+          95,
+          96,
+          97,
+          98,
+          95,
+          96,
+          97,
+          5,
+          2,
+          7,
+          4
+        ],
+        [
+          4,
+          1,
+          6,
+          3,
+          0,
+          91,
+          104,
+          105,
+          106,
+          107,
+          108,
+          93,
+          0,
+          5,
+          2,
+          7
+        ],
+        [
+          7,
+          4,
+          1,
+          6,
+          98,
+          95,
+          105,
+          106,
+          107,
+          108,
+          109,
+          97,
+          98,
+          0,
+          5,
+          2
+        ],
+        [
+          2,
+          7,
+          4,
+          1,
+          94,
+          91,
+          106,
+          107,
+          108,
+          109,
+          102,
+          93,
+          94,
+          3,
+          0,
+          5
+        ],
+        [
+          5,
+          2,
+          7,
+          4,
+          98,
+          95,
+          107,
+          108,
+          109,
+          102,
+          103,
+          97,
+          98,
+          6,
+          3,
+          0
+        ],
+        [
+          0,
+          5,
+          2,
+          7,
+          4,
+          91,
+          108,
+          109,
+          102,
+          103,
+          104,
+          93,
+          4,
+          1,
+          6,
+          3
+        ],
+        [
+          3,
+          0,
+          5,
+          2,
+          7,
+          95,
+          96,
+          97,
+          98,
+          95,
+          96,
+          97,
+          7,
+          4,
+          1,
+          6
+        ],
+        [
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          93,
+          94,
+          91,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1
+        ],
+        [
+          1,
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4
+        ]
+      ],
+      "entry": {
+        "x": 48,
+        "y": 48,
+        "dir": 0
+      },
+      "spawn": {
+        "x": 48,
+        "y": 48,
+        "dir": 0
+      },
+      "world": {
+        "x": 400,
+        "y": 260,
+        "levelMin": 15,
+        "levelMax": 21
+      },
+      "placements": {
+        "npcs": [
+          {
+            "npcId": 8105,
+            "x": 120,
+            "y": 120
+          }
+        ],
+        "objects": [
+          {
+            "kind": "npc",
+            "refId": 8105,
+            "x": 5,
+            "y": 5
+          }
+        ],
+        "mobs": [
+          {
+            "instanceId": 5001,
+            "groupId": 8,
+            "x": 9,
+            "y": 7,
+            "range": 1,
+            "model": 701,
+            "w": 1,
+            "level": 17
+          },
+          {
+            "instanceId": 5002,
+            "groupId": 9,
+            "x": 12,
+            "y": 9,
+            "range": 0,
+            "model": 701,
+            "w": 0,
+            "level": 21
+          }
+        ],
+        "props": [
+          {
+            "propId": 9007,
+            "gx": 3,
+            "gy": 3,
+            "frame": 1,
+            "anim": false
+          },
+          {
+            "propId": 9004,
+            "gx": 1,
+            "gy": 1,
+            "frame": 1,
+            "anim": true
+          },
+          {
+            "propId": 9004,
+            "gx": 12,
+            "gy": 9,
+            "frame": 1,
+            "anim": true
+          }
+        ],
+        "portals": [
+          {
+            "portalId": 6,
+            "x": 1,
+            "y": 1,
+            "targetMapId": 4,
+            "targetX": 48,
+            "targetY": 48
+          },
+          {
+            "portalId": 7,
+            "x": 12,
+            "y": 9,
+            "targetMapId": 6,
+            "targetX": 48,
+            "targetY": 48
+          }
+        ]
+      },
+      "resources": [
+        {
+          "id": 500,
+          "file": "real_ground_sand.png"
+        },
+        {
+          "id": 501,
+          "file": "real_ground_pale.png"
+        },
+        {
+          "id": 510,
+          "file": "real_ground_brown.png"
+        },
+        {
+          "id": 511,
+          "file": "real_ground_grass.png"
+        }
+      ],
+      "legacy": {}
+    },
+    {
+      "id": 6,
+      "name": "黑鸦堡垒",
+      "width": 16,
+      "height": 12,
+      "layers": 1,
+      "tiles": [
+        {
+          "id": 399,
+          "cols": 7,
+          "rows": 2
+        },
+        {
+          "id": 447,
+          "cols": 6,
+          "rows": 12,
+          "walk": false
+        },
+        {
+          "id": 491,
+          "cols": 4,
+          "rows": 2
+        },
+        {
+          "id": 500,
+          "cols": 4,
+          "rows": 2
+        },
+        {
+          "id": 510,
+          "cols": 4,
+          "rows": 2
+        }
+      ],
+      "grid": [
+        [
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6,
+          3
+        ],
+        [
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6
+        ],
+        [
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          93,
+          94,
+          91,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1
+        ],
+        [
+          1,
+          6,
+          3,
+          0,
+          5,
+          95,
+          96,
+          97,
+          98,
+          95,
+          96,
+          97,
+          5,
+          2,
+          7,
+          4
+        ],
+        [
+          4,
+          1,
+          6,
+          3,
+          0,
+          91,
+          104,
+          105,
+          106,
+          107,
+          108,
+          93,
+          0,
+          5,
+          2,
+          7
+        ],
+        [
+          7,
+          4,
+          1,
+          6,
+          98,
+          95,
+          105,
+          106,
+          107,
+          108,
+          109,
+          97,
+          98,
+          0,
+          5,
+          2
+        ],
+        [
+          2,
+          7,
+          4,
+          1,
+          94,
+          91,
+          106,
+          107,
+          108,
+          109,
+          102,
+          93,
+          94,
+          3,
+          0,
+          5
+        ],
+        [
+          5,
+          2,
+          7,
+          4,
+          98,
+          95,
+          107,
+          108,
+          109,
+          102,
+          103,
+          97,
+          98,
+          6,
+          3,
+          0
+        ],
+        [
+          0,
+          5,
+          2,
+          7,
+          4,
+          91,
+          108,
+          109,
+          102,
+          103,
+          104,
+          93,
+          4,
+          1,
+          6,
+          3
+        ],
+        [
+          3,
+          0,
+          5,
+          2,
+          7,
+          95,
+          96,
+          97,
+          98,
+          95,
+          96,
+          97,
+          7,
+          4,
+          1,
+          6
+        ],
+        [
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          93,
+          94,
+          91,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1
+        ],
+        [
+          1,
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4
+        ]
+      ],
+      "entry": {
+        "x": 48,
+        "y": 48,
+        "dir": 0
+      },
+      "spawn": {
+        "x": 48,
+        "y": 48,
+        "dir": 0
+      },
+      "world": {
+        "x": 480,
+        "y": 300,
+        "levelMin": 19,
+        "levelMax": 25
+      },
+      "placements": {
+        "npcs": [
+          {
+            "npcId": 8106,
+            "x": 120,
+            "y": 120
+          }
+        ],
+        "objects": [
+          {
+            "kind": "npc",
+            "refId": 8106,
+            "x": 5,
+            "y": 5
+          }
+        ],
+        "mobs": [
+          {
+            "instanceId": 6001,
+            "groupId": 10,
+            "x": 9,
+            "y": 7,
+            "range": 1,
+            "model": 701,
+            "w": 1,
+            "level": 21
+          },
+          {
+            "instanceId": 6002,
+            "groupId": 11,
+            "x": 12,
+            "y": 9,
+            "range": 0,
+            "model": 701,
+            "w": 0,
+            "level": 25
+          }
+        ],
+        "props": [
+          {
+            "propId": 9007,
+            "gx": 3,
+            "gy": 3,
+            "frame": 1,
+            "anim": false
+          },
+          {
+            "propId": 9004,
+            "gx": 1,
+            "gy": 1,
+            "frame": 1,
+            "anim": true
+          },
+          {
+            "propId": 9004,
+            "gx": 12,
+            "gy": 9,
+            "frame": 1,
+            "anim": true
+          }
+        ],
+        "portals": [
+          {
+            "portalId": 8,
+            "x": 1,
+            "y": 1,
+            "targetMapId": 5,
+            "targetX": 48,
+            "targetY": 48
+          },
+          {
+            "portalId": 9,
+            "x": 12,
+            "y": 9,
+            "targetMapId": 7,
+            "targetX": 48,
+            "targetY": 48
+          }
+        ]
+      },
+      "resources": [
+        {
+          "id": 500,
+          "file": "real_ground_sand.png"
+        },
+        {
+          "id": 501,
+          "file": "real_ground_pale.png"
+        },
+        {
+          "id": 510,
+          "file": "real_ground_brown.png"
+        },
+        {
+          "id": 511,
+          "file": "real_ground_grass.png"
+        }
+      ],
+      "legacy": {}
+    },
+    {
+      "id": 7,
+      "name": "熔岩裂谷",
+      "width": 16,
+      "height": 12,
+      "layers": 1,
+      "tiles": [
+        {
+          "id": 399,
+          "cols": 7,
+          "rows": 2
+        },
+        {
+          "id": 447,
+          "cols": 6,
+          "rows": 12,
+          "walk": false
+        },
+        {
+          "id": 491,
+          "cols": 4,
+          "rows": 2
+        },
+        {
+          "id": 500,
+          "cols": 4,
+          "rows": 2
+        },
+        {
+          "id": 510,
+          "cols": 4,
+          "rows": 2
+        }
+      ],
+      "grid": [
+        [
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6,
+          3
+        ],
+        [
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6
+        ],
+        [
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          93,
+          94,
+          91,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1
+        ],
+        [
+          1,
+          6,
+          3,
+          0,
+          5,
+          95,
+          96,
+          97,
+          98,
+          95,
+          96,
+          97,
+          5,
+          2,
+          7,
+          4
+        ],
+        [
+          4,
+          1,
+          6,
+          3,
+          0,
+          91,
+          104,
+          105,
+          106,
+          107,
+          108,
+          93,
+          0,
+          5,
+          2,
+          7
+        ],
+        [
+          7,
+          4,
+          1,
+          6,
+          98,
+          95,
+          105,
+          106,
+          107,
+          108,
+          109,
+          97,
+          98,
+          0,
+          5,
+          2
+        ],
+        [
+          2,
+          7,
+          4,
+          1,
+          94,
+          91,
+          106,
+          107,
+          108,
+          109,
+          102,
+          93,
+          94,
+          3,
+          0,
+          5
+        ],
+        [
+          5,
+          2,
+          7,
+          4,
+          98,
+          95,
+          107,
+          108,
+          109,
+          102,
+          103,
+          97,
+          98,
+          6,
+          3,
+          0
+        ],
+        [
+          0,
+          5,
+          2,
+          7,
+          4,
+          91,
+          108,
+          109,
+          102,
+          103,
+          104,
+          93,
+          4,
+          1,
+          6,
+          3
+        ],
+        [
+          3,
+          0,
+          5,
+          2,
+          7,
+          95,
+          96,
+          97,
+          98,
+          95,
+          96,
+          97,
+          7,
+          4,
+          1,
+          6
+        ],
+        [
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          93,
+          94,
+          91,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1
+        ],
+        [
+          1,
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4
+        ]
+      ],
+      "entry": {
+        "x": 48,
+        "y": 48,
+        "dir": 0
+      },
+      "spawn": {
+        "x": 48,
+        "y": 48,
+        "dir": 0
+      },
+      "world": {
+        "x": 560,
+        "y": 340,
+        "levelMin": 23,
+        "levelMax": 29
+      },
+      "placements": {
+        "npcs": [
+          {
+            "npcId": 8107,
+            "x": 120,
+            "y": 120
+          }
+        ],
+        "objects": [
+          {
+            "kind": "npc",
+            "refId": 8107,
+            "x": 5,
+            "y": 5
+          }
+        ],
+        "mobs": [
+          {
+            "instanceId": 7001,
+            "groupId": 12,
+            "x": 9,
+            "y": 7,
+            "range": 1,
+            "model": 701,
+            "w": 1,
+            "level": 25
+          },
+          {
+            "instanceId": 7002,
+            "groupId": 13,
+            "x": 12,
+            "y": 9,
+            "range": 0,
+            "model": 701,
+            "w": 0,
+            "level": 29
+          }
+        ],
+        "props": [
+          {
+            "propId": 9007,
+            "gx": 3,
+            "gy": 3,
+            "frame": 1,
+            "anim": false
+          },
+          {
+            "propId": 9004,
+            "gx": 1,
+            "gy": 1,
+            "frame": 1,
+            "anim": true
+          },
+          {
+            "propId": 9004,
+            "gx": 12,
+            "gy": 9,
+            "frame": 1,
+            "anim": true
+          }
+        ],
+        "portals": [
+          {
+            "portalId": 10,
+            "x": 1,
+            "y": 1,
+            "targetMapId": 6,
+            "targetX": 48,
+            "targetY": 48
+          },
+          {
+            "portalId": 11,
+            "x": 12,
+            "y": 9,
+            "targetMapId": 8,
+            "targetX": 48,
+            "targetY": 48
+          }
+        ]
+      },
+      "resources": [
+        {
+          "id": 500,
+          "file": "real_ground_sand.png"
+        },
+        {
+          "id": 501,
+          "file": "real_ground_pale.png"
+        },
+        {
+          "id": 510,
+          "file": "real_ground_brown.png"
+        },
+        {
+          "id": 511,
+          "file": "real_ground_grass.png"
+        }
+      ],
+      "legacy": {}
+    },
+    {
+      "id": 8,
+      "name": "天空祭坛",
+      "width": 16,
+      "height": 12,
+      "layers": 1,
+      "tiles": [
+        {
+          "id": 399,
+          "cols": 7,
+          "rows": 2
+        },
+        {
+          "id": 447,
+          "cols": 6,
+          "rows": 12,
+          "walk": false
+        },
+        {
+          "id": 491,
+          "cols": 4,
+          "rows": 2
+        },
+        {
+          "id": 500,
+          "cols": 4,
+          "rows": 2
+        },
+        {
+          "id": 510,
+          "cols": 4,
+          "rows": 2
+        }
+      ],
+      "grid": [
+        [
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6,
+          3
+        ],
+        [
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6
+        ],
+        [
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          93,
+          94,
+          91,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1
+        ],
+        [
+          1,
+          6,
+          3,
+          0,
+          5,
+          95,
+          96,
+          97,
+          98,
+          95,
+          96,
+          97,
+          5,
+          2,
+          7,
+          4
+        ],
+        [
+          4,
+          1,
+          6,
+          3,
+          0,
+          91,
+          104,
+          105,
+          106,
+          107,
+          108,
+          93,
+          0,
+          5,
+          2,
+          7
+        ],
+        [
+          7,
+          4,
+          1,
+          6,
+          98,
+          95,
+          105,
+          106,
+          107,
+          108,
+          109,
+          97,
+          98,
+          0,
+          5,
+          2
+        ],
+        [
+          2,
+          7,
+          4,
+          1,
+          94,
+          91,
+          106,
+          107,
+          108,
+          109,
+          102,
+          93,
+          94,
+          3,
+          0,
+          5
+        ],
+        [
+          5,
+          2,
+          7,
+          4,
+          98,
+          95,
+          107,
+          108,
+          109,
+          102,
+          103,
+          97,
+          98,
+          6,
+          3,
+          0
+        ],
+        [
+          0,
+          5,
+          2,
+          7,
+          4,
+          91,
+          108,
+          109,
+          102,
+          103,
+          104,
+          93,
+          4,
+          1,
+          6,
+          3
+        ],
+        [
+          3,
+          0,
+          5,
+          2,
+          7,
+          95,
+          96,
+          97,
+          98,
+          95,
+          96,
+          97,
+          7,
+          4,
+          1,
+          6
+        ],
+        [
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          93,
+          94,
+          91,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1
+        ],
+        [
+          1,
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4
+        ]
+      ],
+      "entry": {
+        "x": 48,
+        "y": 48,
+        "dir": 0
+      },
+      "spawn": {
+        "x": 48,
+        "y": 48,
+        "dir": 0
+      },
+      "world": {
+        "x": 640,
+        "y": 380,
+        "levelMin": 27,
+        "levelMax": 32
+      },
+      "placements": {
+        "npcs": [
+          {
+            "npcId": 8108,
+            "x": 120,
+            "y": 120
+          }
+        ],
+        "objects": [
+          {
+            "kind": "npc",
+            "refId": 8108,
+            "x": 5,
+            "y": 5
+          }
+        ],
+        "mobs": [
+          {
+            "instanceId": 8001,
+            "groupId": 14,
+            "x": 9,
+            "y": 7,
+            "range": 1,
+            "model": 701,
+            "w": 1,
+            "level": 29
+          },
+          {
+            "instanceId": 8002,
+            "groupId": 15,
+            "x": 12,
+            "y": 9,
+            "range": 0,
+            "model": 701,
+            "w": 0,
+            "level": 32
+          }
+        ],
+        "props": [
+          {
+            "propId": 9007,
+            "gx": 3,
+            "gy": 3,
+            "frame": 1,
+            "anim": false
+          },
+          {
+            "propId": 9004,
+            "gx": 1,
+            "gy": 1,
+            "frame": 1,
+            "anim": true
+          },
+          {
+            "propId": 9004,
+            "gx": 12,
+            "gy": 9,
+            "frame": 1,
+            "anim": true
+          }
+        ],
+        "portals": [
+          {
+            "portalId": 12,
+            "x": 1,
+            "y": 1,
+            "targetMapId": 7,
             "targetX": 48,
             "targetY": 48
           }
