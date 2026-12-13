@@ -1879,6 +1879,20 @@ matchOrderWithListing(buyer, seller, listing, order):
   `r=83&type=2&cid=<numId>&pid=<pid>`；窗口按 L[] 显示已建建筑
   （如 `9: 2级魔法研究`），按 M[] 显示 15 个槽位的建造目录。
   建造命令 `xcountrybuild <slot> <type> true` 经 `&msg=` 执行并扣国库。
+  列表可滚动，13/14/15 槽已逐槽确认。
+- **`&cmd=` 同样是 UTF-8 字节 hex**：`ai.f(String)` → `ai.a(false,8,...)` →
+  `ai.java:6105 &cmd=` + `ai.h()`。宠物融合 `xcombinepet`、拆解
+  `xdeletecombinepet`、婚礼 `xwedding_*` / `xhome_bless` 都走这条链；
+  服务端与 `&msg=` 一样先 `decodeClientText()` 再执行。
+- **宠物窗**：`宠物 → 宠物属性` 打开 `cp(38)`，四个页签
+  基本/进阶/数据/融合（`k` 页签用 num1/num3 切换，cp.java:49/51）。
+  「融合」页读的是宠物实体的 `c/d`、`e/f`、`g/h`（融合位）和
+  `al/am/an`（被融合宠物名，cp.java:1013-1047）；当前
+  `protocol.petBattleEntity` 这三组字段固定发 0/空串，所以即使服务端已有
+  融合位，客户端该页仍显示 `--`。这是宠物融合 UI 的已知缺口。
+- **婚礼窗**：客户端没有菜单入口，婚礼/祝福界面只存在于婚礼场景的
+  bj 对象（`s2 == 45..51`，bi.java:5680-5770），需要先成为夫妻并进入婚礼场景；
+  玩家入口目前仍是聊天命令与运营后台。
 
 
 ## 三十三、宠物融合与出战加成（r=44 / xcombinepet / xdeletecombinepet）

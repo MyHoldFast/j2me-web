@@ -1474,14 +1474,17 @@ export function handleMove(params) {
           actResults = activities.dispatchCommands(xp, decoded.commands, activityDeps(map));
         }
         if (params.cmd) {
-          xResult = xcommands.dispatchXCommand(xp, params.cmd, {
+          // 客户端 ai.f(String) → a(false,8,...) → `&cmd=` + ai.h() 同样是
+          // **UTF-8 字节 hex**（ai.java:1998/6101-6107）。宠物融合/婚礼都用它。
+          const cmdText = decodeClientText(params.cmd).trim();
+          xResult = xcommands.dispatchXCommand(xp, cmdText, {
             resolvePlayer: id => accounts.findPlayer(id),
             enterMap: (p, id) => enterMapFor(p.id ?? mpid, id),
             onArenaMatch: queueArenaPush,
           });
           // 国家类命令（创建/加入/退出/踢人/官职）改完后立刻把新身份推回客户端，
           // 否则窗口还按旧的 bG/bI 判断权限。
-          if (/^x(country|opencountry)/.test(String(params.cmd).trim())) {
+          if (/^x(country|opencountry)/.test(cmdText)) {
             try { pushNationInfo(xp); } catch { /* 推送失败不影响命令结果 */ }
           }
         }
