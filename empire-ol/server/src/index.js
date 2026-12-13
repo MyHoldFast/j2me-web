@@ -457,6 +457,8 @@ if (isMain) {
   // 在 JSON 模式也必须跑（旧实现把 tick 写在 PG 分支里，单机模式永远不结算）。
   auction.setPlayerResolver?.(id => accounts.findPlayer(id));
   mailbox.setPlayerResolver?.(id => accounts.findPlayer(id));
+  // 求购撮合可能给离线买家发物品/退差价：把角色标记为脏并落库。
+  auction.setPlayerPersister?.(p => accounts.updatePlayer(String(p.id), {}));
   ticker = startTick({
     deps: {
       battles, sessions, accounts, positions, repo: tickRepo,

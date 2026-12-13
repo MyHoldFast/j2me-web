@@ -36,6 +36,17 @@ let playerResolver = null;
 export function setPlayerResolver(fn) {
   playerResolver = typeof fn === 'function' ? fn : null;
 }
+
+// 成交后买家/卖家可能离线：物品与金币已经改在 accounts 里的角色对象上，
+// 需要一个「把它标记为脏并落库」的回调（生产由 index.js 注入 accounts.updatePlayer）。
+let playerPersister = null;
+export function setPlayerPersister(fn) {
+  playerPersister = typeof fn === 'function' ? fn : null;
+}
+function persistPlayer(p) {
+  if (!p || !playerPersister) return;
+  try { playerPersister(p); } catch { /* 交易不能因为落库回调失败而回滚 */ }
+}
 function resolvePlayer(pid) {
   if (!playerResolver) return null;
   try {
@@ -97,6 +108,76 @@ function settleProceeds(seller, gross, ref) {
     if (nation) social.collectTax(nation.id, tax);
   }
   return { tax, net };
+}
+
+/**
+ * 求购单 × 固定价挂单的自动撮合（**整单匹配**）。
+ *
+ * 设计边界（写进 PROTOCOL/LIVEOPS 文档）：
+ *   - 只匹配 fixed 挂单；竞价单仍走 bid/buyout；
+ *   - 只有「数量、物品 id 相同」才撮合，暂不做部分成交（托管金额的按比例拆分
+ *     没有客户端依据，宁可留给后续版本）；
+ *   - 成交价 = 卖家挂单价；买家求购总价高于成交价时，差额退回买家；
+ *   - 买家离线也能成交：物品/退款直接写进其角色数据，并调用注入的 persister 落库。
+ * @returns {{order:object, listing:object, price:number, refund:number, tax:number, net:number}|null}
+ */
+function matchOrderWithListing(buyer, seller, listing, order, at) {
+  if (!buyer || !seller || !listing || !order) return null;
+  if (String(listing.sellerPid) === String(buyer.id)) return null;
+  if (modeOf(listing) !== 'fixed') return null;
+  if (listing.status !== 'open' || order.status !== 'open') return null;
+  if (Number(listing.defId) !== Number(order.defId)) return null;
+  if (Number(listing.count) !== Number(order.count)) return null;
+  const price = Math.max(0, Math.trunc(Number(listing.price) || 0));
+  const escrow = Math.max(0, Math.trunc(Number(order.escrow) || 0));
+  if (price <= 0 || escrow < price) return null;
+
+  const { tax, net } = settleProceeds(seller, price, `auction_order_match:${order.id}:${listing.id}`);
+  items.addItem(buyer, listing.defId, listing.count);
+  items.syncPlayerRows(buyer);
+  const refund = Math.max(0, escrow - price);
+  if (refund > 0) {
+    grantGold(buyer, refund, { reason: 'auction_order_refund', ref: `auction_order:${order.id}` });
+  }
+
+  listing.status = 'sold';
+  listing.soldAt = at;
+  listing.buyerPid = String(buyer.id);
+  listing.finalPrice = price;
+  listing.settledBy = 'order_match';
+  listing.orderId = String(order.id);
+
+  order.status = 'filled';
+  order.filledAt = at;
+  order.filledListingId = String(listing.id);
+  order.finalPrice = price;
+  order.refund = refund;
+
+  persistPlayer(buyer);
+  persistPlayer(seller);
+  announce(buyer.id, `求购成交：${listing.name || listing.defId} ×${listing.count}，花费 ${price} 金币`
+    + (refund > 0 ? `，退回 ${refund}` : ''));
+  announce(seller.id, `求购单匹配成交：${listing.name || listing.defId} ×${listing.count}，到账 ${net} 金币`);
+  liveops.audit({
+    actor: 'system', action: 'auction_order_match', pid: buyer.id,
+    detail: { orderId: order.id, listingId: listing.id, price, refund, tax },
+  });
+  return { order: { ...order }, listing: { ...listing }, price, refund, tax, net };
+}
+
+function oldestOpenOrder(defId, count) {
+  const list = Array.isArray(liveops.state.auctionOrders) ? liveops.state.auctionOrders : [];
+  return list
+    .filter(o => o.status === 'open' && Number(o.defId) === Number(defId) && Number(o.count) === Number(count))
+    .sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0))[0] || null;
+}
+
+function oldestOpenListing(defId, count, maxPrice) {
+  return liveops.state.auctions
+    .filter(a => a.status === 'open' && modeOf(a) === 'fixed'
+      && Number(a.defId) === Number(defId) && Number(a.count) === Number(count)
+      && Number(a.price) <= maxPrice)
+    .sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0))[0] || null;
 }
 
 export function list({ status = 'open', now = Date.now() } = {}) {
@@ -166,9 +247,19 @@ export function sell(player, {
   items.syncPlayerRows(player);
   liveops.state.auctions.push(listing);
   if (liveops.state.auctions.length > 500) liveops.state.auctions.splice(0, liveops.state.auctions.length - 500);
-  liveops.audit({ actor: String(player.id), action: 'auction_sell', pid: player.id, detail: { listingId: listing.id, mode: listing.mode } });
+
+  // 固定价上架时，若有同物品/同数量的未成交求购单，直接撮合成交。
+  let matched = null;
+  if (m === 'fixed') {
+    const order = oldestOpenOrder(listing.defId, listing.count);
+    if (order && Number(order.escrow) >= Number(listing.price)) {
+      const buyer = resolvePlayer(order.buyerPid);
+      if (buyer) matched = matchOrderWithListing(buyer, player, listing, order, at);
+    }
+  }
+  liveops.audit({ actor: String(player.id), action: 'auction_sell', pid: player.id, detail: { listingId: listing.id, mode: listing.mode, matchedOrderId: matched?.order?.id ?? null } });
   liveops.save();
-  return { ok: true, listing: withRemaining(listing, at) };
+  return { ok: true, listing: withRemaining(listing, at), matched };
 }
 
 /** 固定价购买（保持原行为）；竞价单请走 bid / buyout。 */
@@ -423,8 +514,11 @@ export function bidHistory(listingId) {
 // 客户端的「Acquisition Agent」菜单（av.d(818)）打开 cg(47) 对话框，
 // 确认后发 `r=92&type=2&sl=<19B hex>`（bi.java:2870）——语义是**发布求购**，
 // 不是立刻买下某个挂单（买现有挂单走 r=94 op=1/3，mid=au.a）。
-// 这里只登记求购单并把金币**托管**，避免空头订单；撮合（有卖家上架时自动成交）
-// 尚未实现，所以 `matchable` 字段留 false，管理端/后续版本再用。
+// 这里登记求购单并把金币**托管**，避免空头订单。撮合规则（12-13）：
+//   - 上架 fixed 时找同物品/同数量的未成交求购单，托管足够就立即成交；
+//   - 发布求购时找同物品/同数量、价格不高于求购总价的 fixed 挂单，立即成交；
+//   - 成交价 = 挂单价，差额退回买家；只做整单匹配（不做部分成交）；
+//   - 买家离线也成交：物品/退款写进角色数据，并通过注入的 persister 落库。
 export function placeOrder(player, { defId, count = 1, price = 0, now = Date.now() } = {}) {
   const at = Number(now) || Date.now();
   const id = Number(defId) || 0;
@@ -438,15 +532,23 @@ export function placeOrder(player, { defId, count = 1, price = 0, now = Date.now
   const order = {
     id: nextId(), buyerPid: String(player.id), buyerName: player.name ?? '',
     defId: id, name: items.catalogDef(id)?.name ?? '', count: n,
-    price: unit, escrow: total, createdAt: at, status: 'open', matchable: false,
+    price: unit, escrow: total, createdAt: at, status: 'open', matchable: true,
   };
   liveops.state.auctionOrders.push(order);
   if (liveops.state.auctionOrders.length > 500) {
     liveops.state.auctionOrders.splice(0, liveops.state.auctionOrders.length - 500);
   }
-  liveops.audit({ actor: String(player.id), action: 'auction_order', pid: player.id, detail: { orderId: order.id, defId: id, price: unit } });
+
+  // 发布求购时，若已有满足价格的同物品/同数量 fixed 挂单，立即成交。
+  let matched = null;
+  const listing = oldestOpenListing(order.defId, order.count, unit);
+  if (listing && String(listing.sellerPid) !== String(player.id)) {
+    const seller = resolvePlayer(listing.sellerPid);
+    if (seller) matched = matchOrderWithListing(player, seller, listing, order, at);
+  }
+  liveops.audit({ actor: String(player.id), action: 'auction_order', pid: player.id, detail: { orderId: order.id, defId: id, price: unit, matchedListingId: matched?.listing?.id ?? null } });
   liveops.save();
-  return { ok: true, order };
+  return { ok: true, order, matched };
 }
 
 /** 求购单列表；取消时把托管金币退回。 */

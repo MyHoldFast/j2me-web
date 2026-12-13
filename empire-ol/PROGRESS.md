@@ -480,9 +480,18 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - **压测**：`tools/loadtest.mjs`（keep-alive、RPS、p50/p90/p99、429 单独统计）。
 - **自检**：`tools/verify-hardening.mjs`（生产默认值起真实进程，验证 6 项）。
 
+### 5.43 求购单自动撮合（PROTOCOL.md §31 / LIVEOPS.md）
+
+- `auction.placeOrder` 不再只登记：发布求购时匹配同物品/同数量、价格不高于
+  求购总价的 fixed 挂单；`auction.sell` 上架时匹配已有求购单。
+- 成交价 = 挂单价，托管差额退回买家；5% 税照常；只做整单匹配（不拆单）。
+- 买家离线也成交：物品/退款写进角色数据，`index.js` 注入 persister
+  （`accounts.updatePlayer`）确保落库。
+- `test/auction-order-match.test.js`（4 项）：双向撮合、差价退回、不匹配、不能自买。
+
 ### 6. 验证
 
-- server：**590 单测（589 通过 + 1 条 PG 按需跳过）**，新增
+- server：**594 单测（593 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、
