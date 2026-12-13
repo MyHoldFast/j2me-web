@@ -8,7 +8,7 @@ import { makeCapture } from './capture.js';
 import { parseParams, describeRequest } from './codec.js';
 import { handle, register, setFallback, setValidatorLogger } from './router.js';
 import { getPatchedJar } from './jar-service.js';
-import { COMPANION_HTML } from './webapp.js';
+
 import { attachWebSocket } from './wsGateway.js';
 import { handleHttpApi, sessionTokenOf, corsHeaders } from './httpApi.js';
 import { sessionTokens } from './sessionTokens.js';
@@ -247,17 +247,8 @@ export function createServer(config = loadConfig()) {
       return;
     }
 
-    // ── Web 伴侣页：求婚 / 公会科技 / 宠物融合（老客户端没有入口）──
-    if (pathname === '/companion' || pathname === '/companion/' || pathname === '/companion/index.html') {
-      const body = Buffer.from(COMPANION_HTML);
-      res.writeHead(200, {
-        'Content-Type': 'text/html; charset=utf-8',
-        'Content-Length': body.length,
-        'Cache-Control': 'no-store',
-      });
-      res.end(body);
-      return;
-    }
+    // 玩家功能（求婚/宠物融合/国家建筑）必须在 J2ME 客户端内。
+    // /companion 曾作为临时 Web 入口，现已移除；Web 只保留创作台/运营 API。
 
     // ── 新 Web 客户端 / GM / 客服 JSON API（与 /m/h 并存）──
     if (handleHttpApi(req, res, pathname, config, { accounts })) return;

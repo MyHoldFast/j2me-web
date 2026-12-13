@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readEnvelope, loginResponse, stringTableResponse, u8, i16, utf, resourceSegment, propSegment, coScene, bxListResponse, bxNameListResponse, inventorySegment } from '../src/protocol.js';
+import { readEnvelope, loginResponse, stringTableResponse, u8, i16, utf, resourceSegment, propSegment, coScene, bxListResponse, bxNameListResponse, inventorySegment, packFaceCoords, unpackFaceCoords, zoneLoginResponse, bxDetailEntity } from '../src/protocol.js';
 import { handleLogin, handleStringTable, handleMove, handleHeartbeat, handlePList, handleNation, handleQuery28, resetPlayerPosition, handleMainLogin, playerDataFor, handleMap, accounts } from '../src/handlers.js';
 import { world } from '../src/world.js';
 
@@ -238,8 +238,27 @@ test('r63 创建角色响应结构匹配 ai.E(byte[])', async () => {
   assert.equal(b.subarray(p, p + n).toString(), cn); p += n;
   assert.equal(b.readInt32BE(p), 0); p += 4;  // x
   assert.equal(b.readInt32BE(p), 0); p += 4;  // y
-  assert.equal(b[p++], 0);                    // 朝向
-  assert.equal(b[p++], 0);
+  assert.equal(b[p++], 0);                    // by2 外观位域（默认 0/0/0）
+  assert.equal(b[p++], 1);                    // by3 等级
+  assert.equal(p, b.length, '字节应全部消费');
+});
+
+test('r63 创建角色把造型打进 bz/bA（客户端 bx.a(2,false) @ bx.java:169）', async () => {
+  const { accounts } = await import('../src/handlers.js');
+  accounts.findOrCreate('r63face', 'pw');
+  const b = handleCreatePlayer({ un: 'r63face', cn: '造型' + Date.now(), d: '00010103' });
+  let p = 3;
+  const pid = b.readInt32BE(p); p += 4;
+  assert.ok(pid > 0);
+  const n = b.readUInt16BE(p); p += 2 + n;
+  const bz = b.readInt32BE(p); p += 4;
+  const bA = b.readInt32BE(p); p += 4;
+  const look = b[p++];
+  const level = b[p++];
+  assert.equal(unpackFaceCoords(bz, bA), 3, 'face=3 必须能从 bz/bA 高位还原');
+  assert.equal(look >> 4 & 7, 1, 'race=1');
+  assert.equal(look & 0xf, 1, 'klass=1');
+  assert.equal(level, 1, 'by3 = 等级');
   assert.equal(p, b.length, '字节应全部消费');
 });
 
@@ -439,16 +458,84 @@ test('bxListResponse 按 bx.a(dis,1) 字段序列编码，外观位域正确', (
   assert.equal(i32(), 1);    // bF
   assert.equal(u8(), 8);     // bp
   assert.equal(u8(), 6);     // bq
-  i32(); i32(); i32();       // bz / bA / by
+  const bz = i32(); const bA = i32(); i32(); // bz / bA / by
+  assert.equal(unpackFaceCoords(bz, bA), 2, 'face=2 必须从 bz/bA 高位还原');
   const look = u8();
   assert.equal(look >> 7 & 1, 0, 'gender');
   assert.equal(look >> 4 & 7, 3, 'race');
   assert.equal(look & 0xf, 6, 'klass');
   assert.equal(u8(), 0, 'by3 → bn');
   i32(); i32(); u8(); u8();
-  assert.equal(u8(), 2, 'face → bx 造型');
+  assert.equal(u8(), 2, 'by4 也带 face（保留兼容）');
   assert.equal(i32(), 0, 'skins null');
   assert.equal(p, b.length, '字节完全消费');
+});
+
+test('r=60 / r=54 / 角色详情把 face 打进 bz/bA', () => {
+  const player = { id: 19, name: '外观', gender: 1, race: 3, klass: 6, face: 3, bz: 7, bA: 9, by: 0, level: 5, bf: 2 };
+
+  // r=60：ai.d(dis) 角色列表
+  let b = loginFullResponse({ bxList: [player] });
+  let p = 0;
+  const u8r = () => b[p++];
+  const i16r = () => { const v = b.readInt16BE(p); p += 2; return v; };
+  const i32r = () => { const v = b.readInt32BE(p); p += 4; return v; };
+  const utfr = () => { const n = b.readUInt16BE(p); p += 2; const s = b.subarray(p, p + n).toString(); p += n; return s; };
+  assert.equal(u8r(), 60);
+  assert.equal(i16r(), 1);
+  utfr(); utfr(); utfr(); utfr(); utfr(); // uid/key/aT/aU/aV
+  u8r(); u8r(); u8r();                    // bp/bo/bq
+  assert.equal(u8r(), 1, '一个角色');
+  i32r(); utfr();
+  const bz60 = i32r(), bA60 = i32r(); i32r();
+  assert.equal(unpackFaceCoords(bz60, bA60), 3, 'r60 face');
+  assert.equal((bz60 & 0x3fffffff), 7, 'r60 原 bz 低 30 位保留');
+  assert.equal((bA60 & 0x3fffffff), 9, 'r60 原 bA 低 30 位保留');
+
+  // r=54：zoneLoginResponse
+  b = zoneLoginResponse({ players: [player] });
+  p = 0;
+  assert.equal(u8r(), 54);
+  assert.equal(i16r(), 0);
+  utfr();                                 // message
+  assert.equal(u8r(), 1);
+  i32r(); utfr();
+  const bz54 = i32r(), bA54 = i32r(); i32r();
+  assert.equal(unpackFaceCoords(bz54, bA54), 3, 'r54 face');
+
+  // 角色详情：bx.a(dis,3)
+  b = bxDetailEntity(player);
+  p = 0;
+  i32r(); i32r();                         // id / bF
+  u8r(); u8r();                           // gx / gy
+  const bzD = i32r(), bAD = i32r(); i32r();
+  assert.equal(unpackFaceCoords(bzD, bAD), 3, '详情 face');
+});
+
+test('进图 bit256 自身 bx 保留创建时选择的造型', () => {
+  const un = `face-map-${Date.now()}`;
+  const acc = accounts.findOrCreate(un, 'pw');
+  const created = handleCreatePlayer({ un, cn: `造型图${Date.now()}`, d: '00010103' });
+  const pid = created.readInt32BE(3);
+  assert.ok(pid > 0);
+  // 只下发 bit256（调试覆盖），确保段起点固定；否则首次进图会退回 BASE 整包。
+  const prev = process.env.EMPIRE_MAP_MASK_OVERRIDE;
+  process.env.EMPIRE_MAP_MASK_OVERRIDE = '256';
+  const map = handleMap({ r: '13', pid: String(pid), map: '1', b: String(256), t: '1' });
+  if (prev === undefined) delete process.env.EMPIRE_MAP_MASK_OVERRIDE;
+  else process.env.EMPIRE_MAP_MASK_OVERRIDE = prev;
+  // 头：u8 + 4×i32(map/bi/bk/J/K/L/flags) = 33 字节
+  let p = 33;
+  // 第一条固定是自身；同地图其他在线玩家可能让 count > 1。
+  assert.ok(map.readUInt16BE(p) >= 1, 'bit256 应带自身实体');
+  p += 2;
+  p += 4;                                  // id
+  p += 4;                                  // bF
+  p += 1; p += 1;                          // bp / bq
+  const bz = map.readInt32BE(p); p += 4;
+  const bA = map.readInt32BE(p); p += 4;
+  assert.equal(unpackFaceCoords(bz, bA), 3, '进图后自身造型不能退回 0');
+  assert.equal(accounts.findPlayer(pid).face, 3, '账号里保存的 face');
 });
 
 test('handleMap bit256 用请求 pid 查玩家外观（需 EMPIRE_EXPERIMENTAL=1）', async () => {

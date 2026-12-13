@@ -136,9 +136,16 @@ export function dispatchXCommand(player, raw, deps = {}) {
       result = callIf(social.removeOfficer, player, num(args[0]));
       break;
     case 'xcountrybuild':
+      // 客户端：xcountrybuild <建筑id> <等级> [true]（bi.java:12681/18223）
+      result = social.buildNationBuilding(player, num(args[0]), num(args[1]) || 1);
+      break;
     case 'xcountryupgrade':
+      // 客户端：xcountryupgrade <建筑id> [true]（bi.java:12709/18327）
+      result = social.upgradeNationBuilding(player, num(args[0]));
+      break;
     case 'xcountrybuilingremove':
-      result = { ok: false, reason: 'unsupported_building', name };
+      // 客户端：xcountrybuilingremove <建筑id>（bi.java:1382）
+      result = social.removeNationBuilding(player, num(args[0]));
       break;
     case 'xopencountry':
       result = { ok: true, nation: nationOf(player) ? social.listNations().find(x => x.id === nationOf(player).id) : null };
