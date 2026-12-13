@@ -2134,3 +2134,15 @@ export function mapTickBattleResponse(playerId = 1, groupId = 1) {
     u8(0),       // 聊天
   ]);
 }
+
+/** ce type4：设置实体绝对格坐标（ce.java:1137 case 4 → bx.b(e,f)）。 */
+export function cePositionCommand(playerId = 1, gx = 0, gy = 0) {
+  return Buffer.concat([
+    i32(playerId >>> 0),      // 共享 l（命令 bytes1..4）
+    u8(4),                    // type 4 = 绝对坐标
+    i32(0),                   // m（bytes5..8）
+    u8(gx & 0xff),            // e（byte9）= 格 x
+    u8(gy & 0xff),            // f（byte10）= 格 y
+    u8(0),                    // 填充到 12 字节
+  ]);
+}

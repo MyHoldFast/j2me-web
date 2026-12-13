@@ -494,6 +494,10 @@ function denormalizeV2(content) {
       });
       // NPC 摆放也要进 ba 表，否则客户端只有贴图：对话/商店/任务/活动菜单全丢。
       // 之前只有 placements.objects(kind=npc) 才生成 ba，V2 内容包默认走 placements.npcs。
+      // ★ ba 的 bp/bq 是**格坐标**（baSegment 发 u8，客户端 bx.b(byte,byte) 里 bp=e、
+      //   br=bp*24）；内容包 placements 用的是像素坐标，必须 /24，否则 NPC 被画到
+      //   格 (144,24) 这种地图外位置，靠近交互永远「没有人」。
+      const tileOf = v => Math.max(0, Math.floor((Number(v) || 0) / 24));
       const npcInObjects = new Set((pl.objects || [])
         .filter(o => o.kind === 'npc')
         .map(o => Number(o.refId)));
@@ -504,7 +508,7 @@ function denormalizeV2(content) {
         const { options, extra } = npcMenuRows(d, cat);
         map.bas.push({
           id: Number(d.id) || Number(p.npcId), name: d.name ?? '', kind: 0,
-          type: d.type ?? 0, x: p.x, y: p.y, b: 0, J: true, F: true,
+          type: d.type ?? 0, x: tileOf(p.x), y: tileOf(p.y), b: 0, J: true, F: true,
           sprite: d.sprite ?? d.modelId ?? 0,
           d: d.dialogue?.d ?? '', e: d.dialogue?.e ?? '', f: d.dialogue?.f ?? '', g: d.dialogue?.g ?? '',
           shopId: d.shopId, questIds: d.questIds || [], activityIds: d.activityIds || [],
@@ -521,7 +525,7 @@ function denormalizeV2(content) {
           //   否则 attackGroupIds/windows 在真实内容包里根本不生效。
           const menu = npcMenuRows(d, cat);
           map.bas.push({
-            id: d.id, name: d.name, kind: 0, type: d.type ?? 0, x: o.x, y: o.y,
+            id: d.id, name: d.name, kind: 0, type: d.type ?? 0, x: tileOf(o.x), y: tileOf(o.y),
             b: 0, J: true, F: true, sprite: d.sprite,
             d: d.dialogue?.d ?? '', e: d.dialogue?.e ?? '', f: d.dialogue?.f ?? '', g: d.dialogue?.g ?? '',
             shopId: d.shopId, questIds: d.questIds || [], activityIds: d.activityIds || [],
@@ -532,7 +536,7 @@ function denormalizeV2(content) {
           if (!d) continue;
           map.bas.push({
             id: o.instanceId ?? d.id, name: d.name, kind: d.kind, type: d.type ?? 0,
-            x: o.x, y: o.y, b: d.b, J: true, F: true, sprite: d.sprite,
+            x: tileOf(o.x), y: tileOf(o.y), b: d.b, J: true, F: true, sprite: d.sprite,
             d: d.dialogue?.d ?? '', e: d.dialogue?.e ?? '', f: d.dialogue?.f ?? '', g: d.dialogue?.g ?? '',
             options: d.options || [], actions: d.actions || [], extra: [],
           });

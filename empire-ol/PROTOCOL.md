@@ -1892,6 +1892,14 @@ matchOrderWithListing(buyer, seller, listing, order):
   hp→2 最大生命、mp→3 最大法力、atk→4 力量、def→5 体质、speed→8 敏捷），
   `d/f/h` 固定 0（服务端无天赋）。实机融合位 hp20 显示为
   `融合1 最大生命+20`；确认放弃会发 `xdeletecombinepet 9001 1` 并清空。
+- **NPC ba 的坐标单位**：`baSegment` 的 `bp/bq` 是 **格坐标**（u8，客户端
+  `bx.b(byte,byte)` 里 `br=bp*24`）。内容包 `placements.npcs/objects` 用像素，
+  必须 `/24` 再下发；否则 NPC 被放到 (144,24) 这种地图外格，靠近交互永远
+  「没有人」。`world.js` 已统一 `tileOf()`。
+- **登录后补一次 ce type4 坐标**：客户端自己的 `bp/bq` 只在移动命令里更新，
+  登录时是 (0,0)，NPC 交互目标格跟着错。r=12 心跳补一条
+  `ce type4`（`ce.java:2401`：e=byte9、f=byte10、l=bytes1..4），
+  首次心跳把玩家格坐标写回客户端；实机 tooltip 从 `(0,0)` 变为 `(2,2)`。
 - **婚礼窗边界（已接受）**：客户端没有菜单入口，婚礼/祝福界面只存在于
   婚礼场景的 bj 对象（`s2 == 45..51`，bi.java:5680-5770），需要先成为夫妻
   并进入婚礼场景。玩家入口明确采用**聊天命令**（`#marry/#propose/#accept/#reject`），
