@@ -1277,9 +1277,12 @@ export function petSkillRows(pet) {
     const def = skills.skillDef(s.id);
     if (!def) return null;
     return {
+      // bz.c：1=被动 2=自动释放 3=主动（ai.c(bv) 只收 c==3；
+      // 宠物技能走自动释放，用 2）。
       a: def.id, d: def.name, e: def.kind,
-      b: def.attackType, c: def.round,
-      o: def.useMP, p: def.maxLevel,
+      b: def.attackType, c: 2,
+      // bz.p 是 MP 消耗（ai.a(bv,byte) 比较 bv.V < bz.p），不是 maxLevel。
+      o: 0, p: def.useMP,
       f: def.power1, g: def.powerValue1, h: def.power2, i: def.powerValue2,
       j: def.crit, k: 0, l: 0, m: 0, n: 0, q: 0, r: 0, s: 0, t: 0,
       u: Number(s.level) || 1, v: 0,
