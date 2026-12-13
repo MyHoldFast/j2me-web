@@ -201,10 +201,12 @@ function defaultMap() {
       { id: 20010, name: '布衣', title: '新手护甲', level: 1, gx: 8, gy: 6, face: 0, bM: 0 },
     ],
     // ── 技能列表 r=55（ai.C：bk/bl/bz）──
+    // 内置默认与 content/world.v2.json 保持一致：带 power1/power2 词条，
+    // 否则 skills.resolveSkill 会退回默认伤害（内容团队没加载内容包时也能正常打架）。
     skills: [
-      { id: 1, name: '基础剑术', value: 1 },
-      { id: 2, name: '烈火斩', value: 1 },
-      { id: 3, name: '疾风步', value: 1 },
+      { id: 1, name: '基础剑术', kind: 'attack', attackType: 1, useMP: 0, round: 1, maxLevel: 9, power1: 60, powerValue1: 12, power2: 0, powerValue2: 0, hits: 1, crit: 0 },
+      { id: 2, name: '烈火斩', kind: 'attack', attackType: 1, useMP: 12, round: 1, maxLevel: 9, power1: 60, powerValue1: 26, power2: 61, powerValue2: 8, hits: 1, crit: 0 },
+      { id: 3, name: '疾风步', kind: 'attack', attackType: 2, useMP: 8, round: 1, maxLevel: 9, power1: 60, powerValue1: 18, power2: 61, powerValue2: 12, hits: 1, crit: 0 },
     ],
     // ── 任务/活动（V2 内容优先；V1 留空，交互时退回内置任务）──
     quests: [],

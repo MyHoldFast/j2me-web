@@ -489,9 +489,16 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
   （`accounts.updatePlayer`）确保落库。
 - `test/auction-order-match.test.js`（4 项）：双向撮合、差价退回、不匹配、不能自买。
 
+### 5.44 内置默认技能补齐 power 词条
+
+- `world.js` 内置默认的 1/2/3 号技能与 `content/world.v2.json` 对齐，带
+  `power1/powerValue1/power2/powerValue2/kind/attackType`，不加载内容包时也不会
+  退回默认伤害。
+- `test/world-defaults.test.js`（1 项）锁住这一点。
+
 ### 6. 验证
 
-- server：**594 单测（593 通过 + 1 条 PG 按需跳过）**，新增
+- server：**595 单测（594 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、
