@@ -179,6 +179,32 @@ function nextNationId() {
   return `n_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
 }
 
+// 客户端 bv.bG 是 **int**（bx.java:881 readInt），且 bv.l() 要求 bG>0 && bI>1
+// （bx.java:89）。liveops 的国家 id 是 `n_xxx` 字符串，直接推给客户端会被
+// av.a(String,0) 解析成 0 → 永远「你没有国家！」。这里给每个国家分配一个
+// 稳定自增的数字 id，协议层/推送层统一用它。
+function nextNationNumId() {
+  const n = Math.max(0, Number(liveops.state.nationSeq) || 0) + 1;
+  liveops.state.nationSeq = n;
+  return n;
+}
+
+export function nationNumId(nation) {
+  if (!nation) return 0;
+  const cur = Math.trunc(Number(nation.numId) || 0);
+  if (cur > 0) return cur;
+  const n = nextNationNumId();
+  nation.numId = n;
+  liveops.save();
+  return n;
+}
+
+export function nationByNumId(num) {
+  const want = Math.trunc(Number(num) || 0);
+  if (want <= 0) return null;
+  return Object.values(liveops.state.nations).find(x => nationNumId(x) === want) || null;
+}
+
 export function listGuilds() {
   return Object.values(liveops.state.guilds);
 }
@@ -663,6 +689,16 @@ export function nationRank(player) {
   return n ? nationRankOf(syncNation(n), player.id) : null;
 }
 
+// 客户端官阶字节：4=国王、3=将军/官员、1=国民（0=无国家）。
+// 证据：bi.java:18377 只有 bI==3/4 能拆建筑；bx.java:89 bv.l() 要求 bG>0 && bI>1。
+export function nationRankCode(player) {
+  const rank = nationRank(player);
+  if (!rank) return 0;
+  if (rank === 'leader') return 4;
+  if (rank === 'chancellor' || rank === 'general' || rank === 'officer') return 3;
+  return 1;
+}
+
 function canDiplomacy(n, pid) {
   const r = nationRankOf(n, pid);
   return r === 'leader' || r === 'chancellor' || r === 'general';
@@ -1013,6 +1049,7 @@ export function createNation(player, name, { joinMode = 'open', taxRate = 0 } = 
   if (Object.values(liveops.state.nations).some(x => x.name === n)) return { ok: false, reason: 'name_taken' };
   const nation = {
     id: nextNationId(), name: n, leaderPid: String(player.id),
+    numId: nextNationNumId(),
     members: [String(player.id)],
     officers: [],
     memberRanks: { [String(player.id)]: 'leader' },
@@ -1151,7 +1188,7 @@ export function approveNation(player, nationId, targetPid) {
 }
 
 export function joinNation(player, nationId, { force = false } = {}) {
-  const n = liveops.state.nations[String(nationId)];
+  const n = liveops.state.nations[String(nationId)] || nationByNumId(nationId);
   if (!n) return { ok: false, reason: 'not_found' };
   if (player.nationId && player.nationId !== n.id) return { ok: false, reason: 'already_in_nation' };
   if (n.joinMode === 'approval' && !force) return applyNation(player, n.id);

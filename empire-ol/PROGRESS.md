@@ -643,9 +643,36 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
   `wedding.propose/acceptProposal/rejectProposal`；求婚提示改为
   “回复 #accept/#reject”，不再提示去 Web 端。`test/marriage-chat.test.js` 2 项通过。
 
+### 5.54 国家窗真机打通：&msg 命令 / 国家身份 / 建筑窗
+
+- **实机复现**：等级 12 角色进入「国家 → 国家管理」以前一直弹「你没有国家！」，
+  建筑窗打不开。逐层定位到 4 个独立问题，全部按反编译证据修复。
+- **1) 客户端窗口命令走 `&msg=`**：`bi.e(String)` → `ai.aP`，
+  `ai.java:1998-2019` 把文本按 **UTF-8 字节 hex** 拼进 `&msg=`。
+  实机抓包 `msg=00780063...` = `xcountrybuild 0 59`。服务端以前只认 `&cmd=`，
+  把命令当聊天广播。新增 `codec.decodeClientText()`；r=12/r=15 先按 x 命令执行，
+  未命中才当聊天（顺带修好真机聊天中文显示）。
+- **2) 国家 id 必须是数字**：`bv.bG` 是 int（bx.java:881 readInt），
+  liveops 的 `n_xxx` 会被 `av.a(String,0)` 解析成 0。新增
+  `social.nationNumId/nationByNumId`（`liveops.state.nationSeq` 自增），
+  推送/协议/`xcountryjoin` 统一用数字 id。
+- **3) 官阶字节 `bI` 必须随 bit1 下发**：`ai.n` case 2（ai.java:3390）
+  每次地图同步都会用实体里的 `bI` 覆盖 `bv.bI`，`bv.l()`（bx.java:89）
+  要求 `bG>0 && bI>1`。`playerEntity` 现在带 `nationRank`（4=国王/3=官员/1=国民）。
+- **4) 登录推送国家身份**：`handleMainLogin` 推
+  `xalter_countryid/countryname/countryrank`（或 `xreset_country`）；
+  国家类命令执行后立即补推。
+- **真机证据**：客户端「国家 → 国家管理 → 建筑」发
+  `r=83&type=2&cid=1&pid=24`；窗口显示 `9: 2级魔法研究`（L[]）和
+  15 个槽位的建造目录（M[]）；树内点「建造建筑」发出
+  `xcountrybuild 0 59`，服务端扣国库 1200 并落库，重开窗口显示等级 2。
+- **测试**：`test/nation-push.test.js` 3 项（登录推送/命令后补推/bit1 官阶）、
+  `test/nation-building.test.js` 增至 7 项（含 r=15/r=12 `&msg=` 命令、
+  `decodeClientText`）。server **628 单测（627 通过 + 1 PG 跳过）**。
+
 ### 6. 验证
 
-- server：**622 单测（621 通过 + 1 条 PG 按需跳过）**，新增
+- server：**628 单测（627 通过 + 1 条 PG 按需跳过）**，新增
   `test/nation-building.test.js`（4 项：国家建筑建造/升级/拆除、r83 列表逐字节、
   权限、国库/上限）、`test/marriage-chat.test.js`（2 项：聊天求婚/接受、拒绝/找不到角色）、
   `protocol.test.js` 的造型三组断言，新增

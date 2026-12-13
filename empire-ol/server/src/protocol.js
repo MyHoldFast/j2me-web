@@ -290,7 +290,9 @@ export function playerEntity(opts = {}) {
   //   `new cr(ai.aF, bvArray)` 用它初始化战斗随机数。服务端每次地图同步换一个，
   //   否则每场战斗的伤害/暴击序列完全相同。
   parts.push(i32(opts.seed ?? 0));          // aF (battle RNG seed)
-  parts.push(u8(0));                        // bI
+  // bI：国家官阶（4=国王/3=官员/1=国民）。客户端每收到 bit1 就用它覆盖
+// bv.bI，且 bv.l()（bx.java:89）要求 bI>1 才认为「有国家」。
+    parts.push(u8(opts.nationRank ?? 0));        // bI
   for (let i = 0; i < 4; i++) parts.push(i32(0)); // ar,aA,aE,aF
   parts.push(u8(0));                        // Y
   parts.push(i32(0), i32(0));               // Z, aa

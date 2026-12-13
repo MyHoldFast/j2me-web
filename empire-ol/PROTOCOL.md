@@ -1861,6 +1861,25 @@ matchOrderWithListing(buyer, seller, listing, order):
 - 婚礼开始时间固定 10 分钟后，没有做「按时自动开始」的 tick；`start`
   仍由主持人触发（客户端按钮）。
 
+### 32.4 客户端窗口命令与国家身份（12-13 实机）
+
+- **客户端窗口里的命令走 `&msg=`，不是 `&cmd=`**：`bi.e(String)` 把文本塞进
+  `ai.aP`，`ai.h()` 编码成 **UTF-8 字节的 hex**，由 r=12/r=15 的 `&msg=` 发出
+  （ai.java:1998-2019）。实机抓包：`msg=00780063...` = `xcountrybuild 0 59`。
+  服务端现在先 `decodeClientText()` 解码，再按 `x` 命令执行；未命中才当聊天。
+  建房/升级/拆除、国家创建/加入等客户端按钮都靠这条链路。
+- **国家身份必须两个地方同时给**：
+  - `xalter_countryid <numId>` / `xalter_countryname <名>` /
+    `xalter_countryrank <4|3|1>`（bi.java:19475-19505）；
+  - r13 bit1 玩家实体的 `bI` 官阶字节（ai.java:3390 每次同步都会覆盖
+    `bv.bI`；bx.java:89 `l()` 要求 `bG>0 && bI>1`）。
+  服务端国家 id 是 `n_xxx` 字符串，客户端 `bv.bG` 是 int，必须用
+  `social.nationNumId()` 的稳定数字映射；否则推送会被 `av.a()` 解析成 0。
+- **建筑窗实测**：客户端「国家 → 国家管理 → 建筑」发
+  `r=83&type=2&cid=<numId>&pid=<pid>`；窗口按 L[] 显示已建建筑
+  （如 `9: 2级魔法研究`），按 M[] 显示 15 个槽位的建造目录。
+  建造命令 `xcountrybuild <slot> <type> true` 经 `&msg=` 执行并扣国库。
+
 
 ## 三十三、宠物融合与出战加成（r=44 / xcombinepet / xdeletecombinepet）
 

@@ -8,6 +8,7 @@ import { battles } from './battle.js';
 import { sessions } from './sessions.js';
 import { world } from './world.js';
 import { decodeCommandQueue, decodeBattleOrders, primaryOrderFor } from './commands.js';
+import { decodeClientText } from './codec.js';
 import { positions } from './positions.js';
 import { maxHpOf, maxMpOf, derivedStatsOf, attributeRowsOf } from './stats.js';
 import * as items from './items.js';
@@ -155,6 +156,32 @@ export function handleLogin(params, ctx = {}) {
   return ok(Buffer.alloc(0), 1, type);
 }
 
+// 国家身份推送（客户端唯一的国家状态来源）
+//
+// 证据：bi.java:19475-19505 只认这三条服务端命令：
+//   xalter_countryid <id>    → ai.g.bG（bi.java:19481 bv.bG = n）
+//   xalter_countryrank <n>   → ai.g.bI（bi.java:19493 bv.bI = (byte)n）
+//   xalter_countryname <名>  → ai.g.bH（bi.java:19499 bv.bH = 名）
+// 没有国家时用 `xreset_country`（bi.java:19489 把 bG/bI/bH 清零）。
+// 未推送时客户端 bG=0 → 国家管理/建筑窗直接弹「你没有国家！」（12-13 实机）。
+// 官阶字节：4=国王、3=将军/官员、1=国民（bi.java:18377 只有 3/4 能拆建筑）。
+export function pushNationInfo(player) {
+  if (!player?.id) return false;
+  const pid = String(player.id);
+  const n = social.nationOf(player);
+  if (!n) return push.control(pid, 'xreset_country') != null;
+  const rank = social.nationRank(player) || 'member';
+  const rankByte = social.nationRankCode(player) || (rank === 'leader' ? 4 : 1);
+  // 客户端按空格分词，国家名里不能带空格。
+  const name = String(n.name || '').replace(/\s+/g, '') || `国家${n.id}`;
+  // 客户端 bv.bG 是 int；协议统一用国家的数字 id（liveops 内部仍是 n_xxx）。
+  const numId = social.nationNumId(n);
+  push.control(pid, `xalter_countryid ${numId}`);
+  push.control(pid, `xalter_countryname ${name}`);
+  push.control(pid, `xalter_countryrank ${rankByte}`);
+  return true;
+}
+
 // 主登录（r=65，证据 ai.w() @ ai.java:1679；响应解析 ai.j(byte[]) @ ai.java:4395）
 //
 // ai.j 的三种返回：
@@ -193,6 +220,9 @@ export function handleMainLogin(params, ctx = {}) {
     try { push.moneyDelta(pid, moneyOf(acc)); } catch { /* 推送失败不阻塞登录 */ }
     // 配偶 id/名字（xalter_coupleid/name → bv.aG/aH）；没有婚姻时客户端保持空白。
     try { wedding.pushCouple(pid); wedding.pushProposals(pid); } catch { /* 推送失败不阻塞登录 */ }
+    // 国家 id/名字/官阶（xalter_countryid/countryname/countryrank → bv.bG/bH/bI）；
+    // 登录不下发时客户端国家窗会一直认为「你没有国家」。
+    try { pushNationInfo(acc); } catch { /* 推送失败不阻塞登录 */ }
     // ★ 每次登录都重置到地图固定出生点 entry：
     //   - 首次登录不能继承 map.spawn（最后一个移动者的位置）；
     //   - 重登时客户端会按 r13 头部的 J/K/L 落位，服务端若保留旧位置会与
@@ -671,7 +701,29 @@ export function handleHeartbeat(params = {}) {
   // 聊天：ai.a(...) 的 `&msg=`（ai.java:6100-6118）。
   if (map && params.msg) {
     const cp = playerFor(pid, map);
-    if (cp) handleChatSend(cp, params.msg, params.type);
+    const msgText = decodeClientText(params.msg);
+    if (cp) {
+      // ★ 客户端窗口命令（xcountrybuild 等）也走 &msg=（bi.e → ai.aP →
+      //   ai.java:2019）。实机 r=12：msg=0078... = "xcountrybuild 0 59"。
+      //   先按 x 命令执行，未命中才当聊天广播。
+      let cmdRes = null;
+      const text = String(msgText).trim();
+      if (/^x[a-z0-9_]+/i.test(text)) {
+        cmdRes = xcommands.dispatchXCommand(cp, text, {
+          resolvePlayer: id => accounts.findPlayer(id),
+          enterMap: (p, id) => enterMapFor(p.id ?? pid, id),
+          onArenaMatch: queueArenaPush,
+        });
+        if (!cmdRes?.handled) cmdRes = null;
+        else {
+          accounts.updatePlayer(cp.id, { nationId: cp.nationId ?? null });
+          if (/^x(country|opencountry)/i.test(text)) {
+            try { pushNationInfo(cp); } catch { /* ignore */ }
+          }
+        }
+      }
+      if (!cmdRes) handleChatSend(cp, msgText, params.type);
+    }
   }
   if (map && params.d) {
     const q = decodeCommandQueue(params.d);
@@ -923,6 +975,8 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
         //   之前用 `Date.now()+id*7919` 每帧一变，导致客户端缓存的 aF
         //   与我们记录的值对不上，结算校验必然失败（12-10 修正）。
         seed: seedOfPlayer(acc, pid),
+        // 国家官阶：bit1 会覆盖 bv.bI，必须每次同步都带正确值。
+        nationRank: social.nationRankCode(acc),
         exp: pc.exp ?? acc.exp ?? 0, expMax: pc.expMax ?? acc.expMax ?? 100,
         skillPoints: pc.skillPoints ?? skills.skillPointsOf(acc),
         attrPoints: pc.attrPoints ?? acc.attrPoints ?? 0,
@@ -1425,8 +1479,32 @@ export function handleMove(params) {
             enterMap: (p, id) => enterMapFor(p.id ?? mpid, id),
             onArenaMatch: queueArenaPush,
           });
+          // 国家类命令（创建/加入/退出/踢人/官职）改完后立刻把新身份推回客户端，
+          // 否则窗口还按旧的 bG/bI 判断权限。
+          if (/^x(country|opencountry)/.test(String(params.cmd).trim())) {
+            try { pushNationInfo(xp); } catch { /* 推送失败不影响命令结果 */ }
+          }
         }
-        if (params.msg) chatResult = handleChatSend(xp, params.msg, params.type);
+        // ★ 客户端窗口里的 x 命令走的是 `&msg=`（bi.e(String) → ai.aP →
+        //   ai.java:2019 拼 &msg=），不是 &cmd=。实机证据（r=15）：
+        //   msg=0078... = "xcountrybuild 0 59"。之前一律当聊天广播，命令从未执行。
+        if (params.msg && !xResult) {
+          const text = decodeClientText(params.msg).trim();
+          if (/^x[a-z0-9_]+/i.test(text)) {
+            const cmdRes = xcommands.dispatchXCommand(xp, text, {
+              resolvePlayer: id => accounts.findPlayer(id),
+              enterMap: (p, id) => enterMapFor(p.id ?? mpid, id),
+              onArenaMatch: queueArenaPush,
+            });
+            if (cmdRes?.handled) {
+              xResult = cmdRes;
+              if (/^x(country|opencountry)/i.test(text)) {
+                try { pushNationInfo(xp); } catch { /* ignore */ }
+              }
+            }
+          }
+        }
+        if (params.msg && !xResult) chatResult = handleChatSend(xp, decodeClientText(params.msg), params.type);
         persistItems(xp);
         accounts.updatePlayer(xp.id, {
           title: xp.title, guildId: xp.guildId ?? null, nationId: xp.nationId ?? null,
@@ -3072,13 +3150,8 @@ export function handleNation(params) {
       id: Number(p.id) || 0, name: p.name ?? '',
       level: Number(p.level ?? 1), klass: Number(p.klass ?? 0), bI: 0, bM: 0,
     }));
-  return nationMemberResponse(members, numericIdOf(nation.id));
-}
-
-// 字符串 id（g_/n_ 前缀）→ 协议需要的 i32 稳定数字。
-function numericIdOf(id) {
-  const digits = String(id ?? '').match(/\d+/g)?.join('') || '0';
-  return (Number.parseInt(digits, 10) || 0) % 2147483647;
+  // 客户端 bv.bG 是 int，国家 id 必须用数字映射（social.nationNumId）。
+  return nationMemberResponse(members, social.nationNumId(nation));
 }
 
 // ── 第五批：角色详情 / 仓库 / 技能 / 装备（12-05 续）──────────────
