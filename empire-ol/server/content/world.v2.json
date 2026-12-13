@@ -165,7 +165,9 @@
         "kind": 0,
         "type": 1,
         "modelId": 2,
-        "attackGroupIds": [1],
+        "attackGroupIds": [
+          1
+        ],
         "dialogue": {
           "d": "守林人",
           "e": "对话",
@@ -174,6 +176,46 @@
         },
         "questIds": [
           1004
+        ]
+      },
+      {
+        "id": 8103,
+        "name": "沼泽药师",
+        "sprite": 212,
+        "kind": 0,
+        "type": 1,
+        "modelId": 212,
+        "dialogue": {
+          "d": "沼泽药师",
+          "e": "对话",
+          "f": "沼泽的毒雾会侵蚀身体，带上解毒草再进去。",
+          "g": "你也是来清理沼泽的吗？"
+        },
+        "shopId": 1003,
+        "questIds": [
+          1005,
+          1006,
+          1007
+        ]
+      },
+      {
+        "id": 8104,
+        "name": "矿工头目",
+        "sprite": 212,
+        "kind": 0,
+        "type": 1,
+        "modelId": 212,
+        "dialogue": {
+          "d": "矿工头目",
+          "e": "对话",
+          "f": "矿洞深处有守卫，没有精铁装备别下去。",
+          "g": "想发财？先问问矿洞守卫答不答应。"
+        },
+        "shopId": 1004,
+        "questIds": [
+          1008,
+          1009,
+          1010
         ]
       }
     ],
@@ -359,6 +401,246 @@
             "max": 1
           }
         ]
+      },
+      {
+        "id": 5301,
+        "name": "毒沼蛙",
+        "bz": 401,
+        "hp": 90,
+        "level": 6,
+        "bt": 0,
+        "bv": 3,
+        "ax": 0,
+        "shorts": [
+          4,
+          8,
+          0,
+          14,
+          0,
+          4,
+          3,
+          3,
+          0,
+          8,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "drops": [
+          {
+            "defId": 20004,
+            "chance": 6000,
+            "min": 1,
+            "max": 2
+          },
+          {
+            "defId": 20005,
+            "chance": 1500,
+            "min": 1,
+            "max": 1
+          }
+        ]
+      },
+      {
+        "id": 5302,
+        "name": "沼泽巨蟒",
+        "bz": 401,
+        "hp": 150,
+        "level": 7,
+        "bt": 0,
+        "bv": 3,
+        "ax": 0,
+        "shorts": [
+          5,
+          10,
+          0,
+          16,
+          0,
+          5,
+          4,
+          4,
+          0,
+          10,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "drops": [
+          {
+            "defId": 20005,
+            "chance": 3000,
+            "min": 1,
+            "max": 1
+          },
+          {
+            "defId": 10091,
+            "chance": 800,
+            "min": 1,
+            "max": 1
+          }
+        ]
+      },
+      {
+        "id": 5303,
+        "name": "沼泽巫医",
+        "bz": 212,
+        "hp": 120,
+        "level": 8,
+        "bt": 0,
+        "bv": 3,
+        "ax": 0,
+        "shorts": [
+          6,
+          12,
+          0,
+          18,
+          0,
+          6,
+          4,
+          4,
+          0,
+          12,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "drops": [
+          {
+            "defId": 20005,
+            "chance": 4000,
+            "min": 1,
+            "max": 2
+          },
+          {
+            "defId": 20006,
+            "chance": 1000,
+            "min": 1,
+            "max": 1
+          }
+        ]
+      },
+      {
+        "id": 5401,
+        "name": "矿洞蝙蝠",
+        "bz": 401,
+        "hp": 140,
+        "level": 10,
+        "bt": 0,
+        "bv": 3,
+        "ax": 0,
+        "shorts": [
+          5,
+          9,
+          0,
+          18,
+          0,
+          5,
+          4,
+          4,
+          0,
+          9,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "drops": [
+          {
+            "defId": 20006,
+            "chance": 5000,
+            "min": 1,
+            "max": 2
+          }
+        ]
+      },
+      {
+        "id": 5402,
+        "name": "石甲虫",
+        "bz": 401,
+        "hp": 220,
+        "level": 11,
+        "bt": 0,
+        "bv": 3,
+        "ax": 0,
+        "shorts": [
+          6,
+          11,
+          0,
+          20,
+          0,
+          7,
+          5,
+          5,
+          0,
+          11,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "drops": [
+          {
+            "defId": 20006,
+            "chance": 6000,
+            "min": 1,
+            "max": 2
+          },
+          {
+            "defId": 10092,
+            "chance": 900,
+            "min": 1,
+            "max": 1
+          }
+        ]
+      },
+      {
+        "id": 5403,
+        "name": "矿洞守卫",
+        "bz": 212,
+        "hp": 320,
+        "level": 13,
+        "bt": 0,
+        "bv": 3,
+        "ax": 0,
+        "shorts": [
+          8,
+          14,
+          0,
+          24,
+          0,
+          8,
+          6,
+          6,
+          0,
+          14,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "drops": [
+          {
+            "defId": 20006,
+            "chance": 8000,
+            "min": 2,
+            "max": 3
+          },
+          {
+            "defId": 10093,
+            "chance": 1200,
+            "min": 1,
+            "max": 1
+          }
+        ]
       }
     ],
     "monsterGroups": [
@@ -422,6 +704,54 @@
             "chance": 1000,
             "min": 1,
             "max": 1
+          }
+        ]
+      },
+      {
+        "id": 4,
+        "name": "沼泽毒物",
+        "members": [
+          {
+            "id": 5301,
+            "flag": 0
+          },
+          {
+            "id": 5302,
+            "flag": 0
+          }
+        ]
+      },
+      {
+        "id": 5,
+        "name": "沼泽巫医",
+        "members": [
+          {
+            "id": 5303,
+            "flag": 0
+          }
+        ]
+      },
+      {
+        "id": 6,
+        "name": "矿洞虫群",
+        "members": [
+          {
+            "id": 5401,
+            "flag": 0
+          },
+          {
+            "id": 5402,
+            "flag": 0
+          }
+        ]
+      },
+      {
+        "id": 7,
+        "name": "矿洞守卫",
+        "members": [
+          {
+            "id": 5403,
+            "flag": 0
           }
         ]
       }
@@ -524,6 +854,86 @@
         "level": 5,
         "heal": 200,
         "price": 120
+      },
+      {
+        "id": 20004,
+        "name": "解毒草",
+        "desc": "恢复 80 点生命并解除中毒",
+        "type": 27,
+        "level": 5,
+        "heal": 80,
+        "price": 60
+      },
+      {
+        "id": 20005,
+        "name": "沼泽精华",
+        "desc": "沼泽怪物凝结的精华，可用于交易",
+        "type": 0,
+        "s": 1,
+        "p": 1,
+        "B": 1,
+        "count": 1,
+        "price": 120
+      },
+      {
+        "id": 20006,
+        "name": "矿洞水晶",
+        "desc": "矿洞深处的能量水晶",
+        "type": 0,
+        "s": 1,
+        "p": 1,
+        "B": 1,
+        "count": 1,
+        "price": 200
+      },
+      {
+        "id": 10091,
+        "name": "蛇皮护甲",
+        "desc": "沼泽巨蟒皮制成的轻甲",
+        "type": 13,
+        "s": 1,
+        "p": 1,
+        "B": 1,
+        "count": 1,
+        "attr1Id": 81,
+        "attr1Val": 6,
+        "attr2Id": 82,
+        "attr2Val": 4,
+        "durability": 60,
+        "durabilityMax": 80,
+        "reqLevel": 6
+      },
+      {
+        "id": 10092,
+        "name": "矿工头盔",
+        "desc": "矿洞守卫的旧头盔",
+        "type": 14,
+        "s": 1,
+        "p": 1,
+        "B": 1,
+        "count": 1,
+        "attr1Id": 82,
+        "attr1Val": 6,
+        "durability": 70,
+        "durabilityMax": 90,
+        "reqLevel": 10
+      },
+      {
+        "id": 10093,
+        "name": "精铁剑",
+        "desc": "矿洞守卫掉落的精铁长剑",
+        "type": 12,
+        "s": 1,
+        "p": 1,
+        "B": 1,
+        "count": 1,
+        "attr1Id": 80,
+        "attr1Val": 16,
+        "attr2Id": 81,
+        "attr2Val": 5,
+        "durability": 80,
+        "durabilityMax": 100,
+        "reqLevel": 12
       }
     ],
     "equipment": [
@@ -542,6 +952,36 @@
         "name": "布衣",
         "title": "新手护甲",
         "level": 1,
+        "gx": 8,
+        "gy": 6,
+        "face": 0,
+        "bM": 0
+      },
+      {
+        "id": 10091,
+        "name": "蛇皮护甲",
+        "title": "沼泽护甲",
+        "level": 6,
+        "gx": 8,
+        "gy": 6,
+        "face": 0,
+        "bM": 0
+      },
+      {
+        "id": 10092,
+        "name": "矿工头盔",
+        "title": "矿洞头盔",
+        "level": 10,
+        "gx": 8,
+        "gy": 6,
+        "face": 0,
+        "bM": 0
+      },
+      {
+        "id": 10093,
+        "name": "精铁剑",
+        "title": "矿洞武器",
+        "level": 12,
         "gx": 8,
         "gy": 6,
         "face": 0,
@@ -593,6 +1033,56 @@
         "powerValue2": 12,
         "hits": 1,
         "crit": 0
+      },
+      {
+        "id": 4,
+        "name": "治疗术",
+        "kind": "heal",
+        "attackType": 3,
+        "useMP": 15,
+        "round": 1,
+        "maxLevel": 9,
+        "power1": 60,
+        "powerValue1": 20,
+        "power2": 0,
+        "powerValue2": 0,
+        "hits": 1,
+        "reqLevel": 3,
+        "cost": 2
+      },
+      {
+        "id": 5,
+        "name": "冰霜箭",
+        "kind": "attack",
+        "attackType": 3,
+        "useMP": 14,
+        "round": 1,
+        "maxLevel": 9,
+        "power1": 60,
+        "powerValue1": 30,
+        "power2": 61,
+        "powerValue2": 10,
+        "hits": 1,
+        "crit": 5,
+        "reqLevel": 4,
+        "cost": 2
+      },
+      {
+        "id": 6,
+        "name": "雷霆击",
+        "kind": "attack",
+        "attackType": 1,
+        "useMP": 18,
+        "round": 2,
+        "maxLevel": 9,
+        "power1": 60,
+        "powerValue1": 42,
+        "power2": 61,
+        "powerValue2": 6,
+        "hits": 1,
+        "crit": 8,
+        "reqLevel": 6,
+        "cost": 3
       }
     ],
     "shops": [
@@ -633,12 +1123,83 @@
             "count": 1
           }
         ]
+      },
+      {
+        "id": 1003,
+        "name": "沼泽补给",
+        "mapId": 3,
+        "currency": "gold",
+        "sellRate": 0.5,
+        "items": [
+          {
+            "itemId": 20004,
+            "price": 60,
+            "count": 1
+          },
+          {
+            "itemId": 20001,
+            "price": 25,
+            "count": 1
+          },
+          {
+            "itemId": 10091,
+            "price": 600,
+            "count": 1
+          }
+        ]
+      },
+      {
+        "id": 1004,
+        "name": "矿洞补给",
+        "mapId": 4,
+        "currency": "gold",
+        "sellRate": 0.5,
+        "items": [
+          {
+            "itemId": 20004,
+            "price": 70,
+            "count": 1
+          },
+          {
+            "itemId": 20002,
+            "price": 30,
+            "count": 1
+          },
+          {
+            "itemId": 10092,
+            "price": 1200,
+            "count": 1
+          },
+          {
+            "itemId": 10093,
+            "price": 1800,
+            "count": 1
+          }
+        ]
       }
     ],
     "portals": [
       {
         "id": 1,
         "name": "传送门 1",
+        "gatePropId": 9004,
+        "animation": "pulse"
+      },
+      {
+        "id": 2,
+        "name": "荒村外域 → 枯木沼泽",
+        "gatePropId": 9004,
+        "animation": "pulse"
+      },
+      {
+        "id": 3,
+        "name": "枯木沼泽 → 废弃矿洞",
+        "gatePropId": 9004,
+        "animation": "pulse"
+      },
+      {
+        "id": 4,
+        "name": "废弃矿洞 → 枯木沼泽",
         "gatePropId": 9004,
         "animation": "pulse"
       }
@@ -721,6 +1282,156 @@
             }
           ]
         }
+      },
+      {
+        "id": 1005,
+        "name": "沼泽试炼",
+        "type": "kill",
+        "count": 4,
+        "desc": "击败 4 只沼泽毒物",
+        "targetDefIds": [
+          5301,
+          5302
+        ],
+        "reward": {
+          "exp": 400,
+          "gold": 300,
+          "items": [
+            {
+              "defId": 20004,
+              "count": 3
+            }
+          ]
+        },
+        "giverNpcId": 8103,
+        "minLevel": 5,
+        "chainNextId": 1006
+      },
+      {
+        "id": 1006,
+        "name": "巨蟒之患",
+        "type": "kill",
+        "count": 2,
+        "desc": "击败 2 条沼泽巨蟒",
+        "targetDefIds": [
+          5302
+        ],
+        "reward": {
+          "exp": 600,
+          "gold": 400,
+          "items": [
+            {
+              "defId": 10091,
+              "count": 1
+            }
+          ]
+        },
+        "giverNpcId": 8103,
+        "minLevel": 6,
+        "prerequisites": [
+          1005
+        ],
+        "chainNextId": 1007
+      },
+      {
+        "id": 1007,
+        "name": "巫医之祸",
+        "type": "kill",
+        "count": 1,
+        "desc": "击败沼泽巫医",
+        "targetDefIds": [
+          5303
+        ],
+        "reward": {
+          "exp": 900,
+          "gold": 600,
+          "items": [
+            {
+              "defId": 20005,
+              "count": 3
+            }
+          ]
+        },
+        "giverNpcId": 8103,
+        "minLevel": 7,
+        "prerequisites": [
+          1006
+        ]
+      },
+      {
+        "id": 1008,
+        "name": "矿洞入口",
+        "type": "kill",
+        "count": 4,
+        "desc": "清理 4 只矿洞虫群",
+        "targetDefIds": [
+          5401,
+          5402
+        ],
+        "reward": {
+          "exp": 1200,
+          "gold": 800,
+          "items": [
+            {
+              "defId": 20006,
+              "count": 2
+            }
+          ]
+        },
+        "giverNpcId": 8104,
+        "minLevel": 10,
+        "chainNextId": 1009
+      },
+      {
+        "id": 1009,
+        "name": "石甲虫",
+        "type": "kill",
+        "count": 3,
+        "desc": "击败 3 只石甲虫",
+        "targetDefIds": [
+          5402
+        ],
+        "reward": {
+          "exp": 1600,
+          "gold": 1000,
+          "items": [
+            {
+              "defId": 10092,
+              "count": 1
+            }
+          ]
+        },
+        "giverNpcId": 8104,
+        "minLevel": 11,
+        "prerequisites": [
+          1008
+        ],
+        "chainNextId": 1010
+      },
+      {
+        "id": 1010,
+        "name": "矿洞守卫",
+        "type": "kill",
+        "count": 1,
+        "desc": "击败矿洞守卫",
+        "targetDefIds": [
+          5403
+        ],
+        "reward": {
+          "exp": 2500,
+          "gold": 1500,
+          "items": [
+            {
+              "defId": 10093,
+              "count": 1
+            }
+          ]
+        },
+        "giverNpcId": 8104,
+        "minLevel": 12,
+        "prerequisites": [
+          1009
+        ]
       }
     ],
     "activities": [
@@ -1494,6 +2205,707 @@
             "x": 1,
             "y": 1,
             "targetMapId": 1,
+            "targetX": 48,
+            "targetY": 48
+          }
+        ]
+      },
+      "resources": [
+        {
+          "id": 500,
+          "file": "real_ground_sand.png"
+        },
+        {
+          "id": 501,
+          "file": "real_ground_pale.png"
+        },
+        {
+          "id": 510,
+          "file": "real_ground_brown.png"
+        },
+        {
+          "id": 511,
+          "file": "real_ground_grass.png"
+        }
+      ],
+      "legacy": {}
+    },
+    {
+      "id": 3,
+      "name": "枯木沼泽",
+      "width": 16,
+      "height": 12,
+      "layers": 1,
+      "tiles": [
+        {
+          "id": 399,
+          "cols": 7,
+          "rows": 2
+        },
+        {
+          "id": 447,
+          "cols": 6,
+          "rows": 12,
+          "walk": false
+        },
+        {
+          "id": 491,
+          "cols": 4,
+          "rows": 2
+        },
+        {
+          "id": 500,
+          "cols": 4,
+          "rows": 2
+        },
+        {
+          "id": 510,
+          "cols": 4,
+          "rows": 2
+        }
+      ],
+      "grid": [
+        [
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6,
+          3
+        ],
+        [
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6
+        ],
+        [
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          93,
+          94,
+          91,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1
+        ],
+        [
+          1,
+          6,
+          3,
+          0,
+          5,
+          95,
+          96,
+          97,
+          98,
+          95,
+          96,
+          97,
+          5,
+          2,
+          7,
+          4
+        ],
+        [
+          4,
+          1,
+          6,
+          3,
+          0,
+          91,
+          104,
+          105,
+          106,
+          107,
+          108,
+          93,
+          0,
+          5,
+          2,
+          7
+        ],
+        [
+          7,
+          4,
+          1,
+          6,
+          98,
+          95,
+          105,
+          106,
+          107,
+          108,
+          109,
+          97,
+          98,
+          0,
+          5,
+          2
+        ],
+        [
+          2,
+          7,
+          4,
+          1,
+          94,
+          91,
+          106,
+          107,
+          108,
+          109,
+          102,
+          93,
+          94,
+          3,
+          0,
+          5
+        ],
+        [
+          5,
+          2,
+          7,
+          4,
+          98,
+          95,
+          107,
+          108,
+          109,
+          102,
+          103,
+          97,
+          98,
+          6,
+          3,
+          0
+        ],
+        [
+          0,
+          5,
+          2,
+          7,
+          4,
+          91,
+          108,
+          109,
+          102,
+          103,
+          104,
+          93,
+          4,
+          1,
+          6,
+          3
+        ],
+        [
+          3,
+          0,
+          5,
+          2,
+          7,
+          95,
+          96,
+          97,
+          98,
+          95,
+          96,
+          97,
+          7,
+          4,
+          1,
+          6
+        ],
+        [
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          93,
+          94,
+          91,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1
+        ],
+        [
+          1,
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4
+        ]
+      ],
+      "entry": {
+        "x": 48,
+        "y": 48,
+        "dir": 0
+      },
+      "spawn": {
+        "x": 48,
+        "y": 48,
+        "dir": 0
+      },
+      "world": {
+        "x": 240,
+        "y": 180,
+        "levelMin": 6,
+        "levelMax": 12
+      },
+      "placements": {
+        "npcs": [
+          {
+            "npcId": 8103,
+            "x": 120,
+            "y": 120
+          }
+        ],
+        "objects": [
+          {
+            "kind": "npc",
+            "refId": 8103,
+            "x": 5,
+            "y": 5
+          }
+        ],
+        "mobs": [
+          {
+            "instanceId": 3001,
+            "groupId": 4,
+            "x": 9,
+            "y": 7,
+            "range": 1,
+            "model": 701,
+            "w": 1,
+            "level": 8
+          }
+        ],
+        "props": [
+          {
+            "propId": 9007,
+            "gx": 3,
+            "gy": 3,
+            "frame": 1,
+            "anim": false
+          },
+          {
+            "propId": 9004,
+            "gx": 1,
+            "gy": 1,
+            "frame": 1,
+            "anim": true
+          },
+          {
+            "propId": 9004,
+            "gx": 12,
+            "gy": 9,
+            "frame": 1,
+            "anim": true
+          }
+        ],
+        "portals": [
+          {
+            "portalId": 2,
+            "x": 1,
+            "y": 1,
+            "targetMapId": 2,
+            "targetX": 48,
+            "targetY": 48
+          },
+          {
+            "portalId": 3,
+            "x": 12,
+            "y": 9,
+            "targetMapId": 4,
+            "targetX": 48,
+            "targetY": 48
+          }
+        ]
+      },
+      "resources": [
+        {
+          "id": 500,
+          "file": "real_ground_sand.png"
+        },
+        {
+          "id": 501,
+          "file": "real_ground_pale.png"
+        },
+        {
+          "id": 510,
+          "file": "real_ground_brown.png"
+        },
+        {
+          "id": 511,
+          "file": "real_ground_grass.png"
+        }
+      ],
+      "legacy": {}
+    },
+    {
+      "id": 4,
+      "name": "废弃矿洞",
+      "width": 16,
+      "height": 12,
+      "layers": 1,
+      "tiles": [
+        {
+          "id": 399,
+          "cols": 7,
+          "rows": 2
+        },
+        {
+          "id": 447,
+          "cols": 6,
+          "rows": 12,
+          "walk": false
+        },
+        {
+          "id": 491,
+          "cols": 4,
+          "rows": 2
+        },
+        {
+          "id": 500,
+          "cols": 4,
+          "rows": 2
+        },
+        {
+          "id": 510,
+          "cols": 4,
+          "rows": 2
+        }
+      ],
+      "grid": [
+        [
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6,
+          3
+        ],
+        [
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6
+        ],
+        [
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          93,
+          94,
+          91,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1
+        ],
+        [
+          1,
+          6,
+          3,
+          0,
+          5,
+          95,
+          96,
+          97,
+          98,
+          95,
+          96,
+          97,
+          5,
+          2,
+          7,
+          4
+        ],
+        [
+          4,
+          1,
+          6,
+          3,
+          0,
+          91,
+          104,
+          105,
+          106,
+          107,
+          108,
+          93,
+          0,
+          5,
+          2,
+          7
+        ],
+        [
+          7,
+          4,
+          1,
+          6,
+          98,
+          95,
+          105,
+          106,
+          107,
+          108,
+          109,
+          97,
+          98,
+          0,
+          5,
+          2
+        ],
+        [
+          2,
+          7,
+          4,
+          1,
+          94,
+          91,
+          106,
+          107,
+          108,
+          109,
+          102,
+          93,
+          94,
+          3,
+          0,
+          5
+        ],
+        [
+          5,
+          2,
+          7,
+          4,
+          98,
+          95,
+          107,
+          108,
+          109,
+          102,
+          103,
+          97,
+          98,
+          6,
+          3,
+          0
+        ],
+        [
+          0,
+          5,
+          2,
+          7,
+          4,
+          91,
+          108,
+          109,
+          102,
+          103,
+          104,
+          93,
+          4,
+          1,
+          6,
+          3
+        ],
+        [
+          3,
+          0,
+          5,
+          2,
+          7,
+          95,
+          96,
+          97,
+          98,
+          95,
+          96,
+          97,
+          7,
+          4,
+          1,
+          6
+        ],
+        [
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          93,
+          94,
+          91,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1
+        ],
+        [
+          1,
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4,
+          1,
+          6,
+          3,
+          0,
+          5,
+          2,
+          7,
+          4
+        ]
+      ],
+      "entry": {
+        "x": 48,
+        "y": 48,
+        "dir": 0
+      },
+      "spawn": {
+        "x": 48,
+        "y": 48,
+        "dir": 0
+      },
+      "world": {
+        "x": 320,
+        "y": 220,
+        "levelMin": 10,
+        "levelMax": 18
+      },
+      "placements": {
+        "npcs": [
+          {
+            "npcId": 8104,
+            "x": 120,
+            "y": 120
+          }
+        ],
+        "objects": [
+          {
+            "kind": "npc",
+            "refId": 8104,
+            "x": 5,
+            "y": 5
+          }
+        ],
+        "mobs": [
+          {
+            "instanceId": 4001,
+            "groupId": 6,
+            "x": 9,
+            "y": 7,
+            "range": 1,
+            "model": 701,
+            "w": 1,
+            "level": 12
+          }
+        ],
+        "props": [
+          {
+            "propId": 9007,
+            "gx": 3,
+            "gy": 3,
+            "frame": 1,
+            "anim": false
+          },
+          {
+            "propId": 9004,
+            "gx": 1,
+            "gy": 1,
+            "frame": 1,
+            "anim": true
+          }
+        ],
+        "portals": [
+          {
+            "portalId": 4,
+            "x": 1,
+            "y": 1,
+            "targetMapId": 3,
             "targetX": 48,
             "targetY": 48
           }

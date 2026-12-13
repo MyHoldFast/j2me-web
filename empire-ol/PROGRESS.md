@@ -509,6 +509,19 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - `test/wedding.test.js`（8 项）：双向婚姻/推送、399 金主持、祝福去重、
   仪式推送、离婚清空、xcommand、r=50 四种模式字节消费完。
 
+### 5.46 内容扩充：枯木沼泽 / 废弃矿洞
+
+- `server/content/world.v2.json` 从 2 图扩到 4 图：
+  · 枯木沼泽（3）：毒沼蛙/沼泽巨蟒/沼泽巫医，NPC 沼泽药师 + 商店，
+    任务 1005-1007（含前置链），传送门 2/3；
+  · 废弃矿洞（4）：矿洞蝙蝠/石甲虫/矿洞守卫，NPC 矿工头目 + 商店，
+    任务 1008-1010，传送门 4。
+- 新增 6 怪 / 4 组 / 6 物品 / 3 装备 / 3 技能 / 6 任务 / 2 NPC / 2 商店 / 3 传送门。
+- 内容校验通过：4 图 / 11 怪 / 7 组 / 14 物品 / 5 装备 / 6 技能 / 10 任务 /
+  2 活动 / 4 商店 / 5 NPC / 4 传送门。
+- 加载 `EMPIRE_CONTENT_FILE=content/world.v2.json` 起服务，r=13 对 map 1-4
+  均返回 head=13、status=0，地图 3/4 载荷约 41KB。
+
 ### 6. 验证
 
 - server：**603 单测（602 通过 + 1 条 PG 按需跳过）**，新增
@@ -590,8 +603,8 @@ gitignore、随进程落盘，quests/activities 会被运行期状态覆盖）�
   条目结构与尾部字段未逐字节对齐。
 - **三币种**（§11.7）：客户端 type15 在本地扣伪槽 15/16/17/109（ce.java:1280-1299），
   服务端只扣 gold → 同步必回跳。**后续已解决**（§16：`xalter_money1/2/3` 增量回推 + 兑换）。
-- PvE 反作弊仍只记录不拒绝；断线重连/多实例 Redis/支付/运行时 i18n 未做；
-  内容量仍是演示规模（2 图/5 怪/4 任务）。
+- PvE 反作弊仍只记录不拒绝；多实例 Redis/支付/运行时 i18n 未做；
+  内容量 12-13 扩充到 4 图/11 怪/10 任务（仍是可玩 Demo 规模，不是完整资料片）。
 
 ### 7. 验证
 
@@ -658,8 +671,8 @@ gitignore、随进程落盘，quests/activities 会被运行期状态覆盖）�
 - `studio/shared/src/validateV2.ts` + `server/src/contentPack.js` 双层校验：
   怪物组→怪物、任务→怪物/物品/技能、掉落→物品、商店→物品/NPC、NPC→任务/活动/
   商店、地图摆放→目录、玩家初始槽位、任务链环检测。
-- `server/content/world.v2.json`：可直接编辑的完整起点（2 图 / 5 怪 / 3 技能 /
-  4 任务 / 2 活动 / 2 商店 / 8 物品）。
+- `server/content/world.v2.json`：可直接编辑的完整起点（12-13 扩充为 4 图 /
+  11 怪 / 6 技能 / 10 任务 / 2 活动 / 4 商店 / 14 物品）。
 - `npm run content:check` / `content:export`；`EMPIRE_CONTENT_FILE` 可指向内容包。
 - 启动时 `bootstrapContent()` 把 `catalogs.skills/quests/activities` 注入运行时；
   新角色自动接取 `playerDefaults.quests` 与 `autoAccept` 任务。
