@@ -56,6 +56,19 @@ function weddings() {
   return liveops.state.weddings;
 }
 
+// 求婚请求：{ "from:to": { fromPid, toPid, style, at, status } }
+// 客户端没有求婚请求；这是给 Web 端/管理端补的自助入口。
+function proposals() {
+  if (!liveops.state.marriageProposals || typeof liveops.state.marriageProposals !== 'object') {
+    liveops.state.marriageProposals = {};
+  }
+  return liveops.state.marriageProposals;
+}
+
+function proposalKey(fromPid, toPid) {
+  return `${String(fromPid)}:${String(toPid)}`;
+}
+
 function weddingById(id) {
   return weddings().find(w => String(w.id) === String(id)) || null;
 }
@@ -144,6 +157,86 @@ export function divorce(pid, { actor = 'system', now = Date.now() } = {}) {
 
 export function marriageOf(pid) {
   return marriages()[String(pid ?? '0')] || null;
+}
+
+/** 发起求婚（Web 端）。目标离线也能收到：登录时会提示待处理请求。 */
+export function propose(fromPid, toPid, { style = 2099, now = Date.now() } = {}) {
+  const from = String(fromPid ?? '');
+  const to = String(toPid ?? '');
+  if (!from || !to || from === to) return { ok: false, reason: 'bad_pair' };
+  const a = resolvePlayer(from);
+  const b = resolvePlayer(to);
+  if (!a || !b) return { ok: false, reason: 'player_missing' };
+  const m = marriages();
+  if (m[from]) return { ok: false, reason: 'already_married' };
+  if (m[to]) return { ok: false, reason: 'target_married' };
+  const p = proposals();
+  const key = proposalKey(from, to);
+  if (p[key]?.status === 'pending') return { ok: false, reason: 'already_pending' };
+  const incoming = Object.values(p).filter(x => x.status === 'pending' && String(x.toPid) === to);
+  if (incoming.length >= 5) return { ok: false, reason: 'too_many_pending' };
+  const row = {
+    fromPid: from, fromName: cleanName(a.name || `#${from}`),
+    toPid: to, toName: cleanName(b.name || `#${to}`),
+    style: Number(style) === 1099 ? 1099 : 2099,
+    at: Number(now) || Date.now(), status: 'pending',
+  };
+  p[key] = row;
+  notify(to, `${row.fromName} 向你求婚，请在 Web 端处理`);
+  liveops.audit({ actor: from, action: 'marriage_propose', pid: from, detail: { to } });
+  liveops.save();
+  return { ok: true, proposal: { ...row } };
+}
+
+export function proposalsFor(pid) {
+  const id = String(pid ?? '0');
+  const rows = Object.values(proposals()).filter(x => x.status === 'pending');
+  return {
+    incoming: rows.filter(x => String(x.toPid) === id).map(x => ({ ...x })),
+    outgoing: rows.filter(x => String(x.fromPid) === id).map(x => ({ ...x })),
+  };
+}
+
+export function acceptProposal(pid, fromPid, { now = Date.now() } = {}) {
+  const to = String(pid ?? '');
+  const from = String(fromPid ?? '');
+  const p = proposals();
+  const key = proposalKey(from, to);
+  const row = p[key];
+  if (!row || row.status !== 'pending') return { ok: false, reason: 'not_found' };
+  const r = marry({ hostPid: from, spousePid: to, style: row.style, actor: to, now });
+  if (!r.ok) return r;
+  row.status = 'accepted';
+  row.acceptedAt = Number(now) || Date.now();
+  // 清理双方其它未处理请求，避免接受后仍能重复接受。
+  for (const [k, x] of Object.entries(p)) {
+    if (x.status === 'pending' && [String(x.fromPid), String(x.toPid)].some(v => v === from || v === to)) {
+      x.status = 'cancelled';
+    }
+  }
+  notify(from, `${cleanName(resolvePlayer(to)?.name || '对方')} 接受了你的求婚`);
+  liveops.save();
+  return { ok: true, ...r, proposal: { ...row } };
+}
+
+export function rejectProposal(pid, fromPid, { now = Date.now() } = {}) {
+  const key = proposalKey(fromPid, pid);
+  const p = proposals();
+  const row = p[key];
+  if (!row || row.status !== 'pending') return { ok: false, reason: 'not_found' };
+  row.status = 'rejected';
+  row.rejectedAt = Number(now) || Date.now();
+  notify(fromPid, `${cleanName(resolvePlayer(pid)?.name || '对方')} 拒绝了求婚`);
+  liveops.save();
+  return { ok: true, proposal: { ...row } };
+}
+
+/** 登录时提示待处理求婚（客户端没有求婚 UI，提示走 Web 端处理）。 */
+export function pushProposals(pid) {
+  const { incoming } = proposalsFor(pid);
+  if (!incoming.length) return false;
+  notify(pid, `你有 ${incoming.length} 条求婚请求，请在 Web 端处理`);
+  return true;
 }
 
 function timeLabel(w, slot) {
@@ -386,6 +479,7 @@ export function stats() {
 export function clearAll() {
   liveops.state.marriages = {};
   liveops.state.weddings = [];
+  liveops.state.marriageProposals = {};
   liveops.state.weddingSeq = 0;
   liveops.save();
 }

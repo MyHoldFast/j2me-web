@@ -1,6 +1,6 @@
 // 协议 handler 实现。每个 handler 的证据写在注释里，指向 decompiled/*.java 行号。
 // 原则：只返回源码证据支持的字节结构，不猜字段值。
-import { loginResponse, stringTableResponse, ok, i16, utf, u8, i32, playerEntity, pListResponse, loginFullResponse, npcEntity, heartbeatResponse, coScene, resourceSegment, propSegment, bxListResponse, bxNameListResponse, inventorySegment, taskListResponse, beListResponse, battleReportResponse, list23Response, list24Response, mailListResponse, mailDetailResponse, bvListResponse, simplePlayerListResponse, searchListResponse, playerDetailListResponse, nationMemberResponse, confirmResponse, equipmentListResponse, profileResponse, warehouseResponse, rankRowsResponse, combatCommandResponse, itemOpResponse, shopListResponse, shopFarmResponse, nationTextResponse, nationInfoResponse, attributeListResponse, textMessageResponse, moveAckResponse, merchantListResponse, petDetailResponse, skillDetailResponse, itemDetailResponse, commandResultResponse, auctionListResponse, gemListResponse, shopEnterResponse, shopLeaveResponse, mapUpdateResponse, itemUseResponse, skillOpResponse, rankPairListResponse, arenaInfoResponse, arenaDetailResponse, rankListResponse, battleActionResponse, zoneLoginResponse, removePlayerResponse, captchaResponse, skillInfoResponse, sessionCheckResponse, battleStartResponse, versionCheckResponse, accountOpResponse, mapSwitchResponse, marriageBriefResponse, marriageInfoResponse, marriageListResponse, cfListResponse, battleEndResponse, baSegment, monsterGroupsSegment, monsterDefsSegment, battleBvEntity, mapTickBattleResponse, mapTickEmptyResponse, heartbeatBattleResponse, packText, questFlagSegment, questListSegment, missionSegment, ceMissionCommand, ceMissionProgress, ceBagAdd, ceHandshakeCommand, heartbeatCommands } from './protocol.js';
+import { loginResponse, stringTableResponse, ok, i16, utf, u8, i32, playerEntity, pListResponse, loginFullResponse, npcEntity, heartbeatResponse, coScene, resourceSegment, propSegment, bxListResponse, bxNameListResponse, inventorySegment, taskListResponse, beListResponse, battleReportResponse, list23Response, list24Response, mailListResponse, mailDetailResponse, petFusionResponse, bvListResponse, simplePlayerListResponse, searchListResponse, playerDetailListResponse, nationMemberResponse, confirmResponse, equipmentListResponse, profileResponse, warehouseResponse, rankRowsResponse, combatCommandResponse, itemOpResponse, shopListResponse, shopFarmResponse, nationTextResponse, nationInfoResponse, attributeListResponse, textMessageResponse, moveAckResponse, merchantListResponse, petDetailResponse, skillDetailResponse, itemDetailResponse, commandResultResponse, auctionListResponse, gemListResponse, shopEnterResponse, shopLeaveResponse, mapUpdateResponse, itemUseResponse, skillOpResponse, rankPairListResponse, arenaInfoResponse, arenaDetailResponse, rankListResponse, battleActionResponse, zoneLoginResponse, removePlayerResponse, captchaResponse, skillInfoResponse, sessionCheckResponse, battleStartResponse, versionCheckResponse, accountOpResponse, mapSwitchResponse, marriageBriefResponse, marriageInfoResponse, marriageListResponse, cfListResponse, battleEndResponse, baSegment, monsterGroupsSegment, monsterDefsSegment, battleBvEntity, mapTickBattleResponse, mapTickEmptyResponse, heartbeatBattleResponse, packText, questFlagSegment, questListSegment, missionSegment, ceMissionCommand, ceMissionProgress, ceBagAdd, ceHandshakeCommand, heartbeatCommands } from './protocol.js';
 import gameStrings from './game-strings.json' with { type: 'json' };
 import { branding, applyBrandText } from './branding.js';
 import { AccountStore } from './accounts.js';
@@ -192,7 +192,7 @@ export function handleMainLogin(params, ctx = {}) {
     //   之后只推「变动量」，避免每帧重复下发。
     try { push.moneyDelta(pid, moneyOf(acc)); } catch { /* 推送失败不阻塞登录 */ }
     // 配偶 id/名字（xalter_coupleid/name → bv.aG/aH）；没有婚姻时客户端保持空白。
-    try { wedding.pushCouple(pid); } catch { /* 推送失败不阻塞登录 */ }
+    try { wedding.pushCouple(pid); wedding.pushProposals(pid); } catch { /* 推送失败不阻塞登录 */ }
     // ★ 每次登录都重置到地图固定出生点 entry：
     //   - 首次登录不能继承 map.spawn（最后一个移动者的位置）；
     //   - 重登时客户端会按 r13 头部的 J/K/L 落位，服务端若保留旧位置会与
@@ -1377,6 +1377,7 @@ export function handleMove(params) {
           gold: xp.gold, goldLedger: xp.goldLedger, bag: xp.bag, worn: xp.worn,
           skills: xp.skills, level: xp.level, exp: xp.exp, expMax: xp.expMax,
           inventory: xp.inventory, equipment: xp.equipment,
+          pets: xp.pets, activePetId: xp.activePetId,
         });
       }
     }
@@ -1673,19 +1674,36 @@ export function handlePetDetail(params = {}) {
   });
 }
 
-// r=47 邮件/对手列表；r=44 宠物属性详情（int[12]）。
+// r=44 宠物融合预览（ai.b @ ai.java:2510 → ai.k @2515）。
+// ★ 纠正：r=44 不是「宠物属性详情」，请求明确带 pet1/pet2/type，
+//   响应 int[12] 是融合结果（客户端 bi.java:11445-11465 的 bd 窗口）。
+export function handlePetCombine(params = {}) {
+  const pid = String(params.pid ?? '0');
+  const p = accounts.findPlayer(pid);
+  if (!p) return errorResponse(44, -104, '角色不存在');
+  const pet1 = Number.parseInt(params.pet1 ?? '', 10);
+  const pet2 = Number.parseInt(params.pet2 ?? '', 10);
+  const type = Number.parseInt(params.type ?? '1', 10) || 1;
+  // 老调用（没带 pet1/pet2）继续回当前出战宠物属性，避免窗口空数据。
+  if (!Number.isFinite(pet1) || !Number.isFinite(pet2)) {
+    const d = pets.toDetail(p);
+    if (!d) return errorResponse(44, -105, '没有宠物');
+    return petFusionResponse([1, d.level, d.hp, d.maxHp, d.mp, d.maxMp, d.atk, d.def, d.exp, 0, type, 0]);
+  }
+  const r = pets.previewCombine(p, pet1, pet2, type);
+  if (!r.ok) {
+    const msg = {
+      pet1_missing: '主宠不存在', pet2_missing: '副宠不存在',
+      same_pet: '不能选择同一只宠物', fusion_full: '融合位已满',
+    }[r.reason] || '融合失败';
+    return errorResponse(44, -106, msg);
+  }
+  return petFusionResponse(r.result);
+}
+
+// r=47 邮件/对手列表（r=44 已改为宠物融合，见 handlePetCombine）。
 export function handleMail(params = {}) {
   const p = accounts.findPlayer(String(params.pid ?? '0'));
-  if (params.r === '44') {
-    if (p) {
-      const d = pets.toDetail(p);
-      if (d) {
-        return mailDetailResponse([1, d.level, d.hp, d.maxHp, d.mp, d.maxMp, d.atk, d.def, d.exp, 0, 0, 0]);
-      }
-    }
-    const m = mapOf(params);
-    return mailDetailResponse(m?.mailDetail || []);
-  }
   // r=47 是「比武/竞技场对手列表」（bi.java:8052 "There are currently no contest"），
   // 不是邮件列表；邮件走 r20 type=100。字段格式恰好同为 aq 行，复用 mailListResponse。
   const players = accounts.state.players || [];

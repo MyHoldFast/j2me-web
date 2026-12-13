@@ -260,7 +260,7 @@ test('r63 账号不存在返回错误', () => {
 });
 
 // ---- P1 命令格式测试 ----
-import { handleInventory, handleList23, handleBattleReport, handleMail, handleMercenary } from '../src/handlers.js';
+import { handleInventory, handleList23, handleBattleReport, handleMail, handleMercenary, handlePetCombine } from '../src/handlers.js';
 
 test('r20 返回 be 结构列表（a/c/b），不是 bu', () => {
   const b = handleInventory({ r: '20' });
@@ -556,11 +556,13 @@ test('r47 竞技场对手列表含 3 个丢弃 i32，字节完全消费', () => 
   assert.equal(p, b.length, 'r47 字节完全消费');
 });
 
-test('r44 宠物属性详情是 int[12] 布局', () => {
-  const b = handleMail({ r: '44' });
+test('r44 无宠物时是负状态 + UTF 错误（不是 int[12]）', () => {
+  const b = handlePetCombine({ r: '44', pid: '0' });
   assert.equal(b[0], 44);
-  assert.equal(b.readInt16BE(1), 0);
-  assert.equal(b.length, 3 + 1 + 6 * 2 + 3 * 4 + 2);
+  assert.ok(b.readInt16BE(1) < 0);
+  const n = b.readUInt16BE(3);
+  assert.equal(n > 0, true, '错误消息必须非空');
+  assert.equal(5 + n, b.length, '字节恰好消费完');
 });
 
 

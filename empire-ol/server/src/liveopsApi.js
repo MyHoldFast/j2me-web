@@ -908,6 +908,26 @@ export function handleLiveOpsApi(req, res, pathname, config = {}, deps = {}) {
     });
   }
 
+  if (method === 'POST' && pathname === '/api/pets/combine') {
+    return bodyOr(body => {
+      const r = ownPlayer(body.pid);
+      if (r.error) return send(r);
+      const res = pets.combine(r.player, body.pet1, body.pet2, body.type ?? 1);
+      if (res.ok) savePlayer(accounts, r.player);
+      return res.ok ? ok({ result: res, pets: pets.list(r.player) }) : fail(400, res.reason || '融合失败', res);
+    });
+  }
+
+  if (method === 'POST' && pathname === '/api/pets/fusion/remove') {
+    return bodyOr(body => {
+      const r = ownPlayer(body.pid);
+      if (r.error) return send(r);
+      const res = pets.removeFusion(r.player, body.petId, body.slot);
+      if (res.ok) savePlayer(accounts, r.player);
+      return res.ok ? ok({ result: res, pets: pets.list(r.player) }) : fail(400, res.reason || '拆解失败', res);
+    });
+  }
+
   if (method === 'POST' && pathname === '/api/pets/feed') {
     return bodyOr(body => {
       const r = ownPlayer(body.pid);
@@ -1053,6 +1073,52 @@ export function handleLiveOpsApi(req, res, pathname, config = {}, deps = {}) {
       marriage: pid ? wedding.marriageOf(pid) : null,
       summary: pid ? wedding.summaryOf(pid) : null,
       stats: wedding.stats(),
+    });
+  }
+
+  // ── 玩家自助婚姻（Web 端）───────────────────────────────────────
+  if (method === 'GET' && pathname === '/api/marriages') {
+    const r = ownPlayer(q.get('pid'));
+    if (r.error) return send(r);
+    return ok({
+      marriage: wedding.marriageOf(r.pid),
+      proposals: wedding.proposalsFor(r.pid),
+    });
+  }
+
+  if (method === 'POST' && pathname === '/api/marriages/propose') {
+    return bodyOr(body => {
+      const r = ownPlayer(body.pid);
+      if (r.error) return send(r);
+      const res = wedding.propose(r.pid, body.targetPid, { style: body.style });
+      return res.ok ? ok({ result: res }) : fail(400, res.reason || '求婚失败', res);
+    });
+  }
+
+  if (method === 'POST' && pathname === '/api/marriages/accept') {
+    return bodyOr(body => {
+      const r = ownPlayer(body.pid);
+      if (r.error) return send(r);
+      const res = wedding.acceptProposal(r.pid, body.fromPid);
+      return res.ok ? ok({ result: res }) : fail(400, res.reason || '接受失败', res);
+    });
+  }
+
+  if (method === 'POST' && pathname === '/api/marriages/reject') {
+    return bodyOr(body => {
+      const r = ownPlayer(body.pid);
+      if (r.error) return send(r);
+      const res = wedding.rejectProposal(r.pid, body.fromPid);
+      return res.ok ? ok({ result: res }) : fail(400, res.reason || '拒绝失败', res);
+    });
+  }
+
+  if (method === 'POST' && pathname === '/api/marriages/divorce') {
+    return bodyOr(body => {
+      const r = ownPlayer(body.pid);
+      if (r.error) return send(r);
+      const res = wedding.divorce(r.pid, { actor: r.pid });
+      return res.ok ? ok({ result: res }) : fail(400, res.reason || '离婚失败', res);
     });
   }
 

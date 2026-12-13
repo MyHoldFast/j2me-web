@@ -1002,6 +1002,13 @@ export function mailListResponse(mails = [], head = 47) {
 
 // ── r=44 宠物属性详情（ai.k(byte[],Vector) @ ai.java:2515 → int[12]，bd 窗口）──
 // [u8 44][i16 status] 然后 u8, i16×6, i32×3, u8×2
+// ── r=44 宠物融合结果（ai.k @ ai.java:2515）──
+// [44][i16 status] + 1B + 6×i16 + 3×i32 + 2B；与 mailDetailResponse 同构，
+// 但语义是融合后的宠物属性（bd.a(int[]) 刷新窗口）。
+export function petFusionResponse(v = []) {
+  return mailDetailResponse(v, 44);
+}
+
 export function mailDetailResponse(v = [], head = 44) {
   const parts = [u8(head), i16(0), u8(v[0] ?? 0)];
   for (let i = 1; i <= 6; i++) parts.push(i16(v[i] ?? 0));

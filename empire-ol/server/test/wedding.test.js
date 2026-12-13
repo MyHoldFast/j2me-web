@@ -231,3 +231,46 @@ test('r=50 type=0/2/3：ai.h/ai.g 布局，字节恰好消费完', () => {
     if (type === '2') assert.equal(n, 1, '婚礼列表只有已占用时段');
   }
 });
+
+test('Web 求婚：propose → accept 建立婚姻；reject 清理请求', () => {
+  reset();
+  const a = makePlayer('pa');
+  const b = makePlayer('pb');
+  const c = makePlayer('pc');
+
+  const p1 = wedding.propose(a.id, b.id, { style: 1099 });
+  assert.equal(p1.ok, true);
+  assert.equal(wedding.propose(a.id, b.id).reason, 'already_pending');
+  assert.equal(wedding.marriageOf(a.id), null, '求婚不直接建立婚姻');
+
+  const inbox = wedding.proposalsFor(b.id);
+  assert.equal(inbox.incoming.length, 1);
+  assert.equal(inbox.incoming[0].fromPid, String(a.id));
+
+  const accepted = wedding.acceptProposal(b.id, a.id);
+  assert.equal(accepted.ok, true);
+  assert.equal(wedding.marriageOf(a.id).spousePid, String(b.id));
+  assert.equal(wedding.proposalsFor(b.id).incoming.length, 0, '接受后清空请求');
+
+  const p2 = wedding.propose(c.id, a.id);
+  assert.equal(p2.ok, false);
+  assert.equal(p2.reason, 'target_married');
+
+  // 另一对：拒绝
+  const d = makePlayer('pd');
+  const p3 = wedding.propose(d.id, c.id);
+  assert.equal(p3.ok, true);
+  assert.equal(wedding.rejectProposal(c.id, d.id).ok, true);
+  assert.equal(wedding.proposalsFor(c.id).incoming.length, 0);
+  assert.equal(wedding.marriageOf(d.id), null);
+});
+
+test('登录时提示待处理求婚', () => {
+  reset();
+  const a = makePlayer('na');
+  const b = makePlayer('nb');
+  wedding.propose(a.id, b.id);
+  push.clear(b.id);
+  handleMainLogin({ pid: String(b.id), map: '1' });
+  assert.ok(drainText(b.id).some(x => x.includes('求婚请求')), '登录提示待处理求婚');
+});

@@ -10,6 +10,7 @@
 //   hp    = 持久化残血，夹在 [1, maxHp]
 //   这样「穿装备涨上限」和「残血不污染上限」两件事同时成立。
 import { bonusOf } from './items.js';
+import { combatBonus } from './pets.js';
 import { ID } from './powers.js';
 
 export function levelOf(p = {}) {
@@ -104,20 +105,25 @@ export function fighterOf(p = {}) {
   const s = derivedStatsOf(p);
   const b = bonusOr(p);
   const lvl = s.level;
+  // 出战宠物助战：给服务端权威战斗（PvP / 服务端 PvE）加属性。
+  // 客户端本地 PvE 仍由客户端自己模拟，不受这里影响。
+  const pb = combatBonus(p);
+  const maxHp = s.maxHp + pb.hp;
+  const maxMp = s.maxMp + pb.mp;
   const f = {
-    [ID.HP]: s.hp,
-    [ID.MP]: s.mp,
-    [ID.MAX_HP]: s.maxHp,
-    [ID.MAX_MP]: s.maxMp,
+    [ID.HP]: Math.min(maxHp, s.hp + pb.hp),
+    [ID.MP]: Math.min(maxMp, s.mp + pb.mp),
+    [ID.MAX_HP]: maxHp,
+    [ID.MAX_MP]: maxMp,
     [ID.LEVEL]: lvl,
     [ID.EXP]: Number(p.exp ?? 0) || 0,
     // 攻击/防御：近战沿用等级+力量模型，远程/魔法按职业缺省取同值（原版由装备与职业决定）
-    [ID.MELEE_ATK]: s.atk,
-    [ID.RANGED_ATK]: s.atk,
-    [ID.MAGIC_ATK]: 8 + lvl * 2 + Math.floor((Number(b.str) || 0) / 5),
-    [ID.MELEE_DEF]: s.def,
-    [ID.RANGED_DEF]: s.def,
-    [ID.MAGIC_DEF]: Math.floor(s.def / 2),
+    [ID.MELEE_ATK]: s.atk + pb.atk,
+    [ID.RANGED_ATK]: s.atk + pb.atk,
+    [ID.MAGIC_ATK]: 8 + lvl * 2 + Math.floor((Number(b.str) || 0) / 5) + pb.atk,
+    [ID.MELEE_DEF]: s.def + pb.def,
+    [ID.RANGED_DEF]: s.def + pb.def,
+    [ID.MAGIC_DEF]: Math.floor((s.def + pb.def) / 2),
     [ID.ARMOR]: Number(b.def) || 0,
     [ID.DODGE]: Number(p.dodge ?? 5) || 0,
     [ID.HIT]: Number(p.hit ?? 85) || 0,
@@ -133,7 +139,7 @@ export function fighterOf(p = {}) {
     [ID.MAGIC_PEN]: Number(b.magicPen ?? 0) || 0,
     [ID.LIFE_STEAL]: Number(b.lifeSteal ?? 0) || 0,
     [ID.REFLECT]: Number(b.reflect ?? 0) || 0,
-    [ID.SPEED]: Number(p.speed ?? 100) || 100,
+    [ID.SPEED]: (Number(p.speed ?? 100) || 100) + pb.speed,
     // 展示用保留字段
     id: s.id, name: s.name, maxHp: s.maxHp, maxMp: s.maxMp,
     npc: !!p.npc, pet: !!p.pet,

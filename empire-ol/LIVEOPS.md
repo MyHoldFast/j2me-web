@@ -84,6 +84,8 @@ J2ME 侧：`r45/46` 好友（原雇佣兵窗口）；`r83/r84/r85` 国家文本/
 | POST | `/api/pets/adopt` | `{pid,defId,name?}`，最多 5 只 |
 | POST | `/api/pets/active` | `{pid,petId}` 出战 |
 | POST | `/api/pets/feed` | `{pid,petId,gold?}` 金币换经验 |
+| POST | `/api/pets/combine` | `{pid,pet1,pet2,type?}` 宠物融合 |
+| POST | `/api/pets/fusion/remove` | `{pid,petId,slot}` 拆解融合位 |
 | GET | `/api/arena?pid=&limit=` | 队列 + 积分榜 + 我的排名 |
 | POST | `/api/arena/queue` | `{pid}` 排队并尝试匹配（等级 ±5） |
 | POST | `/api/arena/leave` | `{pid}` 退出队列 |
@@ -110,6 +112,11 @@ J2ME 侧：`r45/46` 好友（原雇佣兵窗口）；`r83/r84/r85` 国家文本/
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/api/weddings?pid=` | 婚礼列表 + 我的婚姻/婚礼摘要 |
+| GET | `/api/marriages?pid=` | 我的婚姻 + 待处理求婚 |
+| POST | `/api/marriages/propose` | `{pid,targetPid,style?}` 求婚 |
+| POST | `/api/marriages/accept` | `{pid,fromPid}` 接受求婚 |
+| POST | `/api/marriages/reject` | `{pid,fromPid}` 拒绝求婚 |
+| POST | `/api/marriages/divorce` | `{pid}` 自助离婚 |
 | POST | `/api/weddings/marry` | 管理员：`{hostPid,spousePid,style?}` 建立婚姻 |
 | POST | `/api/weddings/divorce` | 管理员：`{pid}` 离婚并清空双方配偶 |
 | POST | `/api/weddings/apply` | `{pid,style,slot}` 加入或主持（399 金） |
@@ -117,6 +124,8 @@ J2ME 侧：`r45/46` 好友（原雇佣兵窗口）；`r83/r84/r85` 国家文本/
 | POST | `/api/weddings/invite` | `{pid,targetPid}` 邀请宾客 |
 | POST | `/api/weddings/ready` | `{pid}` 宾客准备 |
 | POST | `/api/weddings/start` / `vows` / `candy` / `restart` | 仪式阶段 |
+
+Web 伴侣页：`GET /companion`（求婚/公会科技/宠物融合；Bearer token 走 `/api/*`）。
 
 PvP 结算（`r35` 开局 + `r30/36` 回合 + `r33` 结束）服务端权威：胜方 +10 积分，
 负方 +2，金币走账本。J2ME 侧：`r43/r44` 宠物、`r48/r49/r52` 排行/竞技场、
