@@ -8,6 +8,7 @@ import { makeCapture } from './capture.js';
 import { parseParams, describeRequest } from './codec.js';
 import { handle, register, setFallback, setValidatorLogger } from './router.js';
 import { getPatchedJar } from './jar-service.js';
+import { COMPANION_HTML } from './webapp.js';
 import { attachWebSocket } from './wsGateway.js';
 import { handleHttpApi, sessionTokenOf, corsHeaders } from './httpApi.js';
 import { sessionTokens } from './sessionTokens.js';
@@ -41,7 +42,7 @@ import {
   handleSkillDetail, handleItemDetail, handleCommandResult, handleAuction, handleGem,
   handleShopEnter, handleShopLeave, handleMapUpdate, handleItemUse, handleSkillOp,
   handleRank48, handleArenaInfo, handleArenaDetail, handleRank52, handleBattleAction,
-  handleZoneLogin, handleRemovePlayer, handleCaptcha, handleSkillInfo, handleSessionCheck,
+  handleZoneLogin, handleRemovePlayer, handleCaptcha, handlePetCombine, handleSkillInfo, handleSessionCheck,
   handleBattleStart, handleVersionCheck, handleAccountOp, handleMapSwitch, handleMarriage, handleBattleEnd,
   accounts } from './handlers.js';
 setFallback(handleGeneric);
@@ -111,7 +112,7 @@ register('r45', handleMercenary);   // 雇佣兵（ai.e @ ai.java:2262）
 register('r85', handleNation);      // 国家成员（ai.A @ ai.java:5040）
 register('r46', handleMercenary);   // 雇佣/解雇
 register('r47', handleMail);        // 竞技场对手列表（ai.j(byte[],Vector) @ ai.java:2468）
-register('r44', handleMail);        // 宠物属性详情（ai.k(byte[],Vector) → int[12]）
+register('r44', handlePetCombine);   // 宠物融合预览（ai.b@2510 → ai.k@2515，int[12]）
 // P1 游戏内基础命令（PROTOCOL.md §6）
 register('r15', handleMove);
 register('r18', handleBroadcast);
@@ -243,6 +244,18 @@ export function createServer(config = loadConfig()) {
         'Cache-Control': 'no-store',
       });
       res.end(GM_HTML);
+      return;
+    }
+
+    // ── Web 伴侣页：求婚 / 公会科技 / 宠物融合（老客户端没有入口）──
+    if (pathname === '/companion' || pathname === '/companion/' || pathname === '/companion/index.html') {
+      const body = Buffer.from(COMPANION_HTML);
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Length': body.length,
+        'Cache-Control': 'no-store',
+      });
+      res.end(body);
       return;
     }
 

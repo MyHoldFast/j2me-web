@@ -123,6 +123,9 @@ npm run verify:reconnect   # 真重启：permit/绑定/幂等恢复
 node ../tools/loadtest.mjs --base http://127.0.0.1:18790 --seconds 5 --concurrency 20
 ```
 
+Web 伴侣页：`http://127.0.0.1:18790/companion`（求婚 / 公会科技 / 宠物融合；
+老客户端没有这些入口，页面直接用游戏账号登录）。
+
 生产部署（Docker Compose / systemd / 备份 / 恢复 / 反代）见 [`deploy/README.md`](deploy/README.md)。
 
 **安全默认值（12-13 起）**：

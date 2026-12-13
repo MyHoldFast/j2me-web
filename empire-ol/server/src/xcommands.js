@@ -216,6 +216,17 @@ export function dispatchXCommand(player, raw, deps = {}) {
       result = wedding.restart(player.id);
       break;
 
+    // ── 宠物融合（r=44 预览 + xcombinepet 提交 + xdeletecombinepet 拆解）──
+    case 'xcombinepet':
+      // 参数是「槽位/宠物 id + bu.v() 融合值」，id 可能是数字串，不能先 parseInt。
+      result = pets.combine(player, String(args[0] ?? ''), String(args[2] ?? ''), 1, {
+        alt1: String(args[1] ?? ''), alt2: String(args[3] ?? ''),
+      });
+      break;
+    case 'xdeletecombinepet':
+      result = pets.removeFusion(player, String(args[0] ?? ''), num(args[1]));
+      break;
+
     // ── 成就/任务领奖：11829 `xachievereward <id> <state>`
     case 'xachievereward': {
       const id = num(args[0]);

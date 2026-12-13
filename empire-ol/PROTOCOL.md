@@ -1848,9 +1848,46 @@ matchOrderWithListing(buyer, seller, listing, order):
 
 ### 32.3 边界
 
-- 客户端没有求婚/离婚请求；婚姻关系由 `/api/weddings/marry|divorce`
-  管理员接口建立/解除。
+- 客户端没有求婚/离婚请求；Web 端 `/companion`（或 `/api/marriages/*`）
+  提供玩家自助求婚/接受/拒绝/离婚，管理员接口仍保留。
 - 祝福的「时限增益」效果客户端文案有承诺，但服务端尚无对应的持久 buff
   模型，当前只记录祝福数与推送提示（不虚构属性）。
 - 婚礼开始时间固定 10 分钟后，没有做「按时自动开始」的 tick；`start`
   仍由主持人触发（客户端按钮）。
+
+
+## 三十三、宠物融合与出战加成（r=44 / xcombinepet / xdeletecombinepet）
+
+### 33.1 修正：r=44 不是「宠物属性详情」
+
+- 请求构造 `ai.b(int,int,int) @ ai.java:2510`：
+  `r=44&pid=&pet1=&pet2=&type=`。
+- 响应解析 `ai.k(byte[],Vector) @ ai.java:2515`：
+  `[44][i16 status]` + `1B + 6×i16 + 3×i32 + 2B`，客户端 `bd.a(int[])`
+  用它刷新宠物融合结果（bi.java:7838-7840）。
+- 以前把 r=44 当「宠物属性详情」返回，字段结构虽同构，但语义错位。
+
+### 33.2 客户端融合流程
+
+- `bd` 窗口按「融合」→ 发 r=44 预览（pet1/pet2 是 `bu.v()` 融合值）。
+- 确认弹窗（bi.java:11435-11441）→
+  `xcombinepet <主宠槽> <主宠v()> <副宠槽> <副宠v()>`。
+- 拆解（bi.java:16901-16927）→ `xdeletecombinepet <petId> <1|2|3>`。
+- UI 文案：主宠增强、副宠永久消失；最多 3 个融合位。
+
+### 33.3 服务端实现（src/pets.js）
+
+- `previewCombine(player, pet1, pet2, type)`：只算不改，返回 int[12]。
+- `combine(...)`：主宠保留、副宠移除；按副宠 25% HP / 20% MP/攻/防 /
+  10% 速度加算，记录 `pet.fusion.slots`（含每点加成，便于拆解扣回）。
+- `removeFusion(petId, slot)`：扣回该位加成，slot 1..3。
+- 出战宠物助战：`combatBonus` 给 `fighterOf` 加 HP/MP/攻/防/速度，
+  只影响服务端权威战斗（PvP / 服务端 PvE）；客户端本地 PvE 仍是客户端模拟。
+- `xcombinepet` 参数里的 id 可能不是数字（`pet_xxx`），不能先 parseInt。
+- 融合结果写回角色时，心跳持久化补上 `pets/activePetId`（以前会丢）。
+
+### 33.4 边界
+
+- 客户端 `bd` 的槽位编号与本服务 `player.pets[].id` 不是同一命名空间；
+  `findPetBySlotOrId` 依次按 id / defId / 槽位值匹配，兼容两种来源。
+- 融合数值公式是服务端定义（客户端只负责展示预览/提交），不是原服逆向值。

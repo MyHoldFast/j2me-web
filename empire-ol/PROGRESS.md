@@ -522,9 +522,31 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - 加载 `EMPIRE_CONTENT_FILE=content/world.v2.json` 起服务，r=13 对 map 1-4
   均返回 head=13、status=0，地图 3/4 载荷约 41KB。
 
+### 5.47 宠物融合 + 出战加成（PROTOCOL.md §33）
+
+- 纠正 r=44：不是宠物属性详情，而是融合预览（ai.b@2510 → ai.k@2515）。
+  `handlePetCombine` 返回 int[12]；无宠物/失败走负状态 + UTF。
+- `pets.combine/previewCombine/removeFusion`：主宠保留、副宠消失、
+  最多 3 个融合位、每点加成可拆解扣回；`xcombinepet` 参数按 id/defId/槽位兼容。
+- 出战宠物给 `fighterOf` 加 HP/MP/攻/防/速度（服务端 PvP/服务端 PvE）。
+- 心跳持久化补 `pets/activePetId`（此前通过 xcommand 改宠物会丢）。
+- `test/pet-combine.test.js`（5 项）：预览不改数据、融合、拆解、3 位上限、出战加成。
+
+### 5.48 Web 伴侣页 + 自助求婚/公会科技（PROTOCOL §32 / LIVEOPS）
+
+- 新增 `/companion` 静态页（server/src/webapp.js）：登录（Bearer token）→
+  选角 → 求婚/接受/拒绝/离婚、公会科技研究、宠物融合/拆解。
+- 新增玩家自助求婚 API：`/api/marriages/propose|accept|reject|divorce`，
+  目标离线登录时提示待处理请求；婚姻仍可被管理员解除。
+- 公会科技研究已有 `/api/guilds/research`，现在有 Web 入口；宠物融合新增
+  `/api/pets/combine`、`/api/pets/fusion/remove`。
+- API 实跑：propose→inbox 1→accept 成功；guild create→donate 2000→research
+  成功；pets adopt×2→combine fusionCount=1→remove=0。
+- `test/companion.test.js`（1 项）：页面 200 + 关键入口文案。
+
 ### 6. 验证
 
-- server：**603 单测（602 通过 + 1 条 PG 按需跳过）**，新增
+- server：**611 单测（610 通过 + 1 条 PG 按需跳过）**，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、
