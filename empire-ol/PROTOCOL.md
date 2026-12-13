@@ -2007,10 +2007,18 @@ matchOrderWithListing(buyer, seller, listing, order):
 - **邮件领取**：打开信件后客户端自动发 `xread_mail <mailId>`
   （心跳 `msg=` 的 UTF-16BE 文本）；服务端 `mailbox.claim` 发金币/物品并
   清空附件。真机：+500 金、+1 交易卡、`claimedAt` 置位。
-- **队伍协议现状**：服务端无队伍模型。客户端邀请 = ce type50
-  （`i=targetPid,m=0`，与战斗握手同类型号）；接受 = ce type1
-  `f=6`；离队 = ce type36 `m=leaderPid`。请求列表 `ce.d` 在客户端
-  没有写入点，服务端也没有下发通道 → 队伍邀请当前无法闭环。
+- **队伍协议（12-14 已实现）**：
+  - 邀请：ce **type37** `l=自己, m=目标 pid`（`bi.java:16057` → `ce.c(int,int)`）。
+  - 下发请求：r=12 命令块里的 ce **type37** `l=邀请者, m=被邀请者`
+    （`ai.java:4463` → `ce.b(ce)` 塞进 `ce.d`，客户端请求列表显示）。
+  - 接受：ce **type4** `e=0, l=m=邀请者, f=m 的低 8 位`
+    （`bi.java:5384` → `ce.b(byte,byte,int,int)`，o=4）。
+  - 离队：ce **type36** `l=自己, m=队长`（`bi.java:13736`）。
+  - 归属：`player.teamLeader`（队长=自己，队员=队长，未组队 null）；
+    bit8 的 `bx.bF` 下发：-1/队长 pid，客户端 `ai.g()` 据此组队。
+  - 聊天可见通道：`xteam invite <pid|name>` / `xteam accept [pid]` /
+    `xteam leave` / `xteam list`；客户端聊天文本会带 1 个频道前缀字母
+    （实机 `txteam accept`），x 命令判定前必须剥掉。
 
 ## 三十三、宠物融合与出战加成（r=44 / xcombinepet / xdeletecombinepet）
 

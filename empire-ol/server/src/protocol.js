@@ -196,6 +196,15 @@ export function heartbeatBattleResponse(tick, playerId = 1, groupId = 1, e = 2, 
   return heartbeatCommands(tick, [ceHandshakeCommand(playerId, groupId, e, m)]);
 }
 
+/** ce type37 队伍邀请（12B 压缩流：共享 l=邀请者，m=被邀请者）。 */
+export function ceTeamInviteCommand(fromPid = 1, toPid = 1) {
+  const b = Buffer.alloc(12);
+  b.writeInt32BE(Number(fromPid) >>> 0, 0);   // 共享 l = 邀请者 pid
+  b[4] = 37;                                  // type 37 = 对方邀请入队
+  b.writeInt32BE(Number(toPid) >>> 0, 5);     // m = 被邀请者（ce.b 校验 m==自己）
+  return b;
+}
+
 /** ce type50 进场握手命令（12B，ce.d 压缩流：4 字节共享 l + [type][bytes5..11]）。 */
 export function ceHandshakeCommand(playerId = 1, groupId = 1, e = 2, m = 0) {
   return Buffer.concat([
@@ -947,7 +956,7 @@ export function bxListResponse(players = []) {
     const [bz, bA] = packFaceCoords(face, p.bz, p.bA);
     parts.push(
       i32(p.id ?? 1),             // bk：实体 id（须与 bit1 playerEntity 一致）
-      i32(p.bF ?? 1),             // bF
+      i32(p.bF ?? -1),            // bF：队长 pid；-1 = 未组队（客户端 ai.g() 组队依据）
       u8(p.x ?? 8), u8(p.y ?? 6), // bp/bq 格子坐标（bx.b(byte,byte) @ bx.java:582）
       i32(bz), i32(bA), i32(p.by ?? 0), // bz / bA / n4(by)：face 打进 bz/bA 高位
       u8(look),                   // by2 → bx.i() 位域：性别/种族/职业 或怪物造型
