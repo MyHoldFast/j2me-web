@@ -37,6 +37,30 @@ export function big64(v) {
 export function i32(v) {
   const b = Buffer.alloc(4); b.writeInt32BE(v, 0); return b;
 }
+
+/**
+ * 客户端 bx 的「造型」不是独立字节。
+ *
+ * 证据：`bx.a((byte)2, false)` @ bx.java:169-177：
+ *   mask=3; face = (bz >> 30 & 3) | ((bA >> 30 & 3) << 2)
+ * `bx.a(DataInputStream,1)`、`ai.d(DataInputStream)`（r=60 角色列表）、
+ * `ai.E(byte[])`（r=63 创建角色响应）解析完 bz/bA 后都会调用
+ * `h((byte)a((byte)2, false))`，从 bz/bA 的最高 2 位还原造型。
+ *
+ * 所以 r=60 / r=54 / r=13 bit256 / 角色详情里的 bz/bA 必须把 face 打进高位；
+ * 只发 by4（bx.bx）不会影响渲染，这正是「选完造型进游戏仍是默认造型」的根因。
+ */
+export function packFaceCoords(face, bz = 0, bA = 0) {
+  const f = Number(face) || 0;
+  return [
+    ((Number(bz) || 0) & 0x3fffffff) | ((f & 3) << 30),
+    ((Number(bA) || 0) & 0x3fffffff) | (((f >> 2) & 3) << 30),
+  ];
+}
+
+export function unpackFaceCoords(bz, bA) {
+  return ((Number(bz) >>> 30) & 3) | (((Number(bA) >>> 30) & 3) << 2);
+}
 export function utf(s) {
   const data = Buffer.from(s, 'utf8');
   return Buffer.concat([u16(data.length), data]);
@@ -309,9 +333,10 @@ export function loginFullResponse(opts = {}) {
   for (const s of bxList) {
     // ★ by2 是位域（bx.i(byte) @ bx.java:73）：bt=bit7 性别(j1)、bv=bit4-6 种族(j0)、bu=bit0-3 职业(j3)
     const gender = s.gender ?? 0, race = s.race ?? 0, klass = s.klass ?? 0;
+    const [bz, bA] = packFaceCoords(s.face ?? 0, s.bz, s.bA);
     bxBuf.push(
       i32(s.id ?? 1), utf(s.name ?? 'Local'),
-      i32(s.bz ?? 0), i32(s.bA ?? 0), i32(s.by ?? 0),   // bz / bA / by
+      i32(bz), i32(bA), i32(s.by ?? 0),   // bz / bA / by：face 打进 bz/bA 高位
       u8(((gender & 1) << 7) | ((race & 7) << 4) | (klass & 0xF)),  // by2 位域 → bx.i()
       // ★ by3 → bx.bw = 等级：选人页 "Lv"+bw（v.java:1453）/ "等级: "+l.k（br.java:121）
       u8((s.level ?? 1) & 0xff),
@@ -871,11 +896,12 @@ export function bxListResponse(players = []) {
     // 和 loginFullResponse 的 bx 位域同一套（bx.java:73 那条是另一重载，只解 a&3）
     // 怪物实体用 bt=0/bv=1..4，地图上按 npc_9013..9020.spr 渲染（bi.l/bi.m）。
     const look = p.look ?? (((gender & 1) << 7) | ((race & 7) << 4) | (klass & 0xf));
+    const [bz, bA] = packFaceCoords(face, p.bz, p.bA);
     parts.push(
       i32(p.id ?? 1),             // bk：实体 id（须与 bit1 playerEntity 一致）
       i32(p.bF ?? 1),             // bF
       u8(p.x ?? 8), u8(p.y ?? 6), // bp/bq 格子坐标（bx.b(byte,byte) @ bx.java:582）
-      i32(p.bz ?? 0), i32(p.bA ?? 0), i32(p.by ?? 0), // bz / bA / n4(by)
+      i32(bz), i32(bA), i32(p.by ?? 0), // bz / bA / n4(by)：face 打进 bz/bA 高位
       u8(look),                   // by2 → bx.i() 位域：性别/种族/职业 或怪物造型
       u8(p.bn ?? 0),              // by3 → bn
       i32(p.bB ?? 0),             // n5 → bB（0 会被客户端改成 4524361）
@@ -1196,19 +1222,21 @@ export function confirmResponse(msg = '', code = 0, status = 0) {
 // 由 bx.i(by2) @ bx.java:577 解位域：bt=>>7&1 性别、bv=>>4&7 种族、bu=&0xF 职业。
 export function bxDetailEntity(e = {}) {
   const gender = e.gender ?? 0, race = e.race ?? 0, klass = e.klass ?? 0;
+  const face = e.face ?? 0;
   const look = ((gender & 1) << 7) | ((race & 7) << 4) | (klass & 0xf);
+  const [bz, bA] = packFaceCoords(face, e.bz, e.bA);
   return Buffer.concat([
     i32(e.id ?? 1),
     i32(e.bF ?? 1),
     u8(e.gx ?? 8), u8(e.gy ?? 6),          // bp / bq
-    i32(e.bz ?? 0), i32(e.bA ?? 0), i32(e.by ?? 0),
+    i32(bz), i32(bA), i32(e.by ?? 0),
     u8(look),                              // by2 → bx.i 位域
     u8(e.bn ?? 0),
     i32(e.bB ?? 0),
     i32(e.bC ?? 0),
     u8(e.bD ?? 0),
     u8(0),                                 // 读取后丢弃
-    u8((e.face ?? 0) & 3),                 // by4 → bx
+    u8(face & 3),                          // by4 → bx.bx（不是渲染造型；造型在 bz/bA 高位）
     utf(e.name ?? ''),
     utf(e.title ?? ''),                    // bm
     u8(e.level ?? 1),                      // bw
@@ -1691,8 +1719,9 @@ export function zoneLoginResponse(opts = {}) {
     for (const p of players) {
       const gender = p.gender ?? 0, race = p.race ?? 0, klass = p.klass ?? 0;
       const look = ((gender & 1) << 7) | ((race & 7) << 4) | (klass & 0xf);
+      const [bz, bA] = packFaceCoords(p.face ?? 0, p.bz, p.bA);
       parts.push(
-        i32(p.id ?? 1), utf(p.name ?? ''), i32(p.bz ?? 0), i32(p.bA ?? 0), i32(p.by ?? 0),
+        i32(p.id ?? 1), utf(p.name ?? ''), i32(bz), i32(bA), i32(p.by ?? 0),
         u8(look), u8(p.level ?? 1), u8(p.bf ?? 0),
       );
     }

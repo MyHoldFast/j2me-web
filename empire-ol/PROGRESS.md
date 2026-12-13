@@ -605,9 +605,39 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - **注意**：浏览器 IndexedDB 里已导入的旧 `帝国OL-local-*` 本机游戏不会被服务端删除，
   需要在该站「本机」页手动移除；服务端已不再提供旧包。
 
+### 5.53 角色造型修复 + 玩家功能回客户端
+
+- **造型根因**（真机反馈：创建角色选完造型，进图仍是默认造型）：
+  客户端 `bx` 的渲染造型不是 `by4`，而是 `bx.a((byte)2,false)` @ bx.java:169-177
+  从 **`bz`/`bA` 的最高 2 位**还原：
+  `face = (bz>>30&3) | ((bA>>30&3)<<2)`。
+  r=60（选人）、r=54（区服登录）、r=63（创建响应）、r=13 bit256（进图自身）、
+  角色详情都走这套；服务端以前把 `bz/bA` 发 0，所以进图 `face=0`。
+- **修复**：新增 `protocol.packFaceCoords/unpackFaceCoords`；
+  `handleCreatePlayer` 回 `by2`（性别/种族/职业位域）+`by3`（等级）并把 face
+  打进 `bz/bA`；`loginFullResponse` / `zoneLoginResponse` / `bxListResponse` /
+  `bxDetailEntity` 全部 pack。
+- **测试**：`protocol.test.js` 新增 r63 造型、r60/r54/详情、进图 bit256 自身造型
+  三组断言；server **619 单测（618 通过 + 1 PG 跳过）**。
+- **真机字节**：创建 `d=00010103` → r13 bit256 `bz=0xC0000000`，
+  `unpackFaceCoords=3`，不再是默认 0。
+- **玩家功能回客户端**：删除 `/companion` 玩家页（`server/src/webapp.js`）；
+  Web 只保留创作台/运营 API。宠物融合/婚礼本来就有客户端命令
+  （`xcombinepet` / `xwedding_*`），不再用 Web 当玩家入口。
+- **“公会科技”纠正**：原作是**国家建筑「魔法研究所/技能所」**，不是公会科技。
+  证据：game-strings.json 733 `Magic Research`、1129
+  `Provide scientific and technological research`、725-744 国家建筑列表；
+  客户端命令 `xcountrybuild/xcountryupgrade/xcountrybuilingremove`
+  （bi.java:12681/12709/1382）。新增 `nations.buildings` 与
+  `social.buildNationBuilding/upgradeNationBuilding/removeNationBuilding`，
+  `xcommands.js` 已接；`test/nation-building.test.js` 3 项通过。
+  `/api/guilds/research` 不再作为玩家入口。
+
 ### 6. 验证
 
-- server：**613 单测（612 通过 + 1 条 PG 按需跳过）**，新增
+- server：**619 单测（618 通过 + 1 条 PG 按需跳过）**，新增
+  `test/nation-building.test.js`（3 项：国家建筑建造/升级/拆除、权限、国库/上限）、
+  `protocol.test.js` 的造型三组断言，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
   内容包与内置图菜单约束、窗口代号 round-trip、编码不混用、内容漂移告警）、

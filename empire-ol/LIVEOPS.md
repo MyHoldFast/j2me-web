@@ -125,7 +125,9 @@ J2ME 侧：`r45/46` 好友（原雇佣兵窗口）；`r83/r84/r85` 国家文本/
 | POST | `/api/weddings/ready` | `{pid}` 宾客准备 |
 | POST | `/api/weddings/start` / `vows` / `candy` / `restart` | 仪式阶段 |
 
-Web 伴侣页：`GET /companion`（求婚/公会科技/宠物融合；Bearer token 走 `/api/*`）。
+`/companion` 玩家页已移除：玩家功能必须在 J2ME 客户端内（宠物融合走
+`xcombinepet`，婚礼走 `xwedding_*`，国家建筑走 `xcountrybuild` 等）。
+下面的 `/api/*` 仅保留给创作台/运营后台，不再作为玩家入口。
 
 PvP 结算（`r35` 开局 + `r30/36` 回合 + `r33` 结束）服务端权威：胜方 +10 积分，
 负方 +2，金币走账本。J2ME 侧：`r43/r44` 宠物、`r48/r49/r52` 排行/竞技场、

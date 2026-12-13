@@ -543,6 +543,48 @@ export function nationOf(player) {
 // ── 国家：国库 / 官职 / 外交 / 战争 ────────────────────────────────
 export const DIPLOMACY_RELATIONS = Object.freeze(['neutral', 'ally', 'hostile']);
 export const NATION_OFFICER_ROLES = Object.freeze(['chancellor', 'general', 'officer']);
+
+/**
+ * 国家建筑（不是公会科技）。
+ *
+ * 证据：game-strings.json 725-744 是「王宫/民居/武器店/…/魔法研究所/…」，
+ * 733 = Magic Research、1129 = Provide scientific and technological research；
+ * 客户端 `xcountrybuild` / `xcountryupgrade` / `xcountrybuilingremove`
+ * （bi.java:1382 / 12681 / 12709 / 18327）就是国家建筑窗口发出的命令。
+ * 这里的 id 直接使用客户端建筑类型字节；未列出的 id 按通用建筑处理。
+ */
+export const NATION_BUILDINGS = Object.freeze({
+  1: { key: 'palace', name: '王宫', maxLevel: 10, baseCost: 1000 },
+  2: { key: 'house', name: '民居', maxLevel: 10, baseCost: 500 },
+  3: { key: 'weapon', name: '武器店', maxLevel: 10, baseCost: 800 },
+  4: { key: 'armor', name: '防具店', maxLevel: 10, baseCost: 800 },
+  5: { key: 'item', name: '道具店', maxLevel: 10, baseCost: 800 },
+  6: { key: 'pet', name: '宠物训练所', maxLevel: 10, baseCost: 900 },
+  7: { key: 'warrior', name: '战士训练所', maxLevel: 10, baseCost: 900 },
+  8: { key: 'knight', name: '骑士训练所', maxLevel: 10, baseCost: 900 },
+  9: { key: 'magic', name: '魔法研究所', maxLevel: 10, baseCost: 1200, research: true },
+  10: { key: 'hunter', name: '猎人训练所', maxLevel: 10, baseCost: 900 },
+  11: { key: 'altar', name: '祭坛', maxLevel: 10, baseCost: 1000 },
+  12: { key: 'shaman', name: '萨满训练所', maxLevel: 10, baseCost: 900 },
+  13: { key: 'hotel', name: '旅馆', maxLevel: 10, baseCost: 600 },
+  14: { key: 'timber', name: '伐木场', maxLevel: 10, baseCost: 500 },
+  15: { key: 'stone', name: '石料厂', maxLevel: 10, baseCost: 500 },
+  16: { key: 'iron', name: '铁矿厂', maxLevel: 10, baseCost: 500 },
+  17: { key: 'barracks', name: '军营', maxLevel: 10, baseCost: 1000 },
+  18: { key: 'mercenary', name: '雇佣兵', maxLevel: 10, baseCost: 1000 },
+  19: { key: 'alchemy', name: '炼金术士', maxLevel: 10, baseCost: 1000 },
+});
+
+export function nationBuildingDef(id) {
+  const key = String(Math.trunc(Number(id) || 0));
+  return NATION_BUILDINGS[key] || { key: `building_${key}`, name: `建筑${key}`, maxLevel: 10, baseCost: 500 };
+}
+
+export function nationBuildings(nation) {
+  if (!nation) return [];
+  syncNation(nation);
+  return Object.values(nation.buildings).map(b => ({ ...b, def: nationBuildingDef(b.id) }));
+}
 export const WAR_PREP_MS = 24 * 60 * 60 * 1000;
 export const WAR_BATTLE_MS = 60 * 60 * 1000;
 
@@ -552,6 +594,7 @@ function syncNation(n) {
   n.memberRanks = n.memberRanks && typeof n.memberRanks === 'object' ? n.memberRanks : {};
   n.treasury = Math.max(0, Math.trunc(Number(n.treasury) || 0));
   n.taxRate = Math.max(0, Math.min(0.5, Number(n.taxRate) || 0));
+  n.buildings = n.buildings && typeof n.buildings === 'object' ? n.buildings : {};
   n.diplomacy = n.diplomacy && typeof n.diplomacy === 'object' ? n.diplomacy : {};
   n.war = n.war && typeof n.war === 'object' ? n.war : null;
   n.treasuryLedger = Array.isArray(n.treasuryLedger) ? n.treasuryLedger : [];
@@ -937,6 +980,7 @@ export function createNation(player, name, { joinMode = 'open', taxRate = 0 } = 
     taxRate: Math.max(0, Math.min(0.5, Number(taxRate) || 0)),
     treasury: 0,
     treasuryLedger: [],
+    buildings: {},
     diplomacy: {},
     war: null,
     createdAt: Date.now(),
@@ -955,6 +999,74 @@ export function setNationTax(player, rate) {
   n.taxRate = Math.max(0, Math.min(0.5, Number(rate) || 0));
   liveops.save();
   return { ok: true, taxRate: n.taxRate };
+}
+
+function canManageBuildings(n, pid) {
+  const rank = nationRankOf(n, pid);
+  return rank === 'leader' || rank === 'chancellor' || rank === 'officer';
+}
+
+/** xcountrybuild <id> <level> true（bi.java:12681/18223） */
+export function buildNationBuilding(player, id, level = 1) {
+  const n = nationOf(player);
+  if (!n) return { ok: false, reason: 'not_in_nation' };
+  syncNation(n);
+  if (!canManageBuildings(n, player.id)) return { ok: false, reason: 'no_permission' };
+  const bid = String(Math.trunc(Number(id) || 0));
+  if (!bid || bid === '0') return { ok: false, reason: 'bad_building' };
+  if (n.buildings[bid]) return upgradeNationBuilding(player, bid);
+  const def = nationBuildingDef(bid);
+  const lv = Math.max(1, Math.min(def.maxLevel, Math.trunc(Number(level) || 1)));
+  const cost = def.baseCost * lv;
+  if (n.treasury < cost) return { ok: false, reason: 'not_enough_treasury', cost, treasury: n.treasury };
+  n.treasury -= cost;
+  recordTreasury(n, { delta: -cost, reason: 'nation_build', actor: player.id, ref: bid });
+  n.buildings[bid] = { id: bid, level: lv, key: def.key, name: def.name, updatedAt: Date.now() };
+  liveops.audit({ actor: String(player.id), action: 'nation_build', pid: player.id, detail: { nationId: n.id, building: bid, level: lv, cost } });
+  liveops.save();
+  return { ok: true, building: { ...n.buildings[bid] }, cost, buildings: nationBuildings(n) };
+}
+
+/** xcountryupgrade <id> true（bi.java:12709/18327） */
+export function upgradeNationBuilding(player, id) {
+  const n = nationOf(player);
+  if (!n) return { ok: false, reason: 'not_in_nation' };
+  syncNation(n);
+  if (!canManageBuildings(n, player.id)) return { ok: false, reason: 'no_permission' };
+  const bid = String(Math.trunc(Number(id) || 0));
+  const b = n.buildings[bid];
+  if (!b) return { ok: false, reason: 'not_built' };
+  const def = nationBuildingDef(bid);
+  const next = Math.max(1, Math.trunc(Number(b.level) || 0)) + 1;
+  if (next > def.maxLevel) return { ok: false, reason: 'max_level', level: b.level, maxLevel: def.maxLevel };
+  const cost = def.baseCost * next;
+  if (n.treasury < cost) return { ok: false, reason: 'not_enough_treasury', cost, treasury: n.treasury };
+  n.treasury -= cost;
+  recordTreasury(n, { delta: -cost, reason: 'nation_upgrade', actor: player.id, ref: bid });
+  b.level = next;
+  b.updatedAt = Date.now();
+  liveops.audit({ actor: String(player.id), action: 'nation_upgrade', pid: player.id, detail: { nationId: n.id, building: bid, level: next, cost } });
+  liveops.save();
+  return { ok: true, building: { ...b }, cost, buildings: nationBuildings(n) };
+}
+
+/** xcountrybuilingremove <id>（bi.java:1382） */
+export function removeNationBuilding(player, id) {
+  const n = nationOf(player);
+  if (!n) return { ok: false, reason: 'not_in_nation' };
+  syncNation(n);
+  if (!canManageBuildings(n, player.id)) return { ok: false, reason: 'no_permission' };
+  const bid = String(Math.trunc(Number(id) || 0));
+  const b = n.buildings[bid];
+  if (!b) return { ok: false, reason: 'not_built' };
+  const def = nationBuildingDef(bid);
+  const refund = Math.max(0, Math.floor(def.baseCost * Math.max(0, Number(b.level) || 0) / 2));
+  delete n.buildings[bid];
+  n.treasury += refund;
+  recordTreasury(n, { delta: refund, reason: 'nation_building_remove', actor: player.id, ref: bid });
+  liveops.audit({ actor: String(player.id), action: 'nation_building_remove', pid: player.id, detail: { nationId: n.id, building: bid, refund } });
+  liveops.save();
+  return { ok: true, removed: bid, refund, buildings: nationBuildings(n) };
 }
 
 export function applyNation(player, nationId) {
