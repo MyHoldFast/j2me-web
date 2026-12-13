@@ -7,6 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as arena from '../src/arena.js';
 import { dispatchXCommand } from '../src/xcommands.js';
+import { accounts, handleMail, resolveArenaTid } from '../src/handlers.js';
 
 test('arena.tryMatch：两个已报名玩家配对成功并双双出队', () => {
   const a = `pairA-${Date.now()}`;
@@ -44,4 +45,16 @@ test('arena.opponentsOf：等级差 >10 的玩家不进比武列表', () => {
   ];
   const rows = arena.opponentsOf(players, '1', 20);
   assert.deepEqual(rows.map(r => r.id), [2]);
+});
+
+test('r35 tid 序号 → 真实 pid：按 r47 最近一次对手顺序反查', () => {
+  const un = `arenamap-${Date.now()}`;
+  const acc = accounts.findOrCreate(un, 'pw');
+  const me = accounts.createPlayer(acc.uid, `mapme${Date.now()}`).player;
+  const foe = accounts.createPlayer(acc.uid, `mapfoe${Date.now()}`).player;
+  accounts.updatePlayer(me.id, { level: 12 });
+  accounts.updatePlayer(foe.id, { level: 12 });
+  handleMail({ pid: String(me.id), r: '47' });
+  assert.equal(resolveArenaTid(String(me.id), 2), Number(foe.id), 'tid=2 → 列表第 1 个对手');
+  assert.equal(resolveArenaTid(String(me.id), Number(foe.id)), Number(foe.id), '直接带 pid 时原样返回');
 });

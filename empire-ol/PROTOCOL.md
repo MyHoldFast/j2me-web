@@ -1975,8 +1975,10 @@ matchOrderWithListing(buyer, seller, listing, order):
   （bi.java:5790）；r=47 响应 `ai.j` 解析为 `b` 窗（比武场列表）。
   - 「参战」确认（窗口 200）→ **`xapplymatch <opponentPid>`**（bi.java:11680）
     → 服务端入队 + `arena.tryMatch`，命中写 `pvpPending`。
-  - 「观战」确认（窗口 202）→ **`r=35&tid=<opponentPid>`**（bi.java:11698）
-    → 服务端以配对结果覆盖 tid 开 PvP。
+  - 「观战」确认（窗口 202）→ **`r=35&tid=<列表序号>`**（实机 tid=2，
+    不是 pid）；服务端用 r47 最近一次对手顺序反查真实 pid
+    （`resolveArenaTid`，含“返回”占位，试 n-1 / n-2），
+    pvpPending 存在时优先用配对结果。
   - 服务端 r=47 = `arena.opponentsOf`（等级差 ≤10）。
 
 - **r13 响应头 n4/n5/n6 = 三币种**（`ai.g.J/K/L`，ai.java:5109）：

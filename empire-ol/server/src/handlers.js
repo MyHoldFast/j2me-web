@@ -334,6 +334,7 @@ function teamInviteTargetOf(cmd, map, selfPid) {
   // 邀请者实体（请求列表靠 ai.g(邀请者) 显示名字），先投递即可。
   return m;
 }
+const arenaRows = new Map();      // pid -> 最近一次 r47 对手列表（按顺序）
 const pendingMaps = new Map();    // pid -> r=90 选中的目标地图（下一次 r13 生效）
 const chatCursor = new Map();     // pid -> 已下发过的聊天时间戳
 
@@ -2074,6 +2075,7 @@ export function handleMail(params = {}) {
   // 不是邮件列表；邮件走 r20 type=100。字段格式恰好同为 aq 行，复用 mailListResponse。
   const players = accounts.state.players || [];
   const foes = p ? arena.opponentsOf(players, p.id, 20) : [];
+  if (p) arenaRows.set(String(p.id), foes.map(f => Number(f.id)));
   if (foes.length) {
     return mailListResponse(foes.map(f => ({
       a: f.id, b: 0, c: f.name, e: f.level, f: 0, g: f.hp, h: f.atk, i: f.def,
@@ -3164,6 +3166,20 @@ export function handleSessionCheck(params = {}) {
 }
 
 // r=35 NPC 交互/战斗开始（ai.z(byte[],Vector) @4876）
+/**
+ * r=35 的 tid 语义：客户端「观战」确认发的是列表序号（实机 tid=2），
+ * 但某些入口会直接带 pid。优先 pid；否则按 r47 最近一次对手顺序反查。
+ * 列表行含“返回”占位，所以先试 n-1，再退回 n-2。
+ */
+export function resolveArenaTid(pid, tid) {
+  const n = Number(tid);
+  const snap = arenaRows.get(String(pid)) || [];
+  if (!snap.length || !n) return n;
+  if (snap.includes(n)) return n;
+  const cand = [n - 1, n - 2].find(i => i >= 0 && i < snap.length);
+  return cand == null ? n : snap[cand];
+}
+
 export function handleBattleStart(params = {}) {
   // ★ r=35&tid=-1：战斗结束后客户端状态 45（bi.y @ bi.java:10340）的收尾轮询
   //   （ai.b(-1,null) @ bi.java:10347）。原服这里回的是地图 tick，不是新的战斗开始包；
@@ -3207,7 +3223,14 @@ export function handleBattleStart(params = {}) {
   //   （心跳无法推 head=35，证据见 handleHeartbeat 顶部注释）。
   const pending = pvpPending.get(selfPid);
   let foeTid = tid;
-  if (pending && Date.now() - pending.at < 120_000) foeTid = Number(pending.opponentPid) || foeTid;
+  if (pending && Date.now() - pending.at < 120_000) {
+    foeTid = Number(pending.opponentPid) || foeTid;
+  } else {
+    foeTid = resolveArenaTid(selfPid, tid);
+  }
+  if (selfPid && Number(tid) > 0) {
+    console.log('[arena] r35', selfPid, 'tid', tid, '->', foeTid, 'snap', JSON.stringify(arenaRows.get(selfPid) || []));
+  }
   const opponent = accounts.findPlayer(foeTid);
   if (selfPid && String(foeTid) !== selfPid && selfAcc && opponent) {
     pvpPending.delete(selfPid);
