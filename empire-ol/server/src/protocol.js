@@ -202,6 +202,45 @@ export function heartbeatCommands(tick, chunks = []) {
 
 // 玩家实体（证据 ai.n(DataInputStream) @ ai.java:3366-3410）
 // 字段顺序严格按 readXXX 调用序列；这里给最小合法值
+/**
+ * 出战宠物 → ai.a(dis,true,true) 的 bv 实体（r13 bit2 的 bL）。
+ * 客户端 `bi.a(bv[]) @9966` 会把 bL 放到战斗槽 14/10（独立单位），
+ * 参与客户端本地 PvE。`aR` 是宠物饱食度：<=0 时 bv.f() 返回 false，
+ * 宠物不会进场（ab.java:158-166 的「Please use pet food」分支）。
+ */
+export function petBattleEntity(p = {}) {
+  const level = Math.max(1, Number(p.level) || 1);
+  const maxHp = Math.max(1, Number(p.maxHp) || 100);
+  const atk = Math.max(1, Number(p.atk) || 1);
+  const def = Math.max(0, Number(p.def) || 0);
+  // bv.c(2) 对宠物用属性算上限：5*O + 3*N + 100 + 20*(level-1)。
+  // 反推一个 N/O 让客户端的 maxHp 接近服务端宠物 maxHp。
+  const core = Math.max(1, Math.round((maxHp - 100 - 20 * (level - 1)) / 8));
+  const maxMp = Math.max(0, Number(p.maxMp) || 0);
+  const mcore = Math.max(0, Math.round((maxMp - 40 - 5 * (level - 1)) / 8));
+  const defId = Number(p.defId) || 1;
+  return bvDetailEntity({
+      ...p,
+      id: defId,
+      name: p.name || 'Pet',
+      bzLow: defId & 0xff, bzHigh: (defId >> 8) & 0xff,
+      aI: 1, level, aJ: '',
+      W: Number(p.exp) || 0, X: level * 100,
+      as: 0, aK: 0, j: 0,
+      b: atk, k: def, l: Math.max(1, Number(p.speed) || 100),
+      N: core || atk, O: core || def, P: core || def,
+      Q: mcore || 1, R: mcore || 1, S: mcore || 1,
+      aL: 0, aM: 0, aN: 0, aO: 0, aP: 0, aQ: 0,
+      aT: 0, aU: 0, aV: 0, aZ: 0, aY: 0, aX: 0, aW: 0,
+      c: 0, e: 0, g: 0, d: 0, f: 0, h: 0,
+      al: '', am: '', an: '',
+      aR: 100, aS: 0,
+      U: Math.max(1, Math.min(maxHp, Number(p.hp) || maxHp)),
+      V: Math.max(0, Math.min(maxMp, Number(p.mp) || maxMp)),
+      aq0: 0, aq1: 0, aq2: 0, aq3: 0,
+  });
+}
+
 export function playerEntity(opts = {}) {
   const parts = [];
   parts.push(i32(opts.id ?? 1));            // bk = player id
@@ -237,9 +276,9 @@ export function playerEntity(opts = {}) {
   parts.push(u8(0), u8(0), u8(0));          // 3 个未使用 readByte
   parts.push(i32(0), i32(0));               // aB, aG
   parts.push(utf(opts.name ?? 'Player'));   // aH = name
-  // bL = ai.a(dis, true, true) @ ai.java:3632：readInt()<=0 时返回 null
-  // 给 0 表示该玩家无 skins 数据，客户端 bL=null，不会崩
-  parts.push(i32(0));
+  // bL = ai.a(dis, true, true) @ ai.java:3632：readInt()<=0 时返回 null。
+  // 有出战宠物时下发完整宠物 bv，客户端会把它放到战斗槽 14/10（独立单位）。
+  parts.push(opts.pet ? petBattleEntity(opts.pet) : i32(0));
   return Buffer.concat(parts);
 }
 

@@ -879,6 +879,8 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
         str: pc.str ?? acc.str ?? 10, vit: pc.vit ?? acc.vit ?? 10,
         intel: pc.intel ?? acc.intel ?? 10,
         wis: pc.wis ?? acc.wis ?? 10, agi: pc.agi ?? acc.agi ?? 10,
+        // 出战宠物：r13 bit2 的 bL，客户端会把它放到战斗槽 14/10（独立单位）。
+        pet: pets.activeOf(acc),
       });
     }
     case 'questflags': {

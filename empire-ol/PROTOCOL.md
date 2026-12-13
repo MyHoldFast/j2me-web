@@ -1889,8 +1889,13 @@ matchOrderWithListing(buyer, seller, listing, order):
 - `combine(...)`：主宠保留、副宠移除；按副宠 25% HP / 20% MP/攻/防 /
   10% 速度加算，记录 `pet.fusion.slots`（含每点加成，便于拆解扣回）。
 - `removeFusion(petId, slot)`：扣回该位加成，slot 1..3。
-- 出战宠物助战：`combatBonus` 给 `fighterOf` 加 HP/MP/攻/防/速度，
-  只影响服务端权威战斗（PvP / 服务端 PvE）；客户端本地 PvE 仍是客户端模拟。
+- **出战宠物是独立战斗单位**：r13 bit2 的玩家实体 `ai.n` 末尾有嵌套
+  `bL = ai.a(dis,true,true)`；客户端 `bi.a(bv[]) @9966` 把存活宠物放到战斗槽
+  14（有怪物时 10），玩家在下一槽，怪物再 +2。宠物实体必须是完整 bv
+  （`petBattleEntity`），`aR`（饱食度）> 0 时 `bv.f()` 才让它进场。
+  以前这里发 `i32(0)`，客户端 `ai.g.bL=null`，所以宠物永远不参战。
+- 服务端 PvP 仍额外用 `combatBonus` 给 `fighterOf` 加属性（服务端权威战斗的
+  pet 助战近似）；客户端本地 PvE 由上面的独立 bL 单位实际出手。
 - `xcombinepet` 参数里的 id 可能不是数字（`pet_xxx`），不能先 parseInt。
 - 融合结果写回角色时，心跳持久化补上 `pets/activePetId`（以前会丢）。
 
