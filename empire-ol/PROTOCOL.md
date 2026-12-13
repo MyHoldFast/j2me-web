@@ -2029,6 +2029,17 @@ matchOrderWithListing(buyer, seller, listing, order):
   `u8 槽位 + bzRecord`（ai.a(dis,false) @ ai.java:3511 先读槽位）。
   固定写 0 会让宠物技能窗永远为空；漏槽位字节会让 r13 整段错位。
   模板默认技能由 `pets.skillsOf` 提供。
+- **宠物技能字段（客户端自动 AI 实际读的）**：
+  - `bz.c`：1 被动 / 2 自动释放 / 3 主动。`cr.b(bv)` 的宠物分支
+    （cr.java:904）只收 `c == 3`，其它值直接退回普攻。
+  - `bz.n`：释放目标。`cr.e`（cr.java:2170）十位 1 = 敌方、
+    2 = 己方；个位 1 = 单体、2/3/4 = 列/组、5 = 全体、6/7 = 相邻。
+    敌方单体 = **11**（21 会把技能打到自己/队友）。
+  - `bz.q`/`bz.r`：效果类型/数值；`q=60` = 技能攻击力，
+    `cr` 的伤害公式用 `bv.c(49) + bz.a()` 叠加。
+  - `bz.l`：攻击类型（1 近战 / 2 远程 / 3 魔法），
+    由 `bz.c()` 归一化后决定物理/魔法减伤。
+  - `bz.p`：MP 消耗；`cr.b(ce)` 在 `bv.V < bz.p` 时拒绝释放。
 
 ## 三十三、宠物融合与出战加成（r=44 / xcombinepet / xdeletecombinepet）
 
