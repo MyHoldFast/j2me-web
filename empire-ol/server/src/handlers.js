@@ -1277,15 +1277,26 @@ export function petSkillRows(pet) {
     const def = skills.skillDef(s.id);
     if (!def) return null;
     return {
-      // bz.c：1=被动 2=自动释放 3=主动（ai.c(bv) 只收 c==3；
-      // 宠物技能走自动释放，用 2）。
+      // bz.c：1=被动 2=自动释放 3=主动。宠物自动 AI（cr.b(bv) 的
+      // bx.bP 分支）只认 c==3；c==2 会被跳过退回普攻，所以必须发 3。
       a: def.id, d: def.name, e: def.kind,
-      b: def.attackType, c: 2,
-      // bz.p 是 MP 消耗（ai.a(bv,byte) 比较 bv.V < bz.p），不是 maxLevel。
-      o: 0, p: def.useMP,
-      f: def.power1, g: def.powerValue1, h: def.power2, i: def.powerValue2,
-      j: def.crit, k: 0, l: 0, m: 0, n: 0, q: 0, r: 0, s: 0, t: 0,
-      u: Number(s.level) || 1, v: 0,
+      b: Number(s.level) || 1, c: 3,
+      // bz.p = MP 消耗（cr.b(ce) 比较 bv.V < bz2.p 就不放技能）。
+      o: Number(def.cost) || 0, p: def.useMP,
+      // bz.l = 攻击类型（bz.c() 取 l<5 的值）：1 近战 / 2 远程 / 3 魔法。
+      l: def.attackType,
+      // bz.n = 释放目标：11 = 敌方单体。
+      // cr.e：十位 1 = 敌方（同侧目标会返回 -5），个位 1 = 单个目标；
+      // 21 是「己方单体」（会把技能打到自己/队友身上），
+      // 10 则是「敌方一列」（cr.a 把 10..19 展开成 5 个单位）。
+      m: 0, n: 11,
+      // bz.q=60「技能攻击力」+ bz.r=值：cr 伤害公式
+      // （a(byte68)）用 `bv.c(49) + bz.a()` 叠加，bz.a() 只在 q==60 时取 r。
+      q: 60, r: def.powerValue1,
+      t: 0, u: 0,
+      // f..k 是 byte 字段（词条），当前宠物技能不使用。
+      f: 0, g: 0, h: 0, i: 0, j: def.crit, k: 0,
+      s: 0, v: 0,
       w: i, x: def.reqLevel ?? 1, y: 0, z: def.useMP,
     };
   }).filter(Boolean);
