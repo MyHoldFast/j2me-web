@@ -554,26 +554,39 @@ export const NATION_OFFICER_ROLES = Object.freeze(['chancellor', 'general', 'off
  * 这里的 id 直接使用客户端建筑类型字节；未列出的 id 按通用建筑处理。
  */
 export const NATION_BUILDINGS = Object.freeze({
-  1: { key: 'palace', name: '王宫', maxLevel: 10, baseCost: 1000 },
-  2: { key: 'house', name: '民居', maxLevel: 10, baseCost: 500 },
-  3: { key: 'weapon', name: '武器店', maxLevel: 10, baseCost: 800 },
-  4: { key: 'armor', name: '防具店', maxLevel: 10, baseCost: 800 },
-  5: { key: 'item', name: '道具店', maxLevel: 10, baseCost: 800 },
-  6: { key: 'pet', name: '宠物训练所', maxLevel: 10, baseCost: 900 },
-  7: { key: 'warrior', name: '战士训练所', maxLevel: 10, baseCost: 900 },
-  8: { key: 'knight', name: '骑士训练所', maxLevel: 10, baseCost: 900 },
-  9: { key: 'magic', name: '魔法研究所', maxLevel: 10, baseCost: 1200, research: true },
-  10: { key: 'hunter', name: '猎人训练所', maxLevel: 10, baseCost: 900 },
-  11: { key: 'altar', name: '祭坛', maxLevel: 10, baseCost: 1000 },
-  12: { key: 'shaman', name: '萨满训练所', maxLevel: 10, baseCost: 900 },
-  13: { key: 'hotel', name: '旅馆', maxLevel: 10, baseCost: 600 },
-  14: { key: 'timber', name: '伐木场', maxLevel: 10, baseCost: 500 },
-  15: { key: 'stone', name: '石料厂', maxLevel: 10, baseCost: 500 },
-  16: { key: 'iron', name: '铁矿厂', maxLevel: 10, baseCost: 500 },
-  17: { key: 'barracks', name: '军营', maxLevel: 10, baseCost: 1000 },
-  18: { key: 'mercenary', name: '雇佣兵', maxLevel: 10, baseCost: 1000 },
-  19: { key: 'alchemy', name: '炼金术士', maxLevel: 10, baseCost: 1000 },
+  // 键 = 客户端 ck.r[] 的建筑类型字节（不是服务端自增 id）。
+  // ck.java:556-557: r={51,52,53,54,55,56,57,58,59,60,62,64,65,66,68,70,72}
+  51: { key: 'palace', name: '王宫', maxLevel: 10, baseCost: 1000 },
+  52: { key: 'house', name: '民居', maxLevel: 10, baseCost: 500 },
+  53: { key: 'weapon', name: '武器店', maxLevel: 10, baseCost: 800 },
+  54: { key: 'armor', name: '防具店', maxLevel: 10, baseCost: 800 },
+  55: { key: 'item', name: '道具店', maxLevel: 10, baseCost: 800 },
+  56: { key: 'pet', name: '宠物训练所', maxLevel: 10, baseCost: 900 },
+  57: { key: 'warrior', name: '战士训练所', maxLevel: 10, baseCost: 900 },
+  58: { key: 'knight', name: '骑士训练所', maxLevel: 10, baseCost: 900 },
+  59: { key: 'magic', name: '魔法研究所', maxLevel: 10, baseCost: 1200, research: true },
+  60: { key: 'hunter', name: '猎人训练所', maxLevel: 10, baseCost: 900 },
+  62: { key: 'shaman', name: '萨满训练所', maxLevel: 10, baseCost: 900 },
+  64: { key: 'timber', name: '伐木场', maxLevel: 10, baseCost: 500 },
+  65: { key: 'stone', name: '石料厂', maxLevel: 10, baseCost: 500 },
+  66: { key: 'iron', name: '铁矿厂', maxLevel: 10, baseCost: 500 },
+  68: { key: 'barracks', name: '军营', maxLevel: 10, baseCost: 1000 },
+  70: { key: 'alchemy', name: '炼金术士', maxLevel: 10, baseCost: 1000 },
+  72: { key: 'altar', name: '祭坛', maxLevel: 10, baseCost: 1000, research: true },
 });
+
+// 客户端建筑窗只显示前 15 个槽位（ck.java:558 s=15）；类型顺序必须与 ck.r[] 一致。
+export const BUILDING_SLOTS = Object.freeze([51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 62, 64, 65, 66, 68, 70, 72]);
+
+export function buildingTypeOfSlot(slot) {
+  const i = Math.trunc(Number(slot) || 0);
+  return BUILDING_SLOTS[i] || 0;
+}
+
+export function buildingSlotOfType(type) {
+  const i = BUILDING_SLOTS.indexOf(Math.trunc(Number(type) || 0));
+  return i < 0 ? -1 : i;
+}
 
 export function nationBuildingDef(id) {
   const key = String(Math.trunc(Number(id) || 0));
@@ -583,7 +596,35 @@ export function nationBuildingDef(id) {
 export function nationBuildings(nation) {
   if (!nation) return [];
   syncNation(nation);
-  return Object.values(nation.buildings).map(b => ({ ...b, def: nationBuildingDef(b.id) }));
+  return Object.values(nation.buildings).map(b => ({
+    ...b,
+    slot: buildingSlotOfType(b.id),
+    def: nationBuildingDef(b.id),
+  }));
+}
+
+/**
+ * 客户端 r=83&type=2 的 M[]：每行 [type, nextLevel, gold, silver, copper,
+ * iron, wood, stone, timeSeconds, reqType, reqLevel]（ai.java:3715）。
+ * 客户端 ck.c(type, level) 直接按前两项查表显示升级需求。
+ */
+export function buildingRequirements(nation) {
+  if (!nation) return [];
+  syncNation(nation);
+  return BUILDING_SLOTS.map((type, slot) => {
+    const def = nationBuildingDef(type);
+    const level = Math.max(0, Math.trunc(Number(nation.buildings[type]?.level) || 0)) + 1;
+    const cost = def.baseCost * Math.max(1, level);
+    return {
+      slot, type, level,
+      gold: Math.floor(cost / 10000),
+      silver: Math.floor((cost % 10000) / 100),
+      copper: cost % 100,
+      iron: 0, wood: 0, stone: 0,
+      time: 60 * Math.max(1, level),
+      reqType: 0, reqLevel: 0,
+    };
+  });
 }
 export const WAR_PREP_MS = 24 * 60 * 60 * 1000;
 export const WAR_BATTLE_MS = 60 * 60 * 1000;
@@ -1006,34 +1047,48 @@ function canManageBuildings(n, pid) {
   return rank === 'leader' || rank === 'chancellor' || rank === 'officer';
 }
 
-/** xcountrybuild <id> <level> true（bi.java:12681/18223） */
-export function buildNationBuilding(player, id, level = 1) {
+function resolveBuildingType(id, slot) {
+  const n = Math.trunc(Number(id) || 0);
+  if (NATION_BUILDINGS[n]) return n;
+  if (slot != null) {
+    const t = buildingTypeOfSlot(slot);
+    if (t) return t;
+  }
+  // 兼容旧调用：0..16 当槽位，映射到 ck.r[] 的建筑类型
+  if (n >= 0 && n < BUILDING_SLOTS.length) return BUILDING_SLOTS[n];
+  return 0;
+}
+
+/** xcountrybuild <slot> <type> true（bi.java:12681/18223） */
+export function buildNationBuilding(player, id, level = 1, { slot = null } = {}) {
   const n = nationOf(player);
   if (!n) return { ok: false, reason: 'not_in_nation' };
   syncNation(n);
   if (!canManageBuildings(n, player.id)) return { ok: false, reason: 'no_permission' };
-  const bid = String(Math.trunc(Number(id) || 0));
-  if (!bid || bid === '0') return { ok: false, reason: 'bad_building' };
-  if (n.buildings[bid]) return upgradeNationBuilding(player, bid);
+  const type = resolveBuildingType(id, slot);
+  const bid = String(type);
+  if (!type) return { ok: false, reason: 'bad_building' };
+  if (n.buildings[bid]) return upgradeNationBuilding(player, type);
   const def = nationBuildingDef(bid);
   const lv = Math.max(1, Math.min(def.maxLevel, Math.trunc(Number(level) || 1)));
   const cost = def.baseCost * lv;
   if (n.treasury < cost) return { ok: false, reason: 'not_enough_treasury', cost, treasury: n.treasury };
   n.treasury -= cost;
   recordTreasury(n, { delta: -cost, reason: 'nation_build', actor: player.id, ref: bid });
-  n.buildings[bid] = { id: bid, level: lv, key: def.key, name: def.name, updatedAt: Date.now() };
+  n.buildings[bid] = { id: bid, slot: buildingSlotOfType(type), level: lv, key: def.key, name: def.name, updatedAt: Date.now() };
   liveops.audit({ actor: String(player.id), action: 'nation_build', pid: player.id, detail: { nationId: n.id, building: bid, level: lv, cost } });
   liveops.save();
   return { ok: true, building: { ...n.buildings[bid] }, cost, buildings: nationBuildings(n) };
 }
 
-/** xcountryupgrade <id> true（bi.java:12709/18327） */
-export function upgradeNationBuilding(player, id) {
+/** xcountryupgrade <slot> true（bi.java:12709/18327） */
+export function upgradeNationBuilding(player, id, { slot = null } = {}) {
   const n = nationOf(player);
   if (!n) return { ok: false, reason: 'not_in_nation' };
   syncNation(n);
   if (!canManageBuildings(n, player.id)) return { ok: false, reason: 'no_permission' };
-  const bid = String(Math.trunc(Number(id) || 0));
+  const type = resolveBuildingType(id, slot);
+  const bid = String(type);
   const b = n.buildings[bid];
   if (!b) return { ok: false, reason: 'not_built' };
   const def = nationBuildingDef(bid);
@@ -1050,13 +1105,14 @@ export function upgradeNationBuilding(player, id) {
   return { ok: true, building: { ...b }, cost, buildings: nationBuildings(n) };
 }
 
-/** xcountrybuilingremove <id>（bi.java:1382） */
-export function removeNationBuilding(player, id) {
+/** xcountrybuilingremove <slot>（bi.java:1382） */
+export function removeNationBuilding(player, id, { slot = null } = {}) {
   const n = nationOf(player);
   if (!n) return { ok: false, reason: 'not_in_nation' };
   syncNation(n);
   if (!canManageBuildings(n, player.id)) return { ok: false, reason: 'no_permission' };
-  const bid = String(Math.trunc(Number(id) || 0));
+  const type = resolveBuildingType(id, slot);
+  const bid = String(type);
   const b = n.buildings[bid];
   if (!b) return { ok: false, reason: 'not_built' };
   const def = nationBuildingDef(bid);

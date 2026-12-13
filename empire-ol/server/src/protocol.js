@@ -1388,6 +1388,44 @@ export function nationTextResponse(lines = [], mode = 3) {
   return Buffer.concat(parts);
 }
 
+/**
+ * r=83&type=2 国家建筑列表（ai.a(byte[],bf) @ ai.java:4918 → case 2 →
+ * ai.a(DataInputStream,bf) @ ai.java:3715）。
+ *
+ * [83][u8 mode=2][i16 status]
+ * [u8 L count] × [u8 slot][u8 type][u8 level][i32 remainingSeconds]
+ * [u8 M count] × [u8 type][u8 level][i16 gold][i16 silver][i32 copper]
+ *                [i16 iron][i16 wood][i16 stone][i32 timeSeconds]
+ *                [u8 reqType][u8 reqLevel]
+ *
+ * 客户端 ck.java:556-558 的建筑槽位顺序：
+ *   51 王宫 52 民居 53 武器店 54 防具店 55 道具店 56 宠物训练所
+ *   57 战士训练所 58 骑士训练所 59 魔法研究所/技能所 60 猎人训练所
+ *   62 萨满训练所 64 伐木场 65 石料厂 66 铁矿厂 68 军营 70 炼金术士 72 祭坛
+ */
+export function nationBuildingResponse(buildings = [], requirements = []) {
+  const parts = [u8(83), u8(2), i16(0)];
+  const bs = buildings.slice(0, 255);
+  parts.push(u8(bs.length));
+  for (const b of bs) {
+    parts.push(
+      u8(b.slot ?? 0), u8(b.type ?? b.id ?? 0), u8(b.level ?? 0),
+      i32(b.remaining ?? 0),
+    );
+  }
+  const ms = requirements.slice(0, 255);
+  parts.push(u8(ms.length));
+  for (const r of ms) {
+    parts.push(
+      u8(r.type ?? 0), u8(r.level ?? 0),
+      i16(r.gold ?? 0), i16(r.silver ?? 0), i32(r.copper ?? 0),
+      i16(r.iron ?? 0), i16(r.wood ?? 0), i16(r.stone ?? 0),
+      i32(r.time ?? 0), u8(r.reqType ?? 0), u8(r.reqLevel ?? 0),
+    );
+  }
+  return Buffer.concat(parts);
+}
+
 // ── r=84 国家成员/申请列表（ai.a(byte[],Vector,int[]) @ ai.java:5002）──
 // [u8 84][i16 status][i16 n] + 每条 a(i32) b(UTF) i(i32) e(i32) f(i32) g(i32)
 //   + n2(u8) by2(u8) B(i32) C(i32) z(i32) A(i32)

@@ -632,11 +632,18 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
   `social.buildNationBuilding/upgradeNationBuilding/removeNationBuilding`，
   `xcommands.js` 已接；`test/nation-building.test.js` 3 项通过。
   `/api/guilds/research` 不再作为玩家入口。
+- **r=83 type=2 建筑列表已实现**：`nationBuildingResponse` 按
+  `ai.a(DataInputStream,bf)` @ ai.java:3715 编码
+  `L[]`（槽位/类型/等级/剩余秒）和 `M[]`（类型/下一级/金银铜/铁木石/时间/
+  前置建筑）；`handleNationText` 按 `type` 分派 1=总览 / 2=建筑 / 3=国家文本。
+  客户端 `ck` 建筑窗现在能拿到建造/升级/拆除后的状态。
+  `test/nation-building.test.js` 增加 r83 列表逐字节对拍（共 4 项）。
 
 ### 6. 验证
 
-- server：**619 单测（618 通过 + 1 条 PG 按需跳过）**，新增
-  `test/nation-building.test.js`（3 项：国家建筑建造/升级/拆除、权限、国库/上限）、
+- server：**620 单测（619 通过 + 1 条 PG 按需跳过）**，新增
+  `test/nation-building.test.js`（4 项：国家建筑建造/升级/拆除、r83 列表逐字节、
+  权限、国库/上限）、
   `protocol.test.js` 的造型三组断言，新增
   `test/push-notify.test.js`（9 项：定向隔离/一次性/TTL/打包流/attr 白名单/
   邮件弹窗闭环/拍卖与公会事件）、`test/npc-menu.test.js`（7 项：ba 逐字节对拍、
