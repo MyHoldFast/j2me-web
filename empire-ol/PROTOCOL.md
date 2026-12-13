@@ -1772,3 +1772,36 @@ Web 客户端必须重新登录，WS 网关也没法用 token 短路鉴权。
 
 `EMPIRE_RECONNECT_JSON=1` 强制走 JSON 后端（指向不可达 PG），PG 与 JSON 两种
 后端都验过。`cd server && npm run verify:reconnect`。
+
+
+## 三十一、求购单（Acquisition Agent）自动撮合
+
+### 31.1 协议侧事实
+
+- 发布求购仍是 `r=92&type=2&sl=<19B hex>`：`sl` 的三币种字段是**总价**
+  （`bi.java:2870` → `ai.a(byte,short,int,int,int,int) @ ai.java:1264`）。
+- 求购列表走 r=95 kind=1；行 `a` 是求购单 id，撤销走 r=94 op=4。
+- 原版客户端没有「部分成交」的 UI；服务端也不应擅自拆单。
+
+### 31.2 服务端撮合规则（auction.placeOrder / sell）
+
+```
+matchOrderWithListing(buyer, seller, listing, order):
+  条件：fixed 挂单、status=open、defId/count 相同、escrow >= listing.price、
+        不是卖家自己的求购单
+  成交：settleProceeds(seller, listing.price)（5% 税）
+        addItem(buyer, defId, count)
+        refund = escrow - price → grantGold(buyer, refund)
+        listing.status=sold / order.status=filled
+        双方 persist（买家可能离线）
+```
+
+- 上架时：`sell(...)` 查最早的匹配求购单；
+- 发布求购时：`placeOrder(...)` 查最早的匹配 fixed 挂单；
+- 两个方向都只在**同物品、同数量**时成立，避免没有客户端依据的拆单。
+
+### 31.3 测试
+
+`test/auction-order-match.test.js`（4 项）：先求购→上架成交并退差价、
+先挂单→求购成交、价格/数量不匹配不成交、不能撮合自己的挂单；并断言
+买卖双方都被 persister 标记落库。
