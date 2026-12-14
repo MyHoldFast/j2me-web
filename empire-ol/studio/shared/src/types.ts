@@ -61,6 +61,9 @@ export interface TileGroup {
   desc?: string;
   /** false = 不可走（水/墙等） */
   walk?: boolean;
+  /** 创作台预览：从 server/assets 或 /m/6k 取真实 24×24 瓦片图集。 */
+  preview?: { file?: string; tile?: number; cols?: number; rows?: number };
+  [key: string]: unknown;
 }
 
 /** r13 bit13 的 ba 物件：NPC 与静态装饰/交互物。 */
@@ -174,6 +177,8 @@ export interface EquipmentItem {
   gy?: number;
   face?: number;
   bM?: number;
+  /** P3：时装/换装部件编码 8 bit；写进 bz 高字节。0 = 不换装。 */
+  partCode?: number;
   [key: string]: unknown;
 }
 
@@ -255,6 +260,8 @@ export interface PropCatalogEntry {
   kind: string;
   desc: string;
   files: string[];
+  /** 还没有切成单帧/合成好的图集：编辑器不放置，也不直接拿整张 sheet 当精灵。 */
+  unsupported?: string;
 }
 
 export interface FramesManifest {
@@ -264,6 +271,8 @@ export interface FramesManifest {
     count: number;
     frames: Array<{ name: string; url: string }>;
   }>;
+  /** APK 里抽出的音频（ogg/mp3/wav），由 /studio/assets/frames/audio/ 提供。 */
+  audio: Array<{ name: string; url: string }>;
 }
 
 export interface AssetListing {

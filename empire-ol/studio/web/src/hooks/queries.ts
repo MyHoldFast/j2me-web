@@ -11,10 +11,36 @@ export function useStateQuery() {
   });
 }
 
+export function useStatusQuery() {
+  return useQuery({
+    queryKey: ['studio', 'status'],
+    queryFn: api.status,
+    staleTime: 5_000,
+    refetchInterval: 15_000,
+    retry: 0,
+  });
+}
+
+export function useActivityQuery() {
+  return useQuery({
+    queryKey: ['studio', 'activity'],
+    queryFn: api.activity,
+    staleTime: 10_000,
+  });
+}
+
 export function useMetaQuery() {
   return useQuery({
     queryKey: ['studio', 'meta'],
     queryFn: api.meta,
+    staleTime: Infinity,
+  });
+}
+
+export function useLevelCurveQuery() {
+  return useQuery({
+    queryKey: ['studio', 'level-curve'],
+    queryFn: api.levelCurve,
     staleTime: Infinity,
   });
 }
@@ -44,9 +70,15 @@ export function useValidateMutation() {
 export function useSaveMutation() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (state: WorldV2) => api.save(state),
+    mutationFn: (input: WorldV2 | { state: WorldV2; baseEtag?: string | null }) =>
+      'catalogs' in input && 'maps' in input
+        ? api.save(input as WorldV2)
+        : api.save((input as { state: WorldV2 }).state, (input as { baseEtag?: string | null }).baseEtag),
     onSuccess: r => {
-      if (r.saved) void qc.invalidateQueries({ queryKey: ['studio', 'state'] });
+      if (r.saved) {
+        void qc.invalidateQueries({ queryKey: ['studio', 'state'] });
+        void qc.invalidateQueries({ queryKey: ['studio', 'status'] });
+      }
     },
   });
 }
@@ -89,6 +121,28 @@ export function useResourcesQuery() {
   });
 }
 
+export function useResourceEntriesQuery(
+  packId: string | null,
+  p: { category?: string; q?: string; offset?: number; limit?: number },
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['studio', 'resources', packId, p.category ?? 'all', p.q ?? '', p.offset ?? 0, p.limit ?? 200],
+    queryFn: () => api.resourceEntries(packId!, p),
+    enabled: enabled && !!packId,
+    staleTime: 30_000,
+    placeholderData: prev => prev,
+  });
+}
+
+export function useRevisionsQuery() {
+  return useQuery({
+    queryKey: ['studio', 'revisions'],
+    queryFn: api.revisions,
+    staleTime: 15_000,
+  });
+}
+
 export function useImportResourcesMutation() {
   const qc = useQueryClient();
   return useMutation({
@@ -121,9 +175,131 @@ export function useReusePropMutation() {
   });
 }
 
+export function useSlicePropMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { pngBase64: string; name: string; desc?: string }) => api.sliceProp(body),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['studio', 'meta'] }); },
+  });
+}
+
 export function useReuseTileMutation() {
   return useMutation({
     mutationFn: ({ packId, file, tileId }: { packId: string; file: string; tileId: number }) =>
       api.reuseResourceTile(packId, file, tileId),
+  });
+}
+
+// ── 美术创作台 ──
+
+export function useArtRegistryQuery() {
+  return useQuery({
+    queryKey: ['studio', 'art', 'registry'],
+    queryFn: api.artRegistry,
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useArtTemplateQuery(id: string | undefined) {
+  return useQuery({
+    queryKey: ['studio', 'art', 'template', id],
+    queryFn: () => api.artTemplate(id!),
+    enabled: !!id,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useArtDraftsQuery() {
+  return useQuery({
+    queryKey: ['studio', 'art', 'drafts'],
+    queryFn: api.artDrafts,
+    staleTime: 10_000,
+  });
+}
+
+export function useArtActorMetaQuery(
+  p: { model: number; gender: 0 | 1; partCode: number; frame: number },
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['studio', 'art', 'actor', p.model, p.gender, p.partCode, p.frame],
+    queryFn: () => api.artActorMeta(p),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+export function useArtPartsQuery(model: number, gender: 0 | 1) {
+  return useQuery({
+    queryKey: ['studio', 'art', 'parts', model, gender],
+    queryFn: () => api.artParts(model, gender),
+    staleTime: 60_000,
+  });
+}
+
+export function useArtPlayerBasesQuery() {
+  return useQuery({
+    queryKey: ['studio', 'art', 'player', 'bases'],
+    queryFn: api.artPlayerBases,
+    staleTime: Infinity,
+  });
+}
+
+export function useArtDescMetaQuery(
+  p: { desc: number; face?: number; partCode: number; frame: number },
+) {
+  return useQuery({
+    queryKey: ['studio', 'art', 'desc', p.desc, p.face, p.partCode, p.frame],
+    queryFn: () => api.artDescMeta(p),
+    staleTime: 60_000,
+  });
+}
+
+export function useArtSaveDraftMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Parameters<typeof api.artSaveDraft>[0]) => api.artSaveDraft(body),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['studio', 'art', 'drafts'] }); },
+  });
+}
+
+export function useArtDeleteDraftMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.artDeleteDraft(id),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['studio', 'art', 'drafts'] }); },
+  });
+}
+
+export function useArtLintMutation() {
+  return useMutation({
+    mutationFn: ({ templateId, indicesBase64 }: { templateId: string; indicesBase64: string }) =>
+      api.artLint(templateId, indicesBase64),
+  });
+}
+
+export function useArtJarStatusQuery() {
+  return useQuery({
+    queryKey: ['studio', 'art', 'jar'],
+    queryFn: api.artJarStatus,
+    staleTime: 10_000,
+  });
+}
+
+export function useArtJarBuildMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) => api.artJarBuild(ids),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['studio', 'art', 'jar'] }); },
+  });
+}
+
+export function useArtJarActivateMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => api.artJarActivate(name),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['studio', 'art', 'jar'] }); },
   });
 }

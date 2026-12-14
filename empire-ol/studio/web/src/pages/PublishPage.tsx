@@ -1,16 +1,17 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  App, Alert, Button, Divider, InputNumber, List, Select, Space, Tag,
+  App, Alert, Button, Checkbox, Divider, Input, InputNumber, List, Select, Space, Table, Tag,
 } from 'antd';
 import {
   CloudUploadOutlined, DownloadOutlined, PlayCircleOutlined, ReloadOutlined,
   SaveOutlined, UndoOutlined,
 } from '@ant-design/icons';
+import { useQueryClient } from '@tanstack/react-query';
 import type { PreviewR13, PreviewR90, TestRunResult, ValidationResult, WorldV2 } from '@empire/studio-shared';
 import { Panel } from '@/components/Panel';
 import { InlineHint } from '@/components/cells';
-import { useSaveMutation, useStateQuery, useValidateMutation } from '@/hooks/queries';
-import { api, ApiError } from '@/api/client';
+import { useSaveMutation, useStateQuery, useStatusQuery, useValidateMutation } from '@/hooks/queries';
+import { api, ApiError, studioAuthor } from '@/api/client';
 import { useMapList, useWorldStore } from '@/store/worldStore';
 
 function IssueList({ result }: { result: ValidationResult }) {
@@ -34,12 +35,16 @@ export function PublishPage() {
   const { message, modal } = App.useApp();
   const world = useWorldStore(s => s.world);
   const dirty = useWorldStore(s => s.dirty);
+  const baseEtag = useWorldStore(s => s.baseEtag);
   const markSaved = useWorldStore(s => s.markSaved);
+  const markConflict = useWorldStore(s => s.markConflict);
   const replaceWorld = useWorldStore(s => s.replaceWorld);
   const maps = useMapList();
   const { data: stateData, refetch } = useStateQuery();
+  const statusQuery = useStatusQuery();
   const validate = useValidateMutation();
   const save = useSaveMutation();
+  const qc = useQueryClient();
 
   const [validation, setValidation] = useState<ValidationResult | null>(null);
   const [saving, setSaving] = useState(false);
@@ -49,6 +54,38 @@ export function PublishPage() {
   const [preview, setPreview] = useState<PreviewR13 | PreviewR90 | null>(null);
   const [previewMap, setPreviewMap] = useState<number>(maps[0]?.id ?? 1);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  type RevMeta = { id: string; version: number; author: string; note: string; createdAt: string; bytes: number; sha256: string };
+  type Gate = {
+    ok?: boolean;
+    reload?: { ok: boolean; url?: string; error?: string };
+    golden?: {
+      before?: { ok: boolean; skipped?: boolean; error?: string };
+      after?: { ok: boolean; skipped?: boolean; error?: string };
+      byteIdentical?: boolean;
+    };
+  };
+  const [revs, setRevs] = useState<RevMeta[]>([]);
+  const [activeRev, setActiveRev] = useState<{ id: string; activatedAt: string } | null>(null);
+  const [publishNote, setPublishNote] = useState('');
+  const [author, setAuthor] = useState(() => studioAuthor());
+  // 生产默认严格门禁：reload/冒烟失败就不签发 revision，自动回滚 world.json。
+  const [strict, setStrict] = useState(true);
+  const [publishing, setPublishing] = useState(false);
+  const [gate, setGate] = useState<Gate | null>(null);
+  const [diff, setDiff] = useState<Array<{ path: string; kind: string; before?: unknown; after?: unknown }>>([]);
+
+  const loadRevisions = async () => {
+    try {
+      const r = await api.revisions();
+      setRevs(r.revisions);
+      setActiveRev(r.active ? { id: r.active.id, activatedAt: r.active.activatedAt } : null);
+      void qc.invalidateQueries({ queryKey: ['studio', 'activity'] });
+      void qc.invalidateQueries({ queryKey: ['studio', 'revisions'] });
+      void qc.invalidateQueries({ queryKey: ['studio', 'status'] });
+    } catch { /* 游戏端/版本库不可用时不阻塞页面 */ }
+  };
+  useEffect(() => { void loadRevisions(); }, []);
 
   if (!world) return null;
 
@@ -68,20 +105,26 @@ export function PublishPage() {
   const runSave = async () => {
     setSaving(true);
     try {
-      const r = await save.mutateAsync(world);
+      const r = await save.mutateAsync({ state: world, baseEtag });
       setValidation(r);
       if (r.saved) {
-        markSaved();
+        markSaved(r.stamp);
         message.success(`已保存${r.backup ? `，备份 ${r.backup}` : ''}`);
         const fresh = await refetch();
         setBackups(fresh.data?.backups ?? []);
+        void statusQuery.refetch();
       } else {
         message.error(`保存失败：${r.errors[0]?.path ?? ''} ${r.errors[0]?.msg ?? ''}`);
       }
     } catch (e) {
-      const data = e instanceof ApiError ? (e.data as ValidationResult | undefined) : undefined;
-      if (data) { setValidation(data); message.error(`保存失败：${data.errors[0]?.msg ?? (e as Error).message}`); }
-      else message.error(`保存失败：${(e as Error).message}`);
+      const apiData = e instanceof ApiError ? (e.data as (ValidationResult & { conflict?: boolean; current?: { etag: string } | null }) | undefined) : undefined;
+      if (apiData?.conflict) {
+        markConflict(apiData.current);
+        message.warning('world.json 已被其他会话修改：请用顶栏刷新，或在顶栏保存时确认覆盖。');
+      } else if (apiData) {
+        setValidation(apiData);
+        message.error(`保存失败：${apiData.errors[0]?.msg ?? (e as Error).message}`);
+      } else message.error(`保存失败：${(e as Error).message}`);
     } finally {
       setSaving(false);
     }
@@ -103,7 +146,7 @@ export function PublishPage() {
       onOk: async () => {
         try {
           const r = await api.restore(name);
-          if (r.state) replaceWorld(r.state);
+          if (r.state) replaceWorld(r.state, r.stamp ?? null);
           setValidation(r);
           message.success('已恢复');
           const fresh = await refetch();
@@ -158,6 +201,94 @@ export function PublishPage() {
     } catch (e) { message.error((e as Error).message); }
   };
 
+  const doPublish = async () => {
+    setPublishing(true);
+    try {
+      const r = await api.publish({ state: world, note: publishNote, author, strict, baseEtag });
+      setGate((r.gate ?? null) as Gate | null);
+      setDiff((r.diff ?? []) as typeof diff);
+      if (r.published) {
+        markSaved(r.stamp ?? null);
+        message.success('已发布：world.json 已写入，游戏端 reload 已下发');
+        await loadRevisions();
+        void statusQuery.refetch();
+      } else {
+        message.error(r.error || `发布失败（${r.stage ?? 'unknown'}）`);
+      }
+    } catch (e) {
+      const data = e instanceof ApiError ? (e.data as { gate?: Gate; error?: string; conflict?: boolean; current?: { etag: string } | null }) : null;
+      if (data?.gate) setGate(data.gate);
+      if (data?.conflict) {
+        markConflict(data.current);
+        message.warning('发布被并发保护拦下：world.json 已被其他会话修改，请先刷新。');
+      } else {
+        message.error(`发布失败：${data?.error || (e as Error).message}`);
+      }
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const runPublish = () => {
+    if (!world) return;
+    if (!publishNote.trim()) {
+      message.warning('发布前请填写备注：回滚时靠它判断版本内容。');
+      return;
+    }
+    const errors = validation?.ok === false ? validation.errors.length : statusQuery.data?.validation.errors ?? 0;
+    modal.confirm({
+      title: '发布到线上并 reload 游戏端？',
+      width: 560,
+      content: (
+        <div>
+          <p>将执行：校验 → 写 revision → 写 world.json → 游戏端 reload → r13/r90 冒烟 → diff。</p>
+          <div className="s2-draft-meta">
+            <span>作者 <b>{author}</b></span>
+            <span>场景 <b>{world.maps.length}</b></span>
+            <span>门禁 <b>{strict ? '严格（失败回滚）' : '宽松（失败也签发）'}</b></span>
+            <span>当前校验 <b>{errors ? `${errors} 个错误` : '通过'}</b></span>
+          </div>
+          <p className="s2-muted">备注：{publishNote}</p>
+        </div>
+      ),
+      okText: '确认发布',
+      okButtonProps: { danger: true },
+      onOk: () => doPublish(),
+    });
+  };
+
+  const rollbackRev = (id: string) => {
+    modal.confirm({
+      title: `回滚到 ${id}？`,
+      content: '当前 world.json 会先自动备份，然后被该 revision 覆盖，并触发游戏端 reload。',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        try {
+          const r = await api.rollback(id);
+          if (r.restored) {
+            const fresh = await refetch();
+            if (fresh.data?.state) replaceWorld(fresh.data.state, fresh.data.stamp ?? r.stamp ?? null);
+            markSaved(fresh.data?.stamp ?? r.stamp ?? null);
+            setGate((r.gate ?? null) as Gate | null);
+            setDiff((r.diff ?? []) as typeof diff);
+            await loadRevisions();
+            message.success(`已回滚到 ${id}`);
+          } else {
+            message.error(r.error || '回滚失败');
+          }
+        } catch (e) { message.error(`回滚失败：${(e as Error).message}`); }
+      },
+    });
+  };
+
+  const showDiff = async (id: string) => {
+    try {
+      const r = await api.revisionDiff(id, 'current');
+      setDiff(r.diff as typeof diff);
+      message.info(`与 ${id} 的差异 ${r.diff.length} 条（显示在发布面板）`);
+    } catch (e) { message.error((e as Error).message); }
+  };
+
   return (
     <div className="studio-page-grid publish-layout">
       <Panel title="校验" extra={<Button size="small" onClick={runValidate} loading={validate.isPending}>运行校验</Button>}>
@@ -189,7 +320,7 @@ export function PublishPage() {
           />
         </Space>
         <Divider style={{ margin: '12px 0' }} />
-        <InlineHint>保存会写入游戏服务端的 world.json，游戏服务端下次启动/重启后消费。</InlineHint>
+        <InlineHint>「保存并备份」只写 world.json；要让游戏端立刻生效，用下方「发布并 reload」。游戏端未运行时发布会成功但门禁会显示 SKIP。</InlineHint>
         <List
           size="small"
           dataSource={backups}
@@ -206,6 +337,92 @@ export function PublishPage() {
             </List.Item>
           )}
         />
+      </Panel>
+
+      <Panel
+        title={(
+          <Space>
+            版本 / 发布
+            {activeRev && <Tag color="green">active {activeRev.id}</Tag>}
+          </Space>
+        )}
+      >
+        <Space direction="vertical" style={{ width: '100%' }} size={8}>
+          <Input
+            value={author}
+            onChange={e => setAuthor(e.target.value)}
+            placeholder="发布者署名（写进 revision.author）"
+            maxLength={40}
+            addonBefore="作者"
+          />
+          <Input.TextArea
+            value={publishNote}
+            onChange={e => setPublishNote(e.target.value)}
+            placeholder="发布备注（必填；写进 revision，便于回滚时判断内容）"
+            autoSize={{ minRows: 2, maxRows: 4 }}
+          />
+          <Space wrap>
+            <Checkbox checked={strict} onChange={e => setStrict(e.target.checked)}>
+              严格门禁（游戏端 reload 或 r13/r90 冒烟失败则拒绝发布并回滚 world.json）
+            </Checkbox>
+            <Button type="primary" loading={publishing} onClick={() => void runPublish()}>
+              发布并 reload
+            </Button>
+            <InlineHint>发布 = 校验 → 写 revision → 写 world.json → 游戏端 /__admin/reload → r13/r90 冒烟 → diff</InlineHint>
+          </Space>
+
+          {gate && (
+            <Alert
+              type={gate.ok ? 'success' : 'warning'}
+              showIcon
+              message={gate.ok ? '发布门禁通过' : '发布门禁未完全通过'}
+              description={(
+                <div className="mono" style={{ fontSize: 12 }}>
+                  <div>reload: {gate.reload?.ok ? `OK ${gate.reload.url ?? ''}` : `FAIL ${gate.reload?.error ?? ''}`}</div>
+                  <div>golden before: {gate.golden?.before?.ok ? 'OK' : gate.golden?.before?.skipped ? `SKIP ${gate.golden?.before?.error ?? ''}` : 'FAIL'}</div>
+                  <div>golden after: {gate.golden?.after?.ok ? 'OK' : gate.golden?.after?.skipped ? `SKIP ${gate.golden?.after?.error ?? ''}` : 'FAIL'}</div>
+                  <div>r13 byte-identical: {gate.golden?.byteIdentical ? 'yes' : 'no'}</div>
+                </div>
+              )}
+            />
+          )}
+
+          {diff.length > 0 && (
+            <div className="output-box">
+              <div style={{ marginBottom: 4 }}>diff {diff.length} 条</div>
+              {diff.slice(0, 60).map((d, i) => (
+                <div key={`${d.path}-${i}`} style={{ color: d.kind === 'added' ? '#4cc38a' : d.kind === 'removed' ? '#ef6b6b' : '#e0b341' }}>
+                  {d.kind} {d.path} {d.kind === 'changed' ? `: ${JSON.stringify(d.before)} → ${JSON.stringify(d.after)}` : ''}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <Table
+            size="small"
+            rowKey="id"
+            pagination={{ pageSize: 8 }}
+            dataSource={revs}
+            columns={[
+              { title: 'ver', dataIndex: 'version', width: 60 },
+              {
+                title: 'revision', dataIndex: 'id', width: 230,
+                render: (v: string) => <Space size={4}><span className="mono">{v}</span>{activeRev?.id === v && <Tag color="green">active</Tag>}</Space>,
+              },
+              { title: '备注', dataIndex: 'note', ellipsis: true },
+              { title: '时间', dataIndex: 'createdAt', width: 170, render: (v: string) => <span className="mono">{v.replace('T', ' ').slice(0, 19)}</span> },
+              {
+                title: '操作', width: 150,
+                render: (_v, r) => (
+                  <Space size={2}>
+                    <Button size="small" type="link" onClick={() => void showDiff(r.id)}>diff</Button>
+                    <Button size="small" type="link" danger disabled={activeRev?.id === r.id} onClick={() => rollbackRev(r.id)}>回滚</Button>
+                  </Space>
+                ),
+              },
+            ]}
+          />
+        </Space>
       </Panel>
 
       <Panel title="游戏服务端">

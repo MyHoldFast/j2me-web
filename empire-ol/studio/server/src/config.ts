@@ -10,6 +10,7 @@ const env = process.env;
 export const config = {
   port: Number(env.STUDIO_PORT || 8920),
   host: env.STUDIO_HOST || '0.0.0.0',
+  repoRoot: REPO_ROOT,
   /** 游戏服务端运行数据；创作台直接读写这份文件，游戏端启动时消费。 */
   worldFile: env.EMPIRE_WORLD_FILE || path.join(REPO_ROOT, 'server', '.data', 'world.json'),
   backupDir: env.EMPIRE_BACKUP_DIR || path.join(REPO_ROOT, 'server', '.data', 'backups'),
@@ -27,6 +28,22 @@ export const config = {
   resourcesDir: env.STUDIO_RESOURCES_DIR || path.join(STUDIO_ROOT, 'resources'),
   /** 创作台导入的装饰目录（游戏服务端启动时读取）。 */
   customPropsFile: env.EMPIRE_CUSTOM_PROPS || path.join(REPO_ROOT, 'server', '.data', 'props.json'),
+  /** 美术创作台：JAR 的 /ani 资源与原生瓦片图集。 */
+  aniDir: env.EMPIRE_ANI_DIR || path.join(REPO_ROOT, 'jar', 'ani'),
+  tileFile: env.EMPIRE_TILE_FILE || path.join(REPO_ROOT, 'jar', 'm', '6k'),
+  /** 美术草稿与导出临时目录。 */
+  artDir: env.STUDIO_ART_DIR || path.join(STUDIO_ROOT, '.art'),
+  /** P2：注入后的 JAR 输出目录与游戏端激活文件。 */
+  artJarDir: env.STUDIO_ART_JAR_DIR || path.join(STUDIO_ROOT, '.art', 'jars'),
+  activeJar: env.EMPIRE_ART_JAR || path.join(REPO_ROOT, 'server', '.data', 'art.jar'),
+  /** 可选写操作令牌；设置后 POST/DELETE 必须带 x-studio-token。 */
+  token: env.STUDIO_TOKEN || '',
+  /** 游戏端热重载令牌（/__admin/reload）；未设置时服务端只接受本机。 */
+  adminToken: env.EMPIRE_ADMIN_TOKEN || env.STUDIO_TOKEN || '',
+  /** P0：内容 revision 目录。 */
+  revisionDir: env.STUDIO_REVISION_DIR || path.join(REPO_ROOT, 'server', '.data', 'revisions'),
+  /** 等级经验内置表（LevelPage 的默认曲线）。 */
+  expTableFile: env.STUDIO_EXP_TABLE || path.join(REPO_ROOT, 'server', 'src', 'data', 'exp-table.json'),
   /** 品牌配置与资源（默认 branding/branding.json；可用 BRAND_CONFIG / BRAND_ASSETS 覆盖）。 */
   brandingFile: env.BRAND_CONFIG || path.join(REPO_ROOT, 'branding', 'branding.json'),
   brandingAssetsDir: env.BRAND_ASSETS || path.join(REPO_ROOT, 'branding', 'assets'),

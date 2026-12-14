@@ -9,6 +9,7 @@ import type {
   NpcDef, ObjectDef, PortalDef, SkillDef, WorldV2,
 } from './v2';
 import { isWorldV2 } from './v2';
+import { migrateActors } from './actors';
 
 const SPATIAL_KEYS = new Set([
   'id', 'name', 'tiles', 'width', 'height', 'layers', 'grid', 'spawn', 'entry',
@@ -25,14 +26,29 @@ export interface MigrationResult {
 }
 
 export function migrateWorld(input: unknown): MigrationResult {
-  if (isWorldV2(input)) return { world: fillDefaults(input), migrated: false, warnings: [] };
+  if (isWorldV2(input)) {
+    const warnings: string[] = [];
+    fillDefaults(input, warnings);
+    return { world: input, migrated: false, warnings };
+  }
   return migrateV1(input as WorldState);
 }
 
-function fillDefaults(world: WorldV2): WorldV2 {
+function fillDefaults(world: WorldV2, warnings: string[] = []): WorldV2 {
   world.catalogs ??= {} as ContentCatalog;
   world.catalogs.tiles ??= [];
   world.catalogs.props ??= [...PROP_CATALOG];
+  // 内置装饰会随素材切片方案升级（例如 9004 从 104×80 双门图集切成 52×80 单门）。
+  // 自定义 id 原样保留；内置 id 用最新定义覆盖，避免旧 world.json 一直画整张 sheet。
+  const builtInProps = new Map(PROP_CATALOG.map(p => [Number(p.id), p]));
+  const mergedProps = (world.catalogs.props ?? []).map(p => {
+    const builtIn = builtInProps.get(Number(p.id));
+    return builtIn ? { ...p, ...structuredClone(builtIn) } : p;
+  });
+  for (const p of PROP_CATALOG) {
+    if (!mergedProps.some(x => Number(x.id) === Number(p.id))) mergedProps.push(structuredClone(p));
+  }
+  world.catalogs.props = mergedProps;
   world.catalogs.npcs ??= [];
   world.catalogs.objects ??= [];
   world.catalogs.monsters ??= [];
@@ -44,6 +60,9 @@ function fillDefaults(world: WorldV2): WorldV2 {
   world.catalogs.portals ??= [];
   world.catalogs.quests ??= [];
   world.catalogs.activities ??= [];
+  // P1：统一角色目录。存在时以 actors 为准投影回 npcs/monsters；
+  // 不存在时从旧目录迁移（旧目录之后仍可通过实体库/战斗页编辑并同步）。
+  warnings.push(...migrateActors(world).warnings);
   world.playerDefaults ??= {};
   world.playerDefaults.quests ??= [];
   for (const m of world.maps) {

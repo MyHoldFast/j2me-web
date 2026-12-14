@@ -136,6 +136,53 @@ export interface ShopDef {
 
 export type QuestType = 'kill' | 'collect' | 'talk' | 'visit';
 
+export type ActorKind = 'npc' | 'monster' | 'pet';
+
+/**
+ * 统一角色目录（P1）。
+ *
+ * 设计：actors 是人物/NPC/怪物的**唯一作者源**；保存时由 compileActors 投影回
+ * 运行时仍需要的 catalogs.npcs / catalogs.monsters（地图引用、r13/r107 不变）。
+ * 外观用 art 描述 id（/ani 的 200/212/401…）而不是再抄一套 model 字段。
+ */
+export interface ActorDef {
+  id: number;
+  kind: ActorKind;
+  name: string;
+  desc?: string;
+  /** 创作台侧的状态编排（idle/walk/attack/hurt/die 的帧区间；协议不读取）。 */
+  states?: import('./actorState').ActorState[];
+  /** 外观：descId = ar.a() 的动画描述 id；face/partCode 与预览一致。 */
+  appearance?: {
+    descId?: number;
+    face?: number;
+    partCode?: number;
+    look?: number;
+    bz?: number;
+    bA?: number;
+    by?: number;
+  };
+  /** NPC 专属字段（投影到 catalogs.npcs）。 */
+  npc?: Partial<NpcDef>;
+  /** 怪物专属字段（投影到 catalogs.monsters）。 */
+  monster?: Partial<MonsterDef>;
+  /** 宠物专属字段（运行时投影待宠物系统接入）。 */
+  pet?: Record<string, unknown>;
+  skills?: number[];
+  drops?: Array<{ defId: number; chance: number; min?: number; max?: number }>;
+  ai?: { wander?: number; aggro?: number; groupId?: number };
+  growth?: { expCurve?: string; evolveAt?: number[] };
+  /** 从旧目录迁移时记录来源，便于追踪。 */
+  legacyId?: number;
+  [key: string]: unknown;
+}
+
+export interface LevelCurveEntry {
+  level: number;
+  /** 从该级升到下一级所需经验。 */
+  exp: number;
+}
+
 export interface QuestReward {
   exp?: number;
   gold?: number;
@@ -284,6 +331,8 @@ export interface GameMapV2 {
   grid: number[][];
   entry: { x: number; y: number; dir: number };
   spawn?: { x: number; y: number; dir: number };
+  /** 每格是否可走；缺省由图块组的 walk 语义推导。P4 碰撞笔刷写这里。 */
+  walk?: boolean[][];
   world: MapWorldPos;
   placements: MapPlacements;
   resources?: MapResource[];
@@ -306,6 +355,10 @@ export interface ContentCatalog {
   portals: PortalDef[];
   quests: QuestDef[];
   activities: ActivityDef[];
+  /** 可选：等级经验覆盖表；缺省用服务端内置 exp-table.json。 */
+  levelCurve?: LevelCurveEntry[];
+  /** P1：统一角色目录；存在时编译覆盖 npcs/monsters。 */
+  actors?: ActorDef[];
 }
 
 export interface PlayerDefaults {

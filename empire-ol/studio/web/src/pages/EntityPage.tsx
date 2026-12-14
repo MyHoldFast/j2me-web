@@ -1,14 +1,17 @@
-import { App, Button, Space, Table, Tabs, Tag, Tooltip } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
-import { DeleteOutlined, EnvironmentOutlined, PlusOutlined } from '@ant-design/icons';
+import { useMemo, useState } from 'react';
+import { App, Button, Empty, Input, InputNumber, Select, Space, Tag } from 'antd';
+import { DeleteOutlined, EnvironmentOutlined, PlusOutlined, UserOutlined } from '@ant-design/icons';
 import type { NpcDef, ObjectDef, PortalDef } from '@empire/studio-shared';
 import { nextId } from '@empire/studio-shared';
+import { artUrls } from '@/api/client';
 import { Panel } from '@/components/Panel';
-import { BoolCell, InlineHint, NumCell, SelectCell, StrCell } from '@/components/cells';
+import { ObjectCard, ObjectGrid } from '@/components/ObjectGrid';
+import { InlineHint } from '@/components/cells';
 import { useWorldStore } from '@/store/worldStore';
 import type { PageKey } from '@/navigation';
 
 interface Props { onNavigate: (page: PageKey) => void }
+type Kind = 'npc' | 'object' | 'portal';
 
 export function EntityPage({ onNavigate }: Props) {
   const { message, modal } = App.useApp();
@@ -17,203 +20,274 @@ export function EntityPage({ onNavigate }: Props) {
   const updateCatalog = useWorldStore(s => s.updateCatalog);
   const updateWorld = useWorldStore(s => s.updateWorld);
   const setPlace = useWorldStore(s => s.setPlace);
-
+  const [kind, setKind] = useState<Kind>('npc');
+  const [selectedId, setSelectedId] = useState<number | null>(null);
   if (!catalog) return null;
 
-  const referenced = (kind: 'npc' | 'object', id: number) =>
-    maps.some(m => m.placements.objects.some(o => o.kind === kind && Number(o.refId) === Number(id)));
+  const npcs = catalog.npcs ?? [];
+  const objects = catalog.objects ?? [];
+  const portals = catalog.portals ?? [];
+  const npc = npcs.find(n => Number(n.id) === selectedId) ?? null;
+  const object = objects.find(o => Number(o.id) === selectedId) ?? null;
+  const portal = portals.find(p => Number(p.id) === selectedId) ?? null;
 
-  const removeRefs = (kind: 'npc' | 'object', id: number) => {
-    updateWorld(w => {
-      for (const m of w.maps) {
-        m.placements.objects = m.placements.objects.filter(o => !(o.kind === kind && Number(o.refId) === Number(id)));
+  const npcRefs = (id: number) => maps.flatMap(m => {
+    const count = (m.placements.npcs ?? []).filter(x => Number(x.npcId) === Number(id)).length
+      + (m.placements.objects ?? []).filter(x => x.kind === 'npc' && Number(x.refId) === Number(id)).length;
+    return count ? [{ map: m, count }] : [];
+  });
+  const objectRefs = (id: number) => maps.flatMap(m => {
+    const count = (m.placements.objects ?? []).filter(x => x.kind === 'object' && Number(x.refId) === Number(id)).length;
+    return count ? [{ map: m, count }] : [];
+  });
+  const portalRefs = (id: number) => maps.flatMap(m => {
+    const count = (m.placements.portals ?? []).filter(x => Number(x.portalId) === Number(id)).length;
+    return count ? [{ map: m, count }] : [];
+  });
+
+  const patchNpc = (id: number, fn: (n: NpcDef) => void) => updateCatalog(c => {
+    const n = c.npcs.find(x => Number(x.id) === Number(id));
+    if (n) fn(n);
+  });
+  const patchObject = (id: number, fn: (o: ObjectDef) => void) => updateCatalog(c => {
+    const o = c.objects.find(x => Number(x.id) === Number(id));
+    if (o) fn(o);
+  });
+  const patchPortal = (id: number, fn: (p: PortalDef) => void) => updateCatalog(c => {
+    const p = c.portals.find(x => Number(x.id) === Number(id));
+    if (p) fn(p);
+  });
+
+  const removeRefs = (refKind: Kind, id: number) => updateWorld(w => {
+    for (const m of w.maps) {
+      if (refKind === 'npc') {
+        m.placements.npcs = (m.placements.npcs ?? []).filter(x => Number(x.npcId) !== Number(id));
+        m.placements.objects = (m.placements.objects ?? []).filter(x => !(x.kind === 'npc' && Number(x.refId) === Number(id)));
+      } else if (refKind === 'object') {
+        m.placements.objects = (m.placements.objects ?? []).filter(x => !(x.kind === 'object' && Number(x.refId) === Number(id)));
+      } else {
+        m.placements.portals = (m.placements.portals ?? []).filter(x => Number(x.portalId) !== Number(id));
       }
-    });
-  };
+    }
+  });
 
-  const confirmDelete = (kind: 'npc' | 'object', id: number, name: string) => {
-    const used = referenced(kind, id);
+  const confirmDelete = (label: string, refs: Array<{ map: { id: number; name: string }; count: number }>, doDelete: () => void) => {
+    const used = refs.reduce((n, r) => n + r.count, 0);
     modal.confirm({
-      title: `删除${kind === 'npc' ? 'NPC' : '物件'}「${name}」？`,
-      content: used ? '该定义被地图引用，删除会同时移除所有摆放。' : '该定义没有地图引用。',
+      title: `删除${label}？`,
+      content: used ? `仍被 ${used} 处地图摆放引用；删除会同时移除这些摆放。` : '没有地图引用，可以安全删除。',
       okButtonProps: { danger: true },
       onOk: () => {
-        if (used) removeRefs(kind, id);
-        updateCatalog(c => {
-          if (kind === 'npc') c.npcs = c.npcs.filter(n => Number(n.id) !== Number(id));
-          else c.objects = c.objects.filter(n => Number(n.id) !== Number(id));
-        });
+        doDelete();
+        setSelectedId(null);
         message.success('已删除');
       },
     });
   };
 
-  const portalColumns: ColumnsType<PortalDef> = [
-    { title: 'id', dataIndex: 'id', width: 90, render: (v, _r, i) => <NumCell value={v} onChange={x => updateCatalog(c => { c.portals[i].id = x; })} /> },
-    { title: '名称', dataIndex: 'name', width: 180, render: (v, _r, i) => <StrCell width={170} value={v} onChange={x => updateCatalog(c => { c.portals[i].name = x; })} /> },
-    {
-      title: 'gate 装饰', width: 240,
-      render: (_v, r, i) => (
-        <SelectCell
-          width={220}
-          value={r.gatePropId}
-          options={catalog.props.map(p => ({ value: p.id, label: `${p.id} · ${p.desc}` }))}
-          onChange={x => updateCatalog(c => { c.portals[i].gatePropId = Number(x); })}
+  const cards = useMemo(() => {
+    if (kind === 'npc') return npcs.map(n => {
+      const refs = npcRefs(n.id).reduce((x, r) => x + r.count, 0);
+      return (
+        <ObjectCard
+          key={n.id}
+          tone="npc"
+          active={Number(n.id) === selectedId}
+          onClick={() => setSelectedId(Number(n.id))}
+          art={<img src={artUrls.desc({ desc: n.sprite, partCode: 0, frame: 0, scale: 2 })} alt="" />}
+          badge={`#${n.id}`}
+          refs={refs}
+          title={n.name}
+          sub={`sprite ${n.sprite} · model ${n.modelId ?? 0}`}
+          tags={[
+            n.shopId ? <Tag key="s" color="gold">商店 {n.shopId}</Tag> : null,
+            n.questIds?.length ? <Tag key="q" color="green">任务 {n.questIds.length}</Tag> : null,
+            n.dialogue?.g ? <Tag key="d">对话</Tag> : <Tag key="d" color="red">无对话</Tag>,
+          ]}
         />
-      ),
-    },
-    {
-      title: '动画', width: 120,
-      render: (_v, r, i) => (
-        <SelectCell
-          width={100}
-          value={r.animation}
-          options={[{ value: 'pulse', label: '脉冲' }, { value: 'none', label: '无' }]}
-          onChange={x => updateCatalog(c => { c.portals[i].animation = x as PortalDef['animation']; })}
+      );
+    });
+    if (kind === 'object') return objects.map(o => {
+      const refs = objectRefs(o.id).reduce((x, r) => x + r.count, 0);
+      return (
+        <ObjectCard
+          key={o.id}
+          tone="object"
+          active={Number(o.id) === selectedId}
+          onClick={() => setSelectedId(Number(o.id))}
+          art={<img src={artUrls.desc({ desc: o.sprite, partCode: 0, frame: 0, scale: 2 })} alt="" />}
+          badge={`#${o.id}`}
+          refs={refs}
+          title={o.name}
+          sub={`kind ${o.kind} · b ${o.b ?? 0} · sprite ${o.sprite}`}
+          tags={[
+            <Tag key="b">{Number(o.b) === 0 ? '常驻' : '交互后消失'}</Tag>,
+            o.dialogue?.g ? <Tag key="d">对话</Tag> : null,
+          ]}
         />
-      ),
-    },
-    {
-      title: '地图摆放', width: 90,
-      render: (_v, r) => <Tag>{maps.reduce((n, m) => n + m.placements.portals.filter(p => Number(p.portalId) === Number(r.id)).length, 0)} 处</Tag>,
-    },
-    {
-      title: '', width: 50,
-      render: (_v, r, i) => (
-        <Button type="text" size="small" danger icon={<DeleteOutlined />} onClick={() => {
-          const used = maps.some(m => m.placements.portals.some(p => Number(p.portalId) === Number(r.id)));
-          if (used) { message.warning('该传送门定义仍被地图引用，先删除地图里的摆放'); return; }
-          updateCatalog(c => { c.portals.splice(i, 1); });
-        }} />
-      ),
-    },
-  ];
+      );
+    });
+    return portals.map(p => {
+      const refs = portalRefs(p.id).reduce((x, r) => x + r.count, 0);
+      const prop = catalog.props.find(x => Number(x.id) === Number(p.gatePropId));
+      const file = prop?.files?.[0];
+      return (
+        <ObjectCard
+          key={p.id}
+          tone="portal"
+          active={Number(p.id) === selectedId}
+          onClick={() => setSelectedId(Number(p.id))}
+          art={file ? <img src={artUrls.preview(`asset:${file}`, 2)} alt="" /> : <UserOutlined />}
+          badge={`#${p.id}`}
+          refs={refs}
+          title={p.name}
+          sub={`gate ${p.gatePropId} · ${p.animation ?? 'none'}`}
+          tags={[<Tag key="a">{p.animation === 'pulse' ? '脉冲' : '静态'}</Tag>]}
+        />
+      );
+    });
+  }, [kind, npcs, objects, portals, selectedId, catalog.props, maps]);
 
-  const npcColumns: ColumnsType<NpcDef> = [
-    { title: 'id', dataIndex: 'id', width: 90, render: (v, _r, i) => <NumCell value={v} onChange={x => updateCatalog(c => { c.npcs[i].id = x; })} /> },
-    { title: '名称', dataIndex: 'name', width: 150, render: (v, _r, i) => <StrCell value={v} onChange={x => updateCatalog(c => { c.npcs[i].name = x; })} /> },
-    { title: 'sprite', dataIndex: 'sprite', width: 90, render: (v, _r, i) => <NumCell title="客户端 /ani 模型 id" value={v} onChange={x => updateCatalog(c => { c.npcs[i].sprite = x; })} /> },
-    { title: 'modelId', dataIndex: 'modelId', width: 90, render: (v, _r, i) => <NumCell title="bit3 场景实体模型" value={v ?? 0} onChange={x => updateCatalog(c => { c.npcs[i].modelId = x; })} /> },
-    { title: 'kind', dataIndex: 'kind', width: 70, render: (v, _r, i) => <NumCell value={v ?? 0} onChange={x => updateCatalog(c => { c.npcs[i].kind = x; })} /> },
-    { title: 'type', dataIndex: 'type', width: 70, render: (v, _r, i) => <NumCell value={v ?? 0} onChange={x => updateCatalog(c => { c.npcs[i].type = x; })} /> },
-    {
-      title: '开场白 g', width: 240,
-      render: (_v, r, i) => (
-        <StrCell width={230} value={r.dialogue?.g} onChange={x => updateCatalog(c => {
-          c.npcs[i].dialogue = { ...(c.npcs[i].dialogue ?? {}), g: x };
-        })} />
-      ),
-    },
-    {
-      title: '菜单标题 e', width: 180,
-      render: (_v, r, i) => (
-        <StrCell width={170} value={r.dialogue?.e} onChange={x => updateCatalog(c => {
-          c.npcs[i].dialogue = { ...(c.npcs[i].dialogue ?? {}), e: x };
-        })} />
-      ),
-    },
-    {
-      title: '', width: 96,
-      render: (_v, r) => (
-        <Space size={2}>
-          <Tooltip title="放到当前地图"><Button type="text" size="small" icon={<EnvironmentOutlined />} onClick={() => { setPlace('npc', r.id); onNavigate('map'); }} /></Tooltip>
-          <Button type="text" size="small" danger icon={<DeleteOutlined />} onClick={() => confirmDelete('npc', r.id, r.name)} />
-        </Space>
-      ),
-    },
-  ];
+  const add = () => {
+    if (kind === 'npc') updateCatalog(c => c.npcs.push({
+      id: nextId(c.npcs), name: '新NPC', sprite: 212, modelId: 0, kind: 0, type: 0,
+      dialogue: { d: '新NPC', e: '对话', f: '你好。', g: '欢迎。' },
+    }));
+    else if (kind === 'object') updateCatalog(c => c.objects.push({
+      id: nextId(c.objects), name: '新物件', kind: 2, b: 0, sprite: 212, type: 0, dialogue: { g: '一个物件。' },
+    }));
+    else updateCatalog(c => c.portals.push({ id: nextId(c.portals), name: '新传送门', gatePropId: 9004, animation: 'pulse' }));
+  };
 
-  const objectColumns: ColumnsType<ObjectDef> = [
-    { title: 'id', dataIndex: 'id', width: 90, render: (v, _r, i) => <NumCell value={v} onChange={x => updateCatalog(c => { c.objects[i].id = x; })} /> },
-    { title: '名称', dataIndex: 'name', width: 150, render: (v, _r, i) => <StrCell value={v} onChange={x => updateCatalog(c => { c.objects[i].name = x; })} /> },
-    { title: 'kind', dataIndex: 'kind', width: 70, render: (v, _r, i) => <NumCell value={v} onChange={x => updateCatalog(c => { c.objects[i].kind = x; })} /> },
-    { title: 'b', dataIndex: 'b', width: 64, render: (v, _r, i) => <NumCell title="3 = 交互后消失约 50s" value={v} onChange={x => updateCatalog(c => { c.objects[i].b = x; })} /> },
-    { title: 'sprite', dataIndex: 'sprite', width: 90, render: (v, _r, i) => <NumCell value={v} onChange={x => updateCatalog(c => { c.objects[i].sprite = x; })} /> },
-    { title: 'type', dataIndex: 'type', width: 70, render: (v, _r, i) => <NumCell value={v ?? 0} onChange={x => updateCatalog(c => { c.objects[i].type = x; })} /> },
-    {
-      title: '开场白 g', width: 240,
-      render: (_v, r, i) => (
-        <StrCell width={230} value={r.dialogue?.g} onChange={x => updateCatalog(c => {
-          c.objects[i].dialogue = { ...(c.objects[i].dialogue ?? {}), g: x };
-        })} />
-      ),
-    },
-    {
-      title: '常驻', width: 70,
-      render: (_v, r, i) => (
-        <BoolCell
-          value={Number(r.b) === 0}
-          onChange={v => updateCatalog(c => { c.objects[i].b = v ? 0 : 3; })}
-        />
-      ),
-    },
-    {
-      title: '', width: 96,
-      render: (_v, r) => (
-        <Space size={2}>
-          <Tooltip title="放到当前地图"><Button type="text" size="small" icon={<EnvironmentOutlined />} onClick={() => { setPlace('object', r.id); onNavigate('map'); }} /></Tooltip>
-          <Button type="text" size="small" danger icon={<DeleteOutlined />} onClick={() => confirmDelete('object', r.id, r.name)} />
-        </Space>
-      ),
-    },
-  ];
+  const refs = kind === 'npc' && npc ? npcRefs(npc.id) : kind === 'object' && object ? objectRefs(object.id) : kind === 'portal' && portal ? portalRefs(portal.id) : [];
 
   return (
-    <Panel
-      title="实体库（全局定义）"
-      extra={<Tag>NPC {catalog.npcs.length} · 物件 {catalog.objects.length}</Tag>}
-    >
-      <Tabs
-        items={[
-          {
-            key: 'npc',
-            label: `NPC 定义 (${catalog.npcs.length})`,
-            children: (
-              <>
-                <Space style={{ marginBottom: 8 }}>
-                  <Button size="small" icon={<PlusOutlined />} onClick={() => updateCatalog(c => c.npcs.push({
-                    id: nextId(c.npcs), name: '新NPC', sprite: 212, modelId: 0, kind: 0, type: 0,
-                    dialogue: { d: '新NPC', e: '对话', f: '你好。', g: '欢迎。' },
-                  }))}>新增 NPC</Button>
+    <div className="studio-page-grid">
+      <div className="s2-subtabs">
+        <Button size="small" type={kind === 'npc' ? 'primary' : 'default'} onClick={() => { setKind('npc'); setSelectedId(null); }}>
+          NPC {npcs.length}
+        </Button>
+        <Button size="small" type={kind === 'object' ? 'primary' : 'default'} onClick={() => { setKind('object'); setSelectedId(null); }}>
+          物件 {objects.length}
+        </Button>
+        <Button size="small" type={kind === 'portal' ? 'primary' : 'default'} onClick={() => { setKind('portal'); setSelectedId(null); }}>
+          传送门 {portals.length}
+        </Button>
+        <span className="inline-hint">定义只写一次；地图里放的是引用。右侧能看到它被哪些地图用了。</span>
+      </div>
+
+      <div className="obj-workbench">
+        <Panel
+          title={<Space>{kind === 'npc' ? 'NPC 定义' : kind === 'object' ? '可交互物件' : '传送门定义'} <Tag>{cards.length}</Tag></Space>}
+          extra={<Button size="small" icon={<PlusOutlined />} onClick={add}>新增</Button>}
+        >
+          <ObjectGrid>{cards}</ObjectGrid>
+          {!cards.length && <Empty description="这个分类还没有定义" />}
+          <InlineHint>
+            {kind === 'npc'
+              ? 'NPC 的 sprite/对话/商店/任务；角色页是更完整的外观与状态编辑入口。'
+              : kind === 'object'
+                ? '物件 b=0 常驻；b=3 交互/攻击后隐藏约 50 秒。sprite 是客户端 /ani 描述 id。'
+                : 'gate 装饰默认 9004（real_gate，4 帧脉冲）；地图摆放时自动补门。'}
+          </InlineHint>
+        </Panel>
+
+        <div className="obj-inspector">
+          <Panel title={
+            kind === 'npc' && npc ? npc.name
+              : kind === 'object' && object ? object.name
+                : kind === 'portal' && portal ? portal.name
+                  : '选择一个定义'
+          }>
+            {kind === 'npc' && npc ? (
+              <Space direction="vertical" size={9} style={{ width: '100%' }}>
+                <img src={artUrls.desc({ desc: npc.sprite, partCode: 0, frame: 0, scale: 3 })} alt="" style={{ alignSelf: 'center', maxHeight: 100 }} />
+                <div className="obj-stat-grid">
+                  <div><label>id</label><span>{npc.id}</span></div>
+                  <div><label>sprite</label><span>{npc.sprite}</span></div>
+                  <div><label>modelId</label><span>{npc.modelId ?? 0}</span></div>
+                  <div><label>kind / type</label><span>{npc.kind ?? 0} / {npc.type ?? 0}</span></div>
+                </div>
+                <div className="inline-hint">对话</div>
+                <Input.TextArea size="small" autoSize={{ minRows: 1, maxRows: 3 }} value={npc.dialogue?.g ?? ''}
+                  placeholder="开场白 g" onChange={e => patchNpc(npc.id, n => { n.dialogue = { ...(n.dialogue ?? {}), g: e.target.value }; })} />
+                <Input.TextArea size="small" autoSize={{ minRows: 1, maxRows: 3 }} value={npc.dialogue?.f ?? ''}
+                  placeholder="菜单正文 f" onChange={e => patchNpc(npc.id, n => { n.dialogue = { ...(n.dialogue ?? {}), f: e.target.value }; })} />
+                <div className="inline-hint">地图引用</div>
+                <div className="obj-ref-list">
+                  {refs.map(r => <div className="obj-ref-row" key={r.map.id}><span>{r.map.name}</span><span className="mono">{r.count} 处</span></div>)}
+                  {!refs.length && <span className="inline-hint">还没有地图摆放。</span>}
+                </div>
+                <Space wrap>
+                  <Button size="small" icon={<EnvironmentOutlined />} onClick={() => { setPlace('npc', npc.id); onNavigate('scene'); }}>放到当前地图</Button>
+                  <Button size="small" onClick={() => onNavigate('actor')}>去角色页编辑外观/状态</Button>
+                  <Button size="small" danger icon={<DeleteOutlined />} onClick={() => confirmDelete(`NPC「${npc.name}」`, refs, () => {
+                    removeRefs('npc', npc.id);
+                    updateCatalog(c => { c.npcs = c.npcs.filter(n => Number(n.id) !== Number(npc.id)); });
+                  })}>删除</Button>
                 </Space>
-                <Table size="small" rowKey="id" pagination={false} scroll={{ x: 'max-content' }} dataSource={catalog.npcs} columns={npcColumns} />
-                <InlineHint>地图只放引用；修改这里会同步影响所有引用该 NPC 的地图。NPC 不需要 b 字段，运行时固定为 0（对话后常驻）。</InlineHint>
-              </>
-            ),
-          },
-          {
-            key: 'portal',
-            label: `传送门定义 (${catalog.portals.length})`,
-            children: (
-              <>
-                <Space style={{ marginBottom: 8 }}>
-                  <Button size="small" icon={<PlusOutlined />} onClick={() => updateCatalog(c => c.portals.push({
-                    id: nextId(c.portals), name: '新传送门', gatePropId: 9004, animation: 'pulse',
-                  }))}>新增传送门</Button>
+              </Space>
+            ) : kind === 'object' && object ? (
+              <Space direction="vertical" size={9} style={{ width: '100%' }}>
+                <div className="obj-stat-grid">
+                  <div><label>id</label><InputNumber size="small" value={object.id} onChange={v => {
+                    const id = Math.trunc(Number(v ?? 0));
+                    patchObject(object.id, o => { o.id = id; });
+                    setSelectedId(id);
+                  }} /></div>
+                  <div><label>kind</label><InputNumber size="small" value={object.kind} onChange={v => patchObject(object.id, o => { o.kind = Math.trunc(Number(v ?? 0)); })} /></div>
+                  <div><label>sprite</label><InputNumber size="small" value={object.sprite} onChange={v => patchObject(object.id, o => { o.sprite = Math.trunc(Number(v ?? 0)); })} /></div>
+                  <div><label>b</label><InputNumber size="small" value={object.b ?? 0} onChange={v => patchObject(object.id, o => { o.b = Math.trunc(Number(v ?? 0)); })} /></div>
+                </div>
+                <Input size="small" value={object.name} onChange={e => patchObject(object.id, o => { o.name = e.target.value; })} />
+                <Input.TextArea size="small" autoSize={{ minRows: 1, maxRows: 3 }} value={object.dialogue?.g ?? ''}
+                  placeholder="交互文本 g" onChange={e => patchObject(object.id, o => { o.dialogue = { ...(o.dialogue ?? {}), g: e.target.value }; })} />
+                <div className="inline-hint">地图引用</div>
+                <div className="obj-ref-list">
+                  {refs.map(r => <div className="obj-ref-row" key={r.map.id}><span>{r.map.name}</span><span className="mono">{r.count} 处</span></div>)}
+                  {!refs.length && <span className="inline-hint">还没有地图摆放。</span>}
+                </div>
+                <Space wrap>
+                  <Button size="small" icon={<EnvironmentOutlined />} onClick={() => { setPlace('object', object.id); onNavigate('scene'); }}>放到当前地图</Button>
+                  <Button size="small" danger icon={<DeleteOutlined />} onClick={() => confirmDelete(`物件「${object.name}」`, refs, () => {
+                    removeRefs('object', object.id);
+                    updateCatalog(c => { c.objects = c.objects.filter(o => Number(o.id) !== Number(object.id)); });
+                  })}>删除</Button>
                 </Space>
-                <Table size="small" rowKey="id" pagination={false} scroll={{ x: 'max-content' }} dataSource={catalog.portals} columns={portalColumns} />
-                <InlineHint>gate 装饰默认 9004（real_gate，4 帧脉冲）。地图摆放里的 portal 会引用这个定义，并在目标格自动补 gate 视觉。</InlineHint>
-              </>
-            ),
-          },
-          {
-            key: 'object',
-            label: `物件定义 (${catalog.objects.length})`,
-            children: (
-              <>
-                <Space style={{ marginBottom: 8 }}>
-                  <Button size="small" icon={<PlusOutlined />} onClick={() => updateCatalog(c => c.objects.push({
-                    id: nextId(c.objects), name: '新物件', kind: 2, b: 0, sprite: 212, type: 0,
-                    dialogue: { g: '一个物件。' },
-                  }))}>新增物件</Button>
-                </Space>
-                <Table size="small" rowKey="id" pagination={false} scroll={{ x: 'max-content' }} dataSource={catalog.objects} columns={objectColumns} />
-                <InlineHint>「常驻」= b 0；取消后 b=3，交互/攻击后隐藏约 50 秒再出现。</InlineHint>
-              </>
-            ),
-          },
-        ]}
-      />
-    </Panel>
+              </Space>
+            ) : kind === 'portal' && portal ? (
+              <Space direction="vertical" size={9} style={{ width: '100%' }}>
+                <div className="obj-stat-grid">
+                  <div><label>id</label><InputNumber size="small" value={portal.id} onChange={v => {
+                    const id = Math.trunc(Number(v ?? 0));
+                    patchPortal(portal.id, p => { p.id = id; });
+                    setSelectedId(id);
+                  }} /></div>
+                  <div><label>animation</label>
+                    <Select size="small" style={{ width: '100%' }} value={portal.animation ?? 'pulse'}
+                      options={[{ value: 'pulse', label: '脉冲' }, { value: 'none', label: '静态' }]}
+                      onChange={v => patchPortal(portal.id, p => { p.animation = v as PortalDef['animation']; })} />
+                  </div>
+                </div>
+                <Input size="small" value={portal.name} onChange={e => patchPortal(portal.id, p => { p.name = e.target.value; })} />
+                <div className="inline-hint">gate 装饰</div>
+                <Select size="small" style={{ width: '100%' }} value={portal.gatePropId}
+                  options={catalog.props.map(p => ({ value: p.id, label: `${p.id} · ${p.desc}` }))}
+                  onChange={v => patchPortal(portal.id, p => { p.gatePropId = Number(v); })} />
+                <div className="inline-hint">地图引用</div>
+                <div className="obj-ref-list">
+                  {refs.map(r => <div className="obj-ref-row" key={r.map.id}><span>{r.map.name}</span><span className="mono">{r.count} 处</span></div>)}
+                  {!refs.length && <span className="inline-hint">还没有地图摆放。</span>}
+                </div>
+                <Button size="small" danger icon={<DeleteOutlined />} onClick={() => confirmDelete(`传送门「${portal.name}」`, refs, () => {
+                  removeRefs('portal', portal.id);
+                  updateCatalog(c => { c.portals = c.portals.filter(p => Number(p.id) !== Number(portal.id)); });
+                })}>删除</Button>
+              </Space>
+            ) : <Empty description="点左侧卡片查看定义、引用和摆放入口" />}
+          </Panel>
+        </div>
+      </div>
+    </div>
   );
 }

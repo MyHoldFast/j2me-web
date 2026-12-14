@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>王者帝国 · 创作台</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ── Icon symbols ─────────────────────────────────────── -->
+<svg class="svg-defs" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-6h4v6"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2V6Z"/><path d="M9 4v14M15 6v14"/></symbol>
+  <symbol id="i-pixel" viewBox="0 0 24 24"><path d="M5 5h4v4H5zM13 5h6v6h-6zM5 13h6v6H5zM15 15h4v4h-4z"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c.8-3.4 3.5-5.4 7-5.4s6.2 2 7 5.4"/></symbol>
+  <symbol id="i-graph" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="8" r="2.2"/><circle cx="9" cy="18" r="2.2"/><path d="m8 7 8 0M7.2 8l1.2 7.8M16.6 9.8 10.6 16.4"/></symbol>
+  <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M14 4c2.5 1 4 3.4 4 6.4 0 2-1 4.2-2.6 6.1L12 19l-3.4-2.5C7 14.6 6 12.4 6 10.4 6 7.4 7.5 5 10 4c1.4-.6 2.6-.6 4 0Z"/><circle cx="12" cy="10" r="1.7"/><path d="M8.5 19 7 21M15.5 19 17 21"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14.2 3h-4.4l-.4 2.7a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2l.4 2.7h4.4l.4-2.7a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m8 10 4 4 4-4"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7L8 5Z"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7 4 12l5 5"/><path d="M4 12h9a6 6 0 0 1 6 6"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 7 5 5-5 5"/><path d="M20 12h-9a6 6 0 0 0-6 6"/></symbol>
+  <symbol id="i-cursor" viewBox="0 0 24 24"><path d="m6 4 12 8-5 1.5L10 19 6 4Z"/></symbol>
+  <symbol id="i-brush" viewBox="0 0 24 24"><path d="m14 4 6 6-8.5 8.5a3 3 0 0 1-4.2 0l-1.8-1.8a3 3 0 0 1 0-4.2L14 4Z"/><path d="m12 6 6 6M5 20l2-2"/></symbol>
+  <symbol id="i-rect" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1.5"/></symbol>
+  <symbol id="i-eraser" viewBox="0 0 24 24"><path d="m7 17 8-8 5 5-4 4H9l-2-1Z"/><path d="M4 21h16M5 15l4 4"/></symbol>
+  <symbol id="i-collision" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 16 8-8M8 8l8 8"/></symbol>
+  <symbol id="i-pipette" viewBox="0 0 24 24"><path d="m15 5 4 4M13 7l4 4-8.5 8.5H5v-4L13 7Z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4 21 20H3L12 4Z"/><path d="M12 10v4M12 17v.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5V4Z"/><path d="M8 4v5h7V4M8 20v-7h8v7"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 15v5h14v-5"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5"/><path d="M5 19v2h14v-2"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6V3Z"/><path d="M14 3v4h4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V8a4 4 0 0 1 8 0v2"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6Z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 10h16M4 16h16M10 4v16M16 4v16"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m5 7 5 5-5 5M12 17h7"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M14 7l5 5-5 5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M5 16V5h11"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13"/></symbol>
+</svg>
+
+<div class="app">
+  <!-- ── Top bar ───────────────────────────────────────────── -->
+  <header class="topbar">
+    <a class="brand" href="#" data-view="overview" aria-label="创作台首页">
+      <img src="assets/logo-mark.svg" alt="">
+      <span class="brand-name">王者帝国</span>
+      <span class="brand-sub">创作台</span>
+    </a>
+    <button class="project-chip" data-toast="项目切换器：荒原计划 / 家园 121 / 新手村">
+      <span>荒原计划</span><span class="chip-meta">v0.9.3</span>
+      <svg class="icon"><use href="#i-chevron"/></svg>
+    </button>
+    <span class="env-badge">预发 PRE</span>
+
+    <button class="topbar-search" id="search-trigger">
+      <svg class="icon"><use href="#i-search"/></svg>
+      <span>搜索资源、场景、命令…</span>
+      <kbd class="kbd">⌘K</kbd>
+    </button>
+
+    <div class="topbar-right">
+      <button class="build-pill" data-view="build">
+        <span class="dot dot-ok"></span>
+        <span>构建 #128 已发布</span>
+        <span class="muted">12 分钟前</span>
+      </button>
+      <button class="icon-btn" title="帮助与快捷键" data-toast="快捷键：V 选择 · B 画笔 · R 矩形 · E 橡皮 · C 碰撞 · 空格拖拽">?</button>
+      <div class="avatar" title="超 · 发布者">超</div>
+    </div>
+  </header>
+
+  <div class="shell">
+    <!-- ── Rail ────────────────────────────────────────────── -->
+    <nav class="rail">
+      <button class="rail-btn active" data-view="overview" aria-label="总览">
+        <svg class="icon"><use href="#i-home"/></svg><span class="rail-label">总览</span>
+      </button>
+      <button class="rail-btn" data-view="assets" aria-label="资源库">
+        <svg class="icon"><use href="#i-box"/></svg><span class="rail-label">资源库</span>
+      </button>
+      <button class="rail-btn" data-view="scene" aria-label="场景编辑器">
+        <svg class="icon"><use href="#i-map"/></svg><span class="rail-label">场景编辑器</span>
+      </button>
+      <button class="rail-btn" data-view="sprite" aria-label="精灵工作台">
+        <svg class="icon"><use href="#i-pixel"/></svg><span class="rail-label">精灵工作台</span>
+      </button>
+      <button class="rail-btn" data-view="actor" aria-label="角色合成">
+        <svg class="icon"><use href="#i-user"/></svg><span class="rail-label">角色合成</span>
+      </button>
+      <button class="rail-btn" data-view="content" aria-label="内容图谱">
+        <svg class="icon"><use href="#i-graph"/></svg><span class="rail-label">内容图谱</span>
+      </button>
+      <button class="rail-btn" data-view="build" aria-label="构建发布">
+        <svg class="icon"><use href="#i-rocket"/></svg><span class="rail-label">构建发布</span>
+      </button>
+      <div class="rail-spacer"></div>
+      <div class="rail-sep"></div>
+      <button class="rail-btn" data-toast="工作区设置：资源根目录、团队成员、发布权限" aria-label="设置">
+        <svg class="icon"><use href="#i-settings"/></svg><span class="rail-label">设置</span>
+      </button>
+    </nav>
+
+    <main class="main">
+      <!-- ══════════════════════════════════════════════════════
+           总览
+           ══════════════════════════════════════════════════════ -->
+      <section class="view active" id="view-overview">
+        <header class="view-head">
+          <div>
+            <div class="eyebrow">工作台 / 荒原计划</div>
+            <h1>总览</h1>
+            <p>从 APK / JAR 解包资源，到可发布内容，一条流水线看清。</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn" data-view="assets"><svg class="icon"><use href="#i-upload"/></svg>导入资源包</button>
+            <button class="btn primary" data-view="scene"><svg class="icon"><use href="#i-map"/></svg>继续编辑「荒村」</button>
+          </div>
+        </header>
+        <div class="view-body">
+          <div class="overview-grid">
+            <div class="pipeline">
+              <div class="pipe-step done"><div class="pipe-top"><span class="pipe-index">1</span><span class="pipe-label">解包</span></div><div class="pipe-sub">base.apk · 3,347 项</div><div class="pipe-count">APK 3,347</div></div>
+              <div class="pipe-step done"><div class="pipe-top"><span class="pipe-index">2</span><span class="pipe-label">资产登记</span></div><div class="pipe-sub">规格 / 调色板 / 血缘</div><div class="pipe-count">128 模板</div></div>
+              <div class="pipe-step active"><div class="pipe-top"><span class="pipe-index">3</span><span class="pipe-label">创作</span></div><div class="pipe-sub">场景 · 角色 · 内容表</div><div class="pipe-count">2 场景 · 25 实体</div></div>
+              <div class="pipe-step done"><div class="pipe-top"><span class="pipe-index">4</span><span class="pipe-label">校验</span></div><div class="pipe-sub">引用 / 规格 / 协议</div><div class="pipe-count">0 错误 · 2 警告</div></div>
+              <div class="pipe-step done"><div class="pipe-top"><span class="pipe-index">5</span><span class="pipe-label">构建</span></div><div class="pipe-sub">#128 · 2 分 14 秒</div><div class="pipe-count">4 个产物</div></div>
+              <div class="pipe-step done"><div class="pipe-top"><span class="pipe-index">6</span><span class="pipe-label">发布</span></div><div class="pipe-sub">预发已上线</div><div class="pipe-count">r128</div></div>
+            </div>
+
+            <div class="kpis">
+              <div class="kpi">
+                <div class="kpi-label"><svg class="icon sm"><use href="#i-box"/></svg>已登记资源</div>
+                <div class="kpi-value">3,347<small>项</small></div>
+                <div class="kpi-meta">APK 2,950 PNG · JAR 43 ani · 服务端 59</div>
+                <div class="spark"><i style="height:35%"></i><i style="height:52%"></i><i style="height:44%"></i><i style="height:68%"></i><i style="height:61%"></i><i style="height:84%"></i><i style="height:100%"></i></div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-label"><svg class="icon sm"><use href="#i-map"/></svg>场景</div>
+                <div class="kpi-value">2<small>张</small></div>
+                <div class="kpi-meta">荒村 #1 · 荒村外域 #2 · 16×12</div>
+                <div class="spark"><i style="height:20%"></i><i style="height:20%"></i><i style="height:20%"></i><i style="height:20%"></i><i style="height:20%"></i><i style="height:55%"></i><i style="height:100%"></i></div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-label"><svg class="icon sm"><use href="#i-user"/></svg>内容实体</div>
+                <div class="kpi-value">25<small>个</small></div>
+                <div class="kpi-meta">3 NPC · 5 怪物 · 5 物品 · 3 技能</div>
+                <div class="spark"><i style="height:28%"></i><i style="height:36%"></i><i style="height:50%"></i><i style="height:46%"></i><i style="height:72%"></i><i style="height:88%"></i><i style="height:100%"></i></div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-label"><svg class="icon sm"><use href="#i-warn"/></svg>待处理</div>
+                <div class="kpi-value">4<small>项</small></div>
+                <div class="kpi-meta">2 未切片图集 · 1 未引用资源 · 1 协议警告</div>
+                <div class="spark"><i style="height:90%"></i><i style="height:72%"></i><i style="height:60%"></i><i style="height:48%"></i><i style="height:40%"></i><i style="height:36%"></i><i style="height:30%"></i></div>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="panel">
+                <div class="panel-head"><h3>进行中的工作</h3><span class="hint">3 位作者 · 2 个评审中</span></div>
+                <div class="task-list">
+                  <div class="task"><div class="task-icon"><svg class="icon"><use href="#i-map"/></svg></div><div class="task-main"><div class="task-title">家园 121 号图接入 Home → 进入家园</div><div class="task-sub">场景 · 超 · 修改 12 个文件</div></div><div class="progress"><i style="width:80%"></i></div><span class="tag gold">评审中</span></div>
+                  <div class="task"><div class="task-icon"><svg class="icon"><use href="#i-pixel"/></svg></div><div class="task-main"><div class="task-title">sprite 7012 从 ani/34 派生部件</div><div class="task-sub">美术 · 7K · 调色板 16 色 · 透明索引锁定</div></div><div class="progress"><i style="width:46%"></i></div><span class="tag blue">进行中</span></div>
+                  <div class="task"><div class="task-icon"><svg class="icon"><use href="#i-user"/></svg></div><div class="task-main"><div class="task-title">荒野狼巡逻范围 + 仇恨半径</div><div class="task-sub">战斗 · 超 · bit13 ba 物件 · 客户端本地游走</div></div><div class="progress"><i style="width:25%"></i></div><span class="tag">草稿</span></div>
+                  <div class="task"><div class="task-icon"><svg class="icon"><use href="#i-check"/></svg></div><div class="task-main"><div class="task-title">农场建筑可点击（场景 id / bit13 ba）</div><div class="task-sub">已合并 · PR #91 · 静态段只发首包</div></div><div class="progress"><i style="width:100%;background:var(--green)"></i></div><span class="tag green">已合并</span></div>
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-head"><h3>最近构建</h3><button class="mini-btn" data-view="build" title="查看全部"><svg class="icon sm"><use href="#i-arrow"/></svg></button></div>
+                <table class="mini-table">
+                  <thead><tr><th>修订</th><th>环境</th><th>结果</th><th>时间</th></tr></thead>
+                  <tbody>
+                    <tr><td class="strong mono">#128</td><td><span class="tag green">预发</span></td><td>4 产物 · 0 错误</td><td class="muted">12 分钟前</td></tr>
+                    <tr><td class="strong mono">#127</td><td><span class="tag">开发</span></td><td>4 产物 · 2 警告</td><td class="muted">今天 09:41</td></tr>
+                    <tr><td class="strong mono">#126</td><td><span class="tag green">预发</span></td><td>回滚基点</td><td class="muted">昨天 18:06</td></tr>
+                    <tr><td class="strong mono">#125</td><td><span class="tag">开发</span></td><td class="muted">失败 · 引用缺失</td><td class="muted">昨天 17:52</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="grid-3">
+              <div class="panel">
+                <div class="panel-head"><h3>资源包</h3><span class="hint">只读快照</span></div>
+                <div class="pack-card">
+                  <div class="pack-title"><svg class="icon sm" style="color:var(--gold)"><use href="#i-box"/></svg>base-20261207045401</div>
+                  <div class="pack-path">studio/resources/base-20261207045401 · 3347 files · 216 MB</div>
+                  <div class="pack-cats">
+                    <span class="tag mono">UI 2950</span><span class="tag mono">text 326</span><span class="tag mono">binary 39</span><span class="tag mono">sprite 17</span><span class="tag mono">lib 13</span><span class="tag mono">archive 1</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-head"><h3>项目健康</h3><span class="hint">门禁 4/5</span></div>
+                <div class="health-list">
+                  <div class="health-row"><span class="dot dot-ok"></span>Schema 与迁移<span class="right">v2 → 通过</span></div>
+                  <div class="health-row"><span class="dot dot-ok"></span>引用完整性<span class="right">0 断链</span></div>
+                  <div class="health-row"><span class="dot dot-warn"></span>资源规格<span class="right">2 未切片</span></div>
+                  <div class="health-row"><span class="dot dot-ok"></span>协议 golden<span class="right">r13 / r90 通过</span></div>
+                  <div class="health-row"><span class="dot dot-ok"></span>发布令牌<span class="right">STUDIO_TOKEN</span></div>
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-head"><h3>团队活动</h3><span class="hint">今天</span></div>
+                <div class="health-list">
+                  <div class="health-row"><span class="avatar-chip">超</span>发布了构建 #128 到预发<span class="right">10:42</span></div>
+                  <div class="health-row"><span class="avatar-chip">7K</span>提交了 sprite 7012 草稿<span class="right">10:18</span></div>
+                  <div class="health-row"><span class="avatar-chip">超</span>合并 PR #92 家园地图<span class="right">09:55</span></div>
+                  <div class="health-row"><span class="avatar-chip">林</span>评论了「荒野狼」掉落表<span class="right">09:31</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════
+           资源库
+           ══════════════════════════════════════════════════════ -->
+      <section class="view" id="view-assets">
+        <header class="view-head">
+          <div>
+            <div class="eyebrow">资产层 / Asset Registry</div>
+            <h1>资源库</h1>
+            <p>每个解包资源都有稳定 ID、规格、来源与血缘；不是一堆散落文件。</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn" data-toast="扫描 APK / JAR / 服务端素材，增量登记新资源"><svg class="icon"><use href="#i-upload"/></svg>扫描资源</button>
+            <button class="btn primary" data-toast="已创建空资源包 drafts-20261214"><svg class="icon"><use href="#i-plus"/></svg>新建资源包</button>
+          </div>
+        </header>
+        <div class="view-body fill">
+          <div class="asset-workspace">
+            <aside class="pane">
+              <div class="pane-scroll" id="asset-filters"></div>
+            </aside>
+
+            <div class="pane">
+              <div class="asset-toolbar">
+                <svg class="icon sm" style="color:var(--faint)"><use href="#i-search"/></svg>
+                <input class="input" id="asset-search" placeholder="按名称、ID、来源路径过滤…">
+                <div class="seg" id="asset-view-seg"><button class="active">网格</button><button>列表</button></div>
+                <span class="result" id="asset-count">23 / 3,347</span>
+              </div>
+              <div class="pane-scroll"><div class="asset-grid" id="asset-grid"></div></div>
+            </div>
+
+            <aside class="pane inspector-pane" id="asset-inspector"></aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════
+           场景编辑器
+           ══════════════════════════════════════════════════════ -->
+      <section class="view" id="view-scene">
+        <div class="editor-top">
+          <div class="crumbs">
+            <span>场景</span><span class="sep">/</span><b>荒村</b><span class="tag mono">#1</span>
+            <span class="tag blue">16×12</span><span class="tag">r13 · bit19/20</span>
+          </div>
+          <div class="edit-state"><span class="dot dot-ok"></span>已自动保存 10:42</div>
+          <div class="editor-actions">
+            <button class="btn ghost sm" id="undo-btn" title="撤销 (⌘Z)"><svg class="icon"><use href="#i-undo"/></svg></button>
+            <button class="btn ghost sm" id="redo-btn" title="重做 (⇧⌘Z)"><svg class="icon"><use href="#i-redo"/></svg></button>
+            <div class="divider-v"></div>
+            <button class="btn" data-toast="已启动内嵌预览：服务端 r13 快照 + 客户端渲染"><svg class="icon"><use href="#i-play"/></svg>预览</button>
+            <button class="btn primary" data-view="build"><svg class="icon"><use href="#i-rocket"/></svg>构建</button>
+          </div>
+        </div>
+
+        <div class="scene-layout">
+          <aside class="scene-left">
+            <div class="panel-section">
+              <div class="section-head">场景 <span class="hint">2</span></div>
+              <div class="pane-scroll" id="scene-list" style="max-height:132px"></div>
+            </div>
+            <div class="panel-section">
+              <div class="section-head">图层 <span class="hint">全部可见</span></div>
+              <div id="layer-list">
+                <label class="layer-row"><input type="checkbox" checked data-layer="terrain">地形<span class="layer-count">16×12</span></label>
+                <label class="layer-row"><input type="checkbox" checked data-layer="props">装饰<span class="layer-count">6</span></label>
+                <label class="layer-row"><input type="checkbox" checked data-layer="actors">角色<span class="layer-count">4</span></label>
+                <label class="layer-row"><input type="checkbox" checked data-layer="portals">传送门<span class="layer-count">1</span></label>
+                <label class="layer-row"><input type="checkbox" data-layer="collision">碰撞<span class="layer-count">co</span></label>
+                <label class="layer-row"><input type="checkbox" checked data-layer="grid">网格<span class="layer-count">24px</span></label>
+              </div>
+            </div>
+            <div class="panel-section grow">
+              <div class="section-head">对象 <span class="hint" id="obj-count">7</span></div>
+              <div class="pane-scroll"><div class="obj-tree" id="obj-tree"></div></div>
+            </div>
+            <div class="panel-section">
+              <div class="section-head">调色板 <span class="hint">引用 catalogs</span></div>
+              <div class="palette-tabs" id="palette-tabs">
+                <button class="active" data-palette="tiles">瓦片</button>
+                <button data-palette="props">装饰</button>
+                <button data-palette="actors">角色</button>
+              </div>
+              <div class="palette-grid" id="palette-grid"></div>
+            </div>
+          </aside>
+
+          <div class="scene-center">
+            <div class="canvas-toolbar">
+              <button class="tool active" data-tool="select" title="选择 (V)"><svg class="icon"><use href="#i-cursor"/></svg></button>
+              <button class="tool" data-tool="brush" title="画笔 (B)"><svg class="icon"><use href="#i-brush"/></svg></button>
+              <button class="tool" data-tool="rect" title="矩形 (R)"><svg class="icon"><use href="#i-rect"/></svg></button>
+              <button class="tool" data-tool="eraser" title="橡皮 (E)"><svg class="icon"><use href="#i-eraser"/></svg></button>
+              <div class="tool-sep"></div>
+              <button class="tool" data-tool="collision" title="碰撞笔刷 (C)"><svg class="icon"><use href="#i-collision"/></svg></button>
+              <button class="tool" data-tool="eyedropper" title="吸管 (I)"><svg class="icon"><use href="#i-pipette"/></svg></button>
+              <div class="tool-sep"></div>
+              <label class="toggle" style="margin-left:2px"><input type="checkbox" id="autotile" checked>自动拼贴</label>
+              <label class="toggle" style="margin-left:8px"><input type="checkbox" id="snap" checked>吸附</label>
+              <div class="spacer"></div>
+              <div class="zoom">
+                <button class="mini-btn" id="zoom-out" title="缩小">−</button>
+                <span class="val" id="zoom-val">200%</span>
+                <button class="mini-btn" id="zoom-in" title="放大">＋</button>
+              </div>
+              <button class="btn sm ghost" id="fit-btn" title="适应窗口">适应</button>
+            </div>
+            <div class="canvas-stage" id="canvas-stage">
+              <canvas id="map-canvas" width="768" height="576"></canvas>
+              <div class="canvas-hint">拖拽空格平移 · 滚轮缩放 · 点击对象在右侧检查</div>
+            </div>
+            <div class="canvas-status">
+              <span class="st">坐标 <b id="st-coord">7, 4</b></span>
+              <span class="st">地块 <b id="st-tile">grass · 399:20</b></span>
+              <span class="st">工具 <b id="st-tool">选择</b></span>
+              <span class="st">缩放 <b id="st-zoom">200%</b></span>
+              <span class="right" id="st-right">场景已同步 · drafts/荒村.json</span>
+            </div>
+          </div>
+
+          <aside class="scene-right">
+            <div class="inspector-head">
+              <div class="kind"><svg class="icon sm"><use href="#i-map"/></svg><span id="insp-kind">传送门 · placement</span></div>
+              <h2 id="insp-title">荒村外域传送门</h2>
+            </div>
+            <div class="inspector-body" id="scene-inspector"></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════
+           精灵工作台
+           ══════════════════════════════════════════════════════ -->
+      <section class="view" id="view-sprite">
+        <div class="editor-top">
+          <div class="crumbs">
+            <span>美术</span><span class="sep">/</span><span>精灵</span><span class="sep">/</span><b id="spr-crumb">ani 20 · 男性蓝装</b>
+            <span class="tag green">索引色 8-bit</span><span class="tag mono">50×27</span>
+          </div>
+          <div class="edit-state"><span class="dot dot-ok"></span>模板派生 · 未发布</div>
+          <div class="editor-actions">
+            <button class="btn sm ghost" data-toast="已复制 ani/20 为草稿 sprite-7021"><svg class="icon"><use href="#i-copy"/></svg>派生</button>
+            <div class="divider-v"></div>
+            <button class="btn" data-toast="Linter 通过：尺寸 / 位深 / PLTE / tRNS 全部匹配模板"><svg class="icon"><use href="#i-check"/></svg>校验</button>
+            <button class="btn primary" data-toast="已加入构建队列：sprite-7021 → assets pack"><svg class="icon"><use href="#i-save"/></svg>保存到资产包</button>
+          </div>
+        </div>
+
+        <div class="sprite-layout">
+          <aside class="scene-left">
+            <div class="section-head">模板库 <span class="hint">43 ani · 45 tile</span></div>
+            <div class="pane-scroll"><div id="tpl-list"></div></div>
+          </aside>
+
+          <div class="sprite-center">
+            <div class="canvas-toolbar">
+              <button class="tool active" title="铅笔"><svg class="icon"><use href="#i-brush"/></svg></button>
+              <button class="tool" title="矩形"><svg class="icon"><use href="#i-rect"/></svg></button>
+              <button class="tool" title="吸管"><svg class="icon"><use href="#i-pipette"/></svg></button>
+              <div class="tool-sep"></div>
+              <label class="toggle"><input type="checkbox" id="spr-grid" checked>像素网格</label>
+              <label class="toggle" style="margin-left:8px"><input type="checkbox" id="spr-segments" checked>索引段</label>
+              <label class="toggle" style="margin-left:8px"><input type="checkbox" id="spr-compare">与原版对照</label>
+              <div class="spacer"></div>
+              <span class="muted" style="font-size:10px">缩放</span>
+              <div class="zoom"><button class="mini-btn" id="spr-zoom-out">−</button><span class="val" id="spr-zoom-val">12×</span><button class="mini-btn" id="spr-zoom-in">＋</button></div>
+            </div>
+            <div class="sprite-stage">
+              <canvas id="sprite-canvas" width="400" height="216"></canvas>
+            </div>
+            <div class="frame-strip" id="frame-strip">
+              <button class="btn sm ghost frame-play" data-toast="播放 6 帧 · 8 fps · 循环"><svg class="icon"><use href="#i-play"/></svg>8 fps</button>
+            </div>
+          </div>
+
+          <aside class="scene-right">
+            <div class="inspector-head">
+              <div class="kind"><svg class="icon sm"><use href="#i-pixel"/></svg>精灵模板</div>
+              <h2 id="spr-title">ani 20 · 男性蓝装</h2>
+            </div>
+            <div class="inspector-body" id="sprite-inspector"></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════
+           角色合成
+           ══════════════════════════════════════════════════════ -->
+      <section class="view" id="view-actor">
+        <div class="editor-top">
+          <div class="crumbs">
+            <span>角色目录</span><span class="sep">/</span><b>玩家 · 男 · 基础体</b>
+            <span class="tag ember">actor 300</span><span class="tag mono">bz 0x0014</span>
+          </div>
+          <div class="edit-state"><span class="dot dot-ok"></span>外观与 /ani 同源</div>
+          <div class="editor-actions">
+            <button class="btn sm ghost" data-toast="已打开 equip 联动：equipment[].partCode → bz 高字节"><svg class="icon"><use href="#i-layers"/></svg>装备联动</button>
+            <div class="divider-v"></div>
+            <button class="btn" data-toast="已导出 actor 300 外观配置（bz / look / face）"><svg class="icon"><use href="#i-download"/></svg>导出配置</button>
+            <button class="btn primary" data-toast="已应用到所有引用该 actor 的摆放"><svg class="icon"><use href="#i-check"/></svg>应用</button>
+          </div>
+        </div>
+
+        <div class="actor-layout">
+          <aside class="scene-left">
+            <div class="section-head">角色 <span class="hint">25</span></div>
+            <div class="pane-scroll"><div id="model-list"></div></div>
+          </aside>
+
+          <div class="actor-center">
+            <div class="actor-stage">
+              <div class="actor-preview"><img id="actor-preview-img" src="assets/characters/male_blue_ani20.png" alt="角色外观预览"></div>
+              <div class="actor-shadow"></div>
+              <div class="actor-label" id="actor-label">model 20 · partCode 0x00 · 4 帧循环</div>
+            </div>
+            <div class="actor-matrix-wrap">
+              <div class="matrix-head"><span class="t">partCode 4×4 组合</span><span class="muted" style="font-size:10px">引擎只认 8 bit：variant (n&3) × group ((n>>2)&3)</span></div>
+              <div class="matrix" id="actor-matrix"></div>
+            </div>
+          </div>
+
+          <aside class="scene-right">
+            <div class="inspector-head">
+              <div class="kind"><svg class="icon sm"><use href="#i-user"/></svg>外观位域</div>
+              <h2>玩家 · 男 · 基础体</h2>
+            </div>
+            <div class="inspector-body" id="actor-inspector"></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════
+           内容图谱
+           ══════════════════════════════════════════════════════ -->
+      <section class="view" id="view-content">
+        <header class="view-head">
+          <div>
+            <div class="eyebrow">内容层 / Catalogs</div>
+            <h1>内容图谱</h1>
+            <p>实体只定义一次，场景只放引用；改一个定义，能看到全部影响面。</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn" data-toast="已运行全量校验：0 错误 · 2 警告"><svg class="icon"><use href="#i-check"/></svg>全量校验</button>
+            <button class="btn primary" data-toast="已创建 draft actor：新建怪物"><svg class="icon"><use href="#i-plus"/></svg>新建实体</button>
+          </div>
+        </header>
+        <div class="view-body fill" style="padding:0">
+          <div class="content-layout">
+            <aside class="pane">
+              <div class="section-head">目录 <span class="hint">v2</span></div>
+              <div class="pane-scroll" id="catalog-list"></div>
+            </aside>
+
+            <div class="pane">
+              <div class="asset-toolbar">
+                <svg class="icon sm" style="color:var(--faint)"><use href="#i-search"/></svg>
+                <input class="input" id="content-search" placeholder="搜索实体名称或 ID…">
+                <span class="result" id="content-count">25 项</span>
+              </div>
+              <div class="pane-scroll">
+                <table class="data-table">
+                  <thead><tr><th>ID</th><th>名称</th><th>类型</th><th>被引用</th><th>状态</th></tr></thead>
+                  <tbody id="content-table-body"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <aside class="pane">
+              <div class="inspector-head">
+                <div class="kind"><svg class="icon sm"><use href="#i-graph"/></svg>依赖图</div>
+                <h2 id="content-title">荒野狼</h2>
+              </div>
+              <div class="graph-wrap"><svg id="graph-svg" viewBox="0 0 330 260"></svg></div>
+              <div class="inspector-body">
+                <div class="group-label">影响面 · 被谁引用</div>
+                <div class="impact-list" id="impact-list"></div>
+                <div class="group-label">校验结果</div>
+                <div class="lint-row ok"><svg class="icon"><use href="#i-check"/></svg><span>引用完整 · 掉落概率之和 100%</span></div>
+                <div class="lint-row warn"><svg class="icon"><use href="#i-warn"/></svg><span>bz 高字节为 0，客户端会使用默认部件；如需时装请在「角色合成」配置 partCode。</span></div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════
+           构建发布
+           ══════════════════════════════════════════════════════ -->
+      <section class="view" id="view-build">
+        <header class="view-head">
+          <div>
+            <div class="eyebrow">发布层 / Build &amp; Release</div>
+            <h1>构建与发布</h1>
+            <p>校验 → 构建 → 冒烟 → 晋级 → 观察；每次发布都可回滚、可审计。</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn" data-toast="已运行门禁：Schema / 引用 / 资源规格 / 协议 golden"><svg class="icon"><use href="#i-check"/></svg>运行校验</button>
+            <button class="btn primary" id="build-btn"><svg class="icon"><use href="#i-rocket"/></svg>构建内容</button>
+          </div>
+        </header>
+        <div class="view-body">
+          <div class="build-wrap">
+            <div class="env-cards">
+              <div class="env-card dev">
+                <div class="env-top"><span class="dot dot-ok"></span><span class="name">开发</span><span class="tag">localhost:8920</span></div>
+                <div class="env-rev">r128</div>
+                <div class="env-meta">2 分钟前 · 超 · 自动部署</div>
+                <div class="env-actions"><button class="btn sm" data-toast="已重新部署开发环境">重新部署</button><button class="btn sm ghost" data-toast="开发日志已打开">日志</button></div>
+              </div>
+              <div class="env-card staging active">
+                <div class="env-top"><span class="dot dot-ok"></span><span class="name">预发</span><span class="tag gold">当前环境</span></div>
+                <div class="env-rev">r128</div>
+                <div class="env-meta">12 分钟前 · 超 · 冒烟通过</div>
+                <div class="env-actions"><button class="btn sm primary" data-toast="已提交晋级申请：预发 r128 → 生产（需 reviewer 批准）">晋级到生产</button><button class="btn sm ghost" data-toast="已准备回滚到 r126">回滚</button></div>
+              </div>
+              <div class="env-card prod">
+                <div class="env-top"><span class="dot dot-idle"></span><span class="name">生产</span><span class="tag">待晋级</span></div>
+                <div class="env-rev">r126</div>
+                <div class="env-meta">昨天 18:06 · 运行中 · 99.98%</div>
+                <div class="env-actions"><button class="btn sm" data-toast="生产只读：请在预发验证后提交晋级">查看差异</button><button class="btn sm ghost" data-toast="已打开生产审计日志">审计</button></div>
+              </div>
+            </div>
+
+            <div class="stage-line" id="stage-line">
+              <div class="stage done"><div class="stage-top"><span class="dot dot-ok"></span><span class="stage-name">校验</span><span class="stage-time">6.2s</span></div><div class="stage-sub">0 错误 · 2 警告</div><div class="stage-bar"><i style="width:100%"></i></div></div>
+              <div class="stage done"><div class="stage-top"><span class="dot dot-ok"></span><span class="stage-name">构建</span><span class="stage-time">48s</span></div><div class="stage-sub">4 个产物 · 可复现</div><div class="stage-bar"><i style="width:100%"></i></div></div>
+              <div class="stage done"><div class="stage-top"><span class="dot dot-ok"></span><span class="stage-name">冒烟</span><span class="stage-time">1m 12s</span></div><div class="stage-sub">r13 / r90 回包对比</div><div class="stage-bar"><i style="width:100%"></i></div></div>
+              <div class="stage done"><div class="stage-top"><span class="dot dot-ok"></span><span class="stage-name">发布</span><span class="stage-time">8s</span></div><div class="stage-sub">预发 · 原子切换</div><div class="stage-bar"><i style="width:100%"></i></div></div>
+              <div class="stage"><div class="stage-top"><span class="dot dot-idle"></span><span class="stage-name">观察</span><span class="stage-time">进行中</span></div><div class="stage-sub">错误率 · 延迟 · 重连</div><div class="stage-bar"><i style="width:64%"></i></div></div>
+            </div>
+
+            <div class="build-grid">
+              <div class="panel">
+                <div class="panel-head"><h3>构建产物</h3><span class="hint">#128 · sha256 可复现</span></div>
+                <div class="pane-scroll" id="artifact-list" style="max-height:252px"></div>
+              </div>
+              <div class="panel">
+                <div class="panel-head"><h3>修订历史</h3><span class="hint">最近 6 条</span></div>
+                <div class="pane-scroll" id="revision-list" style="max-height:252px"></div>
+              </div>
+            </div>
+
+            <div class="build-grid">
+              <div class="panel">
+                <div class="panel-head"><h3>变更集 #128 ↔ #127</h3><span class="hint">world.json · 4 个文件</span></div>
+                <div class="panel-body" style="padding:10px 12px">
+                  <div class="diff-box">
+                    <div class="diff-line diff-ctx">  maps[0].placements.portals[0]</div>
+                    <div class="diff-line diff-del">-   { "targetMapId": 2, "targetX": 48, "targetY": 48 }</div>
+                    <div class="diff-line diff-add">+   { "targetMapId": 2, "targetX": 72, "targetY": 96 }</div>
+                    <div class="diff-line diff-ctx">  catalogs.actors[4].appearance</div>
+                    <div class="diff-line diff-add">+   { "partCode": 5, "descId": 34 }</div>
+                    <div class="diff-line diff-ctx">  catalogs.monsters[2].drops[0]</div>
+                    <div class="diff-line diff-del">-   { "itemId": 5002, "rate": 35 }</div>
+                    <div class="diff-line diff-add">+   { "itemId": 5002, "rate": 40 }</div>
+                  </div>
+                </div>
+              </div>
+              <div class="panel">
+                <div class="panel-head"><h3>审计日志</h3><span class="hint">谁改了什么</span></div>
+                <div class="pane-scroll" id="audit-list" style="max-height:252px"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ── Command palette ────────────────────────────────────── -->
+<div class="overlay" id="palette-overlay">
+  <div class="palette">
+    <div class="palette-input">
+      <svg class="icon"><use href="#i-search"/></svg>
+      <input id="palette-input" placeholder="输入命令、场景或资源…" autocomplete="off" spellcheck="false">
+      <kbd class="kbd">ESC</kbd>
+    </div>
+    <div class="palette-list" id="palette-list">
+      <div class="palette-group">跳转</div>
+      <div class="palette-item" data-view="overview"><svg class="icon"><use href="#i-home"/></svg>总览<span class="hint">工作台</span></div>
+      <div class="palette-item" data-view="assets"><svg class="icon"><use href="#i-box"/></svg>资源库<span class="hint">3,347 项</span></div>
+      <div class="palette-item" data-view="scene"><svg class="icon"><use href="#i-map"/></svg>场景编辑器 · 荒村<span class="hint">#1</span></div>
+      <div class="palette-item" data-view="sprite"><svg class="icon"><use href="#i-pixel"/></svg>精灵工作台<span class="hint">ani/20</span></div>
+      <div class="palette-item" data-view="actor"><svg class="icon"><use href="#i-user"/></svg>角色合成<span class="hint">partCode</span></div>
+      <div class="palette-item" data-view="content"><svg class="icon"><use href="#i-graph"/></svg>内容图谱<span class="hint">25 实体</span></div>
+      <div class="palette-item" data-view="build"><svg class="icon"><use href="#i-rocket"/></svg>构建发布<span class="hint">r128</span></div>
+      <div class="palette-group">动作</div>
+      <div class="palette-item" data-toast="已创建场景 draft-3 · 16×12"><svg class="icon"><use href="#i-plus"/></svg>新建场景<span class="hint">⌘N</span></div>
+      <div class="palette-item" data-toast="已扫描资源：新增 0，变更 12，孤立 1"><svg class="icon"><use href="#i-upload"/></svg>扫描资源<span class="hint">⌘I</span></div>
+      <div class="palette-item" data-toast="校验通过：0 错误 · 2 警告"><svg class="icon"><use href="#i-check"/></svg>运行校验<span class="hint">⌘⇧V</span></div>
+      <div class="palette-item" data-view="build"><svg class="icon"><use href="#i-rocket"/></svg>构建内容<span class="hint">⌘B</span></div>
+    </div>
+    <div class="palette-foot"><span>↑↓ 选择</span><span>↵ 执行</span><span>ESC 关闭</span></div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,7 +1,23 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { BackupEntry, WorldV2 } from '@empire/studio-shared';
 import { migrateWorld, validateWorld, validateWorldV2 } from '@empire/studio-shared';
+
+/** 文件型并发控制：保存时带上一份 etag，文件已被别人改过就拒绝覆盖。 */
+export interface WorldStamp {
+  etag: string;
+  bytes: number;
+  mtime: string;
+}
+
+export class WorldConflictError extends Error {
+  readonly statusCode = 409;
+  constructor(readonly current: WorldStamp | null) {
+    super('world.json 已被其他会话修改，请先刷新或确认覆盖');
+    this.name = 'WorldConflictError';
+  }
+}
 
 export class WorldStore {
   constructor(
@@ -32,16 +48,39 @@ export class WorldStore {
     return { state: m.world, migrated: m.migrated, warnings: m.warnings };
   }
 
-  save(state: unknown): { state: WorldV2; backup: string | null } {
+  /** 当前文件指纹；文件不存在时为 null（首次保存不做冲突判断）。 */
+  stamp(): WorldStamp | null {
+    try {
+      const raw = fs.readFileSync(this.file);
+      const st = fs.statSync(this.file);
+      return {
+        etag: crypto.createHash('sha256').update(raw).digest('hex').slice(0, 32),
+        bytes: raw.length,
+        mtime: st.mtime.toISOString(),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * 保存。baseEtag 存在时做乐观并发检查：
+   * 前端加载时的 etag 与当前文件不一致 → WorldConflictError（HTTP 409）。
+   */
+  save(state: unknown, baseEtag?: string): { state: WorldV2; backup: string | null; stamp: WorldStamp | null } {
     const result = validateWorld(state);
     if (!result.ok) {
       const err = Object.assign(new Error('数据未通过校验'), { validation: result });
       throw err;
     }
+    if (baseEtag) {
+      const current = this.stamp();
+      if (current && current.etag !== baseEtag) throw new WorldConflictError(current);
+    }
     const { world } = migrateWorld(state);
     const backup = this.backup('save');
     this.#write(world);
-    return { state: world, backup };
+    return { state: world, backup, stamp: this.stamp() };
   }
 
   #parse(raw: string): WorldV2 {
@@ -99,11 +138,11 @@ export class WorldStore {
     return world;
   }
 
-  restore(name: string): { state: WorldV2; backup: string | null } {
+  restore(name: string): { state: WorldV2; backup: string | null; stamp: WorldStamp | null } {
     const state = this.readBackup(name);
     const backup = this.backup('before-restore');
     this.#write(state);
-    return { state, backup };
+    return { state, backup, stamp: this.stamp() };
   }
 
   #backupPath(name: string): string | null {

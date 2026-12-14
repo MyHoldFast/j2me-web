@@ -112,12 +112,37 @@ const portalDef = z.object({
   id: z.number().int().positive(), name: z.string(), gatePropId: z.number().int().positive(),
   animation: z.enum(['pulse', 'none']),
 }).passthrough();
+const actorAppearance = z.object({
+  descId: z.number().int().nonnegative().optional(),
+  face: z.number().int().min(0).max(3).optional(),
+  partCode: z.number().int().min(0).max(255).optional(),
+  look: z.number().int().nonnegative().optional(),
+  bz: z.number().int().nonnegative().optional(),
+  bA: z.number().int().optional(),
+  by: z.number().int().optional(),
+}).passthrough();
+const actorDef = z.object({
+  id: z.number().int().positive(),
+  kind: z.enum(['npc', 'monster', 'pet']),
+  name: z.string(),
+  desc: z.string().optional(),
+  appearance: actorAppearance.optional(),
+  npc: z.object({}).passthrough().optional(),
+  monster: z.object({}).passthrough().optional(),
+  pet: z.object({}).passthrough().optional(),
+  skills: z.array(z.number().int().positive()).optional(),
+  drops: z.array(dropEntry).optional(),
+  ai: z.object({}).passthrough().optional(),
+  growth: z.object({}).passthrough().optional(),
+  legacyId: z.number().int().positive().optional(),
+}).passthrough();
 
 const mapSchema = z.object({
   id: z.number().int().positive(), name: z.string(),
   width: z.number().int().min(5).max(64), height: z.number().int().min(5).max(64),
   tiles: z.array(tile).min(1),
   grid: z.array(z.array(z.number().int().nonnegative())),
+  walk: z.array(z.array(z.boolean())).optional(),
   entry: vec, spawn: vec.optional(),
   world: z.object({
     x: z.number().int(), y: z.number().int(),
@@ -158,6 +183,11 @@ export const worldV2Schema = z.object({
     monsterGroups: z.array(group), items: z.array(itemDef), equipment: z.array(equipDef),
     skills: z.array(skillDef), shops: z.array(shop), portals: z.array(portalDef),
     quests: z.array(questDef).default([]), activities: z.array(activityDef).default([]),
+    levelCurve: z.array(z.object({
+      level: z.number().int().min(1).max(255),
+      exp: z.number().int().positive(),
+    }).passthrough()).optional(),
+    actors: z.array(actorDef).optional(),
   }).passthrough(),
   maps: z.array(mapSchema).min(1),
   playerDefaults: z.object({
@@ -197,6 +227,39 @@ export function validateWorldV2(input: unknown): ValidationResult {
   uniqueIds(cat.shops, 'catalogs.shops', err);
   uniqueIds(cat.quests, 'catalogs.quests', err);
   uniqueIds(cat.activities, 'catalogs.activities', err);
+  uniqueIds(cat.actors ?? [], 'catalogs.actors', err);
+
+  if (cat.actors) {
+    for (const [ai, a] of cat.actors.entries()) {
+      const ap = `catalogs.actors[${ai}]`;
+      if (a.kind === 'npc') {
+        const hasDesc = Number.isFinite(Number(a.appearance?.descId)) || Number.isFinite(Number(a.npc?.sprite));
+        if (!hasDesc) warn(`${ap}.appearance.descId`, 'NPC 没有外观 descId，投影会回落到 212');
+      }
+      if (a.kind === 'monster') {
+        const shorts = Array.isArray(a.monster?.shorts) ? a.monster.shorts : [];
+        if (shorts.length && shorts.length !== 15) warn(`${ap}.monster.shorts`, `战斗属性应为 15 个 short，当前 ${shorts.length}`);
+        if (shorts.length === 15 && int(shorts[0]) > int(shorts[1])) {
+          err(`${ap}.monster.shorts`, `伤害下限 k=${shorts[0]} > 上限 l=${shorts[1]}`);
+        }
+      }
+      if (a.kind === 'pet' && !a.pet) warn(ap, '宠物 actor 还没有 pet 载荷，运行时不会被宠物系统加载');
+    }
+  }
+
+  if (cat.levelCurve) {
+    const seen = new Set<number>();
+    let prev = 0;
+    for (const [i, e] of cat.levelCurve.entries()) {
+      const lv = int(e.level);
+      const exp = int(e.exp);
+      if (seen.has(lv)) err(`catalogs.levelCurve[${i}].level`, `等级 ${lv} 重复`);
+      seen.add(lv);
+      if (exp <= 0) err(`catalogs.levelCurve[${i}].exp`, '经验必须 > 0');
+      if (lv <= prev) warn(`catalogs.levelCurve[${i}].level`, `等级未升序（${prev} → ${lv}）`);
+      prev = lv;
+    }
+  }
 
   const npcIds = new Set<number>(cat.npcs.map((n: { id: number }) => int(n.id)));
   const objectIds = new Set<number>(cat.objects.map((o: { id: number }) => int(o.id)));
@@ -417,6 +480,12 @@ function validateMap(map: GameMapV2, p: string, r: Refs, err: Sink, warn: Sink):
       if (!(int(v) >= 0 && int(v) < total)) err(`${p}.grid[${y}][${x}]`, `图块索引 ${v} 超出 0..${total - 1}`);
     }
   }
+  if (map.walk) {
+    if (map.walk.length !== h) err(`${p}.walk`, `walk 行数 ${map.walk.length} != height ${h}`);
+    for (const [y, row] of map.walk.entries()) {
+      if (row.length !== w) err(`${p}.walk[${y}]`, `walk 行宽 ${row.length} != width ${w}`);
+    }
+  }
 
   for (const key of PLAYER_KEYS) {
     if ((map as Record<string, unknown>)[key] !== undefined) {
@@ -456,6 +525,10 @@ function validateMap(map: GameMapV2, p: string, r: Refs, err: Sink, warn: Sink):
       warn(`${p}.placements.props[${i}]`, '装饰坐标越界，客户端会丢弃');
     }
     if (!r.propIds.has(int(pr.propId))) err(`${p}.placements.props[${i}].propId`, `装饰资源 ${pr.propId} 不存在`);
+    const prop = r.cat.props.find(x => int(x.id) === int(pr.propId));
+    if (prop && (!prop.files?.length || prop.unsupported)) {
+      warn(`${p}.placements.props[${i}]`, `装饰 ${pr.propId} 是未切片图集，游戏端不会绘制；请换用单帧资源或先合成 prefab`);
+    }
   }
   for (const [i, po] of (pl.portals ?? []).entries()) {
     const pp = `${p}.placements.portals[${i}]`;

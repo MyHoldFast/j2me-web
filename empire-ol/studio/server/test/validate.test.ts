@@ -112,3 +112,34 @@ describe('validateWorld', () => {
     expect(r.errors.some(e => e.msg.includes('77777'))).toBe(true);
   });
 });
+
+describe('V2 关卡/任务/碰撞扩展', () => {
+  it('levelCurve 等级重复会报错', () => {
+    const m = migrateWorld(clone()).world;
+    m.catalogs.levelCurve = [{ level: 1, exp: 100 }, { level: 1, exp: 200 }];
+    const r = validateWorldV2(m);
+    expect(r.ok).toBe(false);
+    expect(r.errors.some(e => e.path.includes('levelCurve[1].level'))).toBe(true);
+  });
+
+  it('walk 尺寸必须与地图一致', () => {
+    const m = migrateWorld(clone()).world;
+    m.maps[0].walk = Array.from({ length: m.maps[0].height }, () => Array(m.maps[0].width).fill(true));
+    expect(validateWorldV2(m).ok).toBe(true);
+    m.maps[0].walk[0] = [true];
+    const r = validateWorldV2(m);
+    expect(r.ok).toBe(false);
+    expect(r.errors.some(e => e.path.includes('.walk[0]'))).toBe(true);
+  });
+
+  it('任务前置/目标/链可被校验引用', () => {
+    const m = migrateWorld(clone()).world;
+    m.catalogs.quests = [
+      { id: 2001, name: 'A', type: 'kill', targetDefIds: [5001], count: 1, prerequisites: [2002], reward: { exp: 1 } },
+      { id: 2002, name: 'B', type: 'kill', targetDefIds: [5001], count: 1, reward: { exp: 1 } },
+    ];
+    expect(validateWorldV2(m).ok).toBe(true);
+    m.catalogs.quests[0].prerequisites = [9999];
+    expect(validateWorldV2(m).ok).toBe(false);
+  });
+});

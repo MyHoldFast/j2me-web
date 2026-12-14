@@ -188,6 +188,39 @@ export function reuseProp(packId: string, file: string): ReusedProp {
   return { id, file: target, entry: prop };
 }
 
+/** 把前端裁好的一张 PNG 切片登记为装饰（props.json），供地图调色板直接使用。 */
+export function registerSlicedProp(
+  buf: Buffer,
+  filename: string,
+  desc?: string,
+  opts?: { assetsDir?: string; propsFile?: string },
+): ReusedProp {
+  if (!buf || buf.length < 24 || buf.readUInt32BE(0) !== 0x89504e47) throw new Error('切片必须是 PNG');
+  const width = buf.readUInt32BE(16);
+  const height = buf.readUInt32BE(20);
+  if (!width || !height) throw new Error('PNG 尺寸非法');
+  const assetsDir = opts?.assetsDir ?? config.gameAssetsDir;
+  const propsFile = opts?.propsFile ?? config.customPropsFile;
+  fs.mkdirSync(assetsDir, { recursive: true });
+  const safe = sanitizeName(filename) || 'slice.png';
+  const name = /\.png$/i.test(safe) ? safe : `${safe}.png`;
+  const target = uniqueAssetName(`slice_${name}`, assetsDir);
+  fs.writeFileSync(path.join(assetsDir, target), buf);
+  const props = readCustomProps(propsFile);
+  const id = Math.max(9007, ...props.map(p => Number(p.id) || 0)) + 1;
+  const prop: PropCatalogEntry = {
+    id,
+    w: width,
+    h: height,
+    kind: 'slice',
+    desc: desc || `切片 · ${filename}`,
+    files: [target],
+  };
+  props.push(prop);
+  writeCustomProps(props, propsFile);
+  return { id, file: target, entry: prop };
+}
+
 /** 把资源包内的一张图复制到游戏素材目录，作为地图地面贴图的 override。 */
 export function reuseTileResource(packId: string, file: string, tileId: number): ReusedTileResource {
   if (!Number.isInteger(tileId) || tileId < 0) throw new Error('tileId 无效');
@@ -198,20 +231,20 @@ export function reuseTileResource(packId: string, file: string, tileId: number):
   return { id: tileId, file: target };
 }
 
-export function readCustomProps(): PropCatalogEntry[] {
+export function readCustomProps(file = config.customPropsFile): PropCatalogEntry[] {
   try {
-    const list = JSON.parse(fs.readFileSync(config.customPropsFile, 'utf8')) as PropCatalogEntry[];
+    const list = JSON.parse(fs.readFileSync(file, 'utf8')) as PropCatalogEntry[];
     return Array.isArray(list) ? list.filter(p => Number.isInteger(Number(p.id))) : [];
   } catch {
     return [];
   }
 }
 
-function writeCustomProps(props: PropCatalogEntry[]): void {
-  fs.mkdirSync(path.dirname(config.customPropsFile), { recursive: true });
-  const tmp = `${config.customPropsFile}.tmp-${process.pid}`;
+function writeCustomProps(props: PropCatalogEntry[], file = config.customPropsFile): void {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.tmp-${process.pid}`;
   fs.writeFileSync(tmp, JSON.stringify(props, null, 2));
-  fs.renameSync(tmp, config.customPropsFile);
+  fs.renameSync(tmp, file);
 }
 
 function resolveEntry(packId: string, file: string): { pack: ManifestFile; entry: ResourceEntry; src: string } {
@@ -234,12 +267,12 @@ function uniquePackId(displayName: string): string {
   return id;
 }
 
-function uniqueAssetName(name: string): string {
+function uniqueAssetName(name: string, dir = config.gameAssetsDir): string {
   let candidate = name;
   let n = 2;
   const ext = path.extname(name);
   const stem = candidate.slice(0, candidate.length - ext.length);
-  while (fs.existsSync(path.join(config.gameAssetsDir, candidate))) candidate = `${stem}-${n++}${ext}`;
+  while (fs.existsSync(path.join(dir, candidate))) candidate = `${stem}-${n++}${ext}`;
   return candidate;
 }
 

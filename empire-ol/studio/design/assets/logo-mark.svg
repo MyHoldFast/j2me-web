@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="rim" x1=".15" y1="0" x2=".85" y2="1">
+      <stop offset="0" stop-color="#fff1c2"/>
+      <stop offset=".28" stop-color="#f2c368"/>
+      <stop offset=".55" stop-color="#d98f2e"/>
+      <stop offset=".8" stop-color="#f4cd85"/>
+      <stop offset="1" stop-color="#8c3a12"/>
+    </linearGradient>
+    <radialGradient id="field" cx="50%" cy="42%" r="66%">
+      <stop offset="0" stop-color="#482014"/>
+      <stop offset=".62" stop-color="#24110c"/>
+      <stop offset="1" stop-color="#140a07"/>
+    </radialGradient>
+    <radialGradient id="halo" cx="50%" cy="66%" r="46%">
+      <stop offset="0" stop-color="#d2602e" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#d2602e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="flame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe9b4"/>
+      <stop offset=".28" stop-color="#f6b64c"/>
+      <stop offset=".62" stop-color="#e2702e"/>
+      <stop offset=".86" stop-color="#b83c1c"/>
+      <stop offset="1" stop-color="#7c2310"/>
+    </linearGradient>
+    <linearGradient id="core" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff8d8"/>
+      <stop offset=".55" stop-color="#ffd47a"/>
+      <stop offset="1" stop-color="#f39a32"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 盾形 -->
+  <path d="M256 24 444 94v168c0 96-86 174-188 222C154 436 68 358 68 262V94Z"
+        fill="#120906" stroke="#0a0503" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M256 24 444 94v168c0 96-86 174-188 222C154 436 68 358 68 262V94Z"
+        fill="none" stroke="url(#rim)" stroke-width="16" stroke-linejoin="round"/>
+  <path d="M256 64 408 118v142c0 82-72 146-152 190-80-44-152-108-152-190V118Z"
+        fill="url(#field)" stroke="#7d3d17" stroke-width="4"/>
+  <path d="M256 82 392 130v130c0 74-64 132-136 172-72-40-136-98-136-172V130Z"
+        fill="none" stroke="#f0c262" stroke-width="1.6" opacity=".35"/>
+  <ellipse cx="256" cy="330" rx="150" ry="120" fill="url(#halo)"/>
+
+  <!-- 铆钉 -->
+  <g fill="#f2c368" stroke="#5a240e" stroke-width="2">
+    <circle cx="122" cy="170" r="6"/>
+    <circle cx="390" cy="170" r="6"/>
+    <circle cx="122" cy="350" r="6"/>
+    <circle cx="390" cy="350" r="6"/>
+  </g>
+
+  <!-- 余烬火焰 -->
+  <path d="M256 112c36 64 86 112 86 188 0 72-36 118-86 142-50-24-86-70-86-142 0-48 22-86 48-124 4 40 16 62 30 74 0-52-6-96 8-138Z"
+        fill="url(#flame)"/>
+  <path d="M256 248c18 40 40 64 40 100 0 36-18 60-40 70-22-10-40-34-40-70 0-32 20-60 40-100Z"
+        fill="url(#core)" opacity=".95"/>
+  <path d="M256 306c9 20 20 32 20 50 0 18-9 30-20 35-11-5-20-17-20-35 0-16 10-31 20-50Z"
+        fill="#fff6d2" opacity=".9"/>
+
+  <!-- 火种 -->
+  <g fill="#f6c453">
+    <path d="M256 66l6 8-6 8-6-8z"/>
+    <path d="M214 96c2 8-1 14-7 17 1-8 2-13 7-17Z" opacity=".85"/>
+    <path d="M298 96c-2 8 1 14 7 17-1-8-2-13-7-17Z" opacity=".85"/>
+  </g>
+
+  <!-- 底部卷草 -->
+  <g fill="none" stroke="#e0a94d" stroke-width="4" stroke-linecap="round" opacity=".7">
+    <path d="M196 392c-18-10-26-28-20-42 6-14 24-18 34-8"/>
+    <path d="M316 392c18-10 26-28 20-42-6-14-24-18-34-8"/>
+  </g>
+</svg>

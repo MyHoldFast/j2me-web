@@ -1,13 +1,13 @@
 // 设计令牌：所有颜色/间距/圆角集中在这里，组件不写魔法值。
 export const tokens = {
   color: {
-    bg: '#0f1116',
-    panel: '#161a22',
-    panelElevated: '#1d222d',
-    line: '#2a3140',
-    text: '#e2e6ee',
-    textMuted: '#8892a6',
-    accent: '#f0703a',
+    bg: '#12100e',
+    panel: '#1b1512',
+    panelElevated: '#251d18',
+    line: '#382c22',
+    text: '#efe4d4',
+    textMuted: '#a29078',
+    accent: '#d2602e',
     success: '#4cc38a',
     warning: '#e0b341',
     danger: '#ef6b6b',
