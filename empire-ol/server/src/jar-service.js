@@ -38,6 +38,11 @@ function brandMtime() {
     path.join(ROOT, 'tools', 'patch-jar.mjs'),
     path.join(ROOT, 'tools', 'patch-av-static.mjs'),
     path.join(ROOT, 'tools', 'patch-login-state.mjs'),
+    path.join(ROOT, 'tools', 'inject-art.mjs'),
+    path.join(ROOT, 'server', 'assets', 'sprites', 'farm_pond.png'),
+    path.join(ROOT, 'server', 'assets', 'sprites', 'farm_mine.png'),
+    path.join(ROOT, 'server', 'assets', 'sprites', 'farm_forest.png'),
+    path.join(ROOT, 'server', 'assets', 'sprites', 'farm_field.png'),
     path.join(ROOT, 'analysis', 'i18n-zh.json')].filter(Boolean);
   return Math.max(0, ...files.map(f => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } }));
 }
@@ -93,12 +98,20 @@ function buildJar(hostAddr) {
   if (r2.status !== 0) throw new Error(`patch-av-static 失败: ${r2.stderr || r2.stdout}`);
 
   // 把 r=60 成功后的 return 8（选服死界面）改成 return 15（游戏主界面）
+  const tmpLogin = out + '.login.jar';
   const r3 = spawnSync(process.execPath, [
-    path.join(ROOT, 'tools', 'patch-login-state.mjs'), tmpStatic, out,
+    path.join(ROOT, 'tools', 'patch-login-state.mjs'), tmpStatic, tmpLogin,
   ], { encoding: 'utf8' });
   if (r3.status !== 0) throw new Error(`patch-login-state 失败: ${r3.stderr || r3.stdout}`);
 
-  for (const f of [tmpLocalized, tmpBranded, tmpPatched, tmpStatic]) { try { fs.unlinkSync(f); } catch { /* ignore */ } }
+  // 注入农场建筑贴图 /building/9701-9704（.spr/.fr/.png）：客户端场景物件的
+  // ar 回退路径只认 JAR 资源，服务端 co.w 覆盖会破坏它。
+  const r4 = spawnSync(process.execPath, [
+    path.join(ROOT, 'tools', 'inject-art.mjs'), tmpLogin, out,
+  ], { encoding: 'utf8' });
+  if (r4.status !== 0) throw new Error(`inject-art 失败: ${r4.stderr || r4.stdout}`);
+
+  for (const f of [tmpLocalized, tmpBranded, tmpPatched, tmpStatic, tmpLogin]) { try { fs.unlinkSync(f); } catch { /* ignore */ } }
   return fs.readFileSync(out);
 }
 

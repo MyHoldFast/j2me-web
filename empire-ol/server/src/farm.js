@@ -9,19 +9,7 @@
 //   · 收获：`xfarmharvest <slot>`（bi.java:8895）。
 //   · r105 请求：`ai.b(type, tid, pos)` → type 1 生产总览 / 2 建设管理 / 3 建筑详情。
 //   · 建筑详情 status=3 的 (a,b,c,g,h,i,j...) 布局见 protocol.shopFarmResponse。
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import * as items from './items.js';
-
-const ASSETS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets');
-// 农场建筑贴图（bit19 propSegment → co.w[id][1]）。ap.b = 9700+kind。
-const FARM_PROP_FILES = {
-  9701: 'sprites/farm_pond.png',
-  9702: 'sprites/farm_mine.png',
-  9703: 'sprites/farm_forest.png',
-  9704: 'sprites/farm_field.png',
-};
 
 export const FARM_BIT = 0x20000000;
 
@@ -200,21 +188,6 @@ export const SLOT_POS = [
   { x: 13, y: 5, dir: 3 },
 ];
 
-// bit19 用的建筑贴图行（直接读 assets，避免动 PROP_CATALOG）。
-export function propArtRows(farm) {
-  if (!farm) return [];
-  return farm.buildings.map(b => {
-    const id = 9700 + Number(b.kind);
-    const file = FARM_PROP_FILES[id];
-    if (!file) return null;
-    try {
-      return { id, frames: [{ j: 1, png: fs.readFileSync(path.join(ASSETS_DIR, file)) }] };
-    } catch {
-      return null;
-    }
-  }).filter(Boolean);
-}
-
 // 农场场景的 ap 装饰对象：id = 9700+kind（ap 构造器算出的 ap.b），
 // 位置与 SLOT_POS 一致，bit25 段再把建筑 ap 挂到这些对象上。
 export function buildingProps(farm) {
@@ -286,7 +259,10 @@ export function segment(farm, ownerPid) {
     //   循环下标 n3 自动写入，不要把 slot 当字段发（多发一个字节会把
     //   后面 3 栋整体错位，实机踩过）。
     parts.push(u8(b.kind));       // by2 → ap.a：建筑类型（ap.b = 9700+kind）
-    parts.push(u8(b.level));      // by3 → ap.c：等级（取 art 帧 1）
+    // ★ by3 → ap.c 同时参与 /building/ 资源名的打包：ar.a(ap.b, ap.c)
+    //   会把帧号打进 id 高位（9701 | 帧<<16），写 1 会去找 /building/75237.spr。
+    //   场景贴图统一用帧 0 → /building/9701.spr（JAR 注入的那份）。
+    parts.push(u8(0));
     parts.push(u8(0));            // by4 → ap.b 系列（0 = 9700+kind）
     parts.push(u8(obj.n2));       // n2  → ap.e：对象格 x
     parts.push(u8(obj.layer));    // by5 → ap.f：对象格 y

@@ -81,6 +81,13 @@ TMP4="$(mktemp -t empire-s4).jar"
 node tools/patch-auto-send.mjs "$TMP2" "$TMP4"
 TMP2="$TMP4"
 
+# 3.55) 注入农场建筑贴图 /building/9701-9704（.spr/.fr/.png）。
+#       客户端场景物件的 ar 回退路径只认 JAR 资源。
+TMP5="$(mktemp -t empire-art).jar"
+node tools/inject-art.mjs "$TMP2" "$TMP5"
+rm -f "$TMP2"
+TMP2="$TMP5"
+
 # 3.6) 不再打 patch-npc-visible。
 #      怪物战斗后消失是原作逻辑（ba.e() → K=1000 帧，约 50s 重生）；
 #      NPC 通过 world.json 里 b=0 避开 e()，无需修改客户端字节码。
