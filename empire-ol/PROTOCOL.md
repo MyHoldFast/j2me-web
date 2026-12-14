@@ -1013,6 +1013,11 @@ bu + (i16 aj, utf ak, i8 al) ×3（三种材料） + i32 as, i32 at, i32 au（�
   `b=-1`（不自动触发）。`co.e(bk)` 用 `bk-1 == ap.i` 反查建筑。
 - **静态段只发首包**：场景 2048 / 贴图 524288 / ba 8192 只在进图
   第一个 r13 下发；重复下发会让客户端反复重建地图。
+- **农场建筑贴图**：bit25 每栋第 2 字节（ap.c/level）写 0，客户端
+  `ar.a(ap.b, 0, null)` 才会去 JAR 找 `/building/<id>.spr`
+  （写 1 会打包成 `/building/75237.spr`）。JAR 侧由
+  `tools/inject-art.mjs` 注入 `.spr/.fr/.png` 三件套；`.spr` 必须带
+  动作段与状态段（`r.a()` 依赖 `ar.e` 计算绘制边界）。
 - **r105**：
   - type=1 生产总览：`[105][i16 1][u8 n] + n×[u8 a,c,g + i32 剩余秒]
     + UTF label + u8 b + i32 总秒`；

@@ -1002,19 +1002,32 @@ export function bxNameListResponse(players = []) {
 //         按 j=1..10 升序，对置位帧写 [i16 长度][PNG] → co.w[id][j]
 //   [u8 M] 第二段 co.v/co.u 记录数（给 0 = 空）
 // coScene 的 ap 段 id 必须与这里一致，否则装饰不显示。
-export function propSegment(props = []) {
-  if (!props.length) return Buffer.from([0]);
-  const parts = [u8(props.length * 2)];
+export function propSegment(props = [], spriteArt = []) {
+  if (!props.length && !spriteArt.length) return Buffer.from([0]);
+  const parts = [u8((props.length * 2) & 0xff)];
   for (const p of props) {
     const frames = (p.frames || [])
-      .filter(f => f.j >= 1 && f.j <= 10 && Buffer.isBuffer(f.png) && f.png.length)
+      // model：创作台导出的 .spr 字节（优先于 PNG）
+      .filter(f => f.j >= 1 && f.j <= 10
+        && ((Buffer.isBuffer(f.model) && f.model.length)
+          || (Buffer.isBuffer(f.png) && f.png.length)))
       .sort((a, b) => a.j - b.j);
     let mask = 0;
     for (const f of frames) mask |= 1 << f.j;
     parts.push(i16(p.id), i16(mask));
-    for (const f of frames) parts.push(i16(f.png.length), f.png);
+    for (const f of frames) {
+      const data = Buffer.isBuffer(f.model) && f.model.length ? f.model : f.png;
+      parts.push(i16(data.length), data);
+    }
   }
-  parts.push(u8(0));   // 第二段：co.v / co.u 空
+  // 第二段：co.v / co.u（ar 的 `/building/` 路径用它们加载子图）
+  // 每条：i16 id + u8 v长度 + v（帧矩形表）+ i16 u长度 + u（PNG）
+  parts.push(u8(Math.min(spriteArt.length, 255)));
+  for (const a of spriteArt) {
+    const v = Buffer.isBuffer(a.v) ? a.v : Buffer.alloc(0);
+    const u = Buffer.isBuffer(a.u) ? a.u : Buffer.alloc(0);
+    parts.push(i16(a.id ?? 0), u8(v.length & 0xff), v, i16(u.length), u);
+  }
   return Buffer.concat(parts);
 }
 

@@ -136,8 +136,24 @@ test('农场场景：建筑贴图/坐标与点击 ba 对齐（co/bit13/bit19）'
   assert.ok(first.includes(Buffer.from('池塘', 'utf8')), 'bit13 含建筑 ba');
   assert.ok(first.includes(Buffer.from('综合农场', 'utf8')), 'bit25 含农场名');
 
-  // 后续 r13 不再重复场景段，否则客户端会反复「正在创建地图…」。
+  // 后续 r13 不再重复场景/农场建筑段：bit25 若每包都发会重建场景 ap，
+  // 把刚加载好的 ap.j 覆盖成 null（客户端会无限重发 fra 请求）。
   const next = handleMap({ r: '13', pid: String(p.id), map: String(fid), b: '2', t: '0' });
   assert.equal(next.includes(Buffer.from([0x25, 0xe5])), false, '不重复下发场景对象');
-  assert.ok(next.includes(Buffer.from('综合农场', 'utf8')), '农场段仍需每包更新');
+  assert.equal(next.includes(Buffer.from('综合农场', 'utf8')), false,
+    '后续 bit25 回 u8(0)，不重建建筑 ap');
+});
+
+test('农场 bit25 建筑段：6 字节/栋，ap.c=0（让客户端走 /building/9701.spr）', () => {
+  const p = { name: '己', bag: [] };
+  farm.create(p, 1);
+  const seg = farm.segment(p.farm, Number(p.id) || 7);
+  // u8 4 + i32 owner + UTF name + i16 points + 3×u8 + u8 栋数 → 之后每栋 6 字节
+  let off = 1 + 4;
+  off += 2 + seg.readUInt16BE(off);
+  off += 2 + 3 + 1;
+  const b0 = [...seg.subarray(off, off + 6)];
+  assert.deepEqual(b0.slice(0, 3), [1, 0, 0],
+    'kind=1 / level 字节=0（ap.c=0）/ by4=0');
+  assert.equal(b0.length, 6, '每栋固定 6 字节');
 });

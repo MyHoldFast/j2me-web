@@ -201,6 +201,10 @@ export function handleMainLogin(params, ctx = {}) {
   //   co/ba/地面贴图 → 进去是空白地图（12-10 实机反馈）。
   baSyncedMap.delete(pid);
   posSynced.delete(pid);
+  // 农场静态段同理：新客户端没有场景缓存，重登后首个农场 r13 必须重发
+  // co+ba+bit25，否则只看到旧场景/没有建筑。
+  farmSceneSent.delete(pid);
+  farmStateSent.delete(pid);
   const mapId = Number.parseInt(params.map ?? '1', 10) || 1;
   if (acc) {
     // pid → 登录会话绑定。r=65 只带 pid：优先认请求里的 key，
@@ -340,7 +344,12 @@ const pendingMaps = new Map();
 // 已下发过静态段的农场图（pid -> mapId）。场景段(2048)/贴图(524288)/ba(8192)
 // 只在**进图第一个 r13**发一次：每包都发会让客户端反复「正在创建地图…」，
 // 贴图也永远加载不完（实机踩过）。
-const farmSceneSent = new Map();    // pid -> r=90 选中的目标地图（下一次 r13 生效）
+const farmSceneSent = new Map();
+// 农场建筑段是否已经挂过（pid -> mapId）。bit25 每次都会重建场景 r 对象的 ap，
+// 若每个 r13 都发，会立刻把刚加载好的贴图（ap.j）覆盖成 null —— 客户端
+// 于是无限重发 fra 请求。只在进图首包发一次完整农场段，后续回 u8(0)；
+// aW/aV 在前一次解析里已保留（ai.g: `if (count<=0) return;`）。
+const farmStateSent = new Map();    // pid -> r=90 选中的目标地图（下一次 r13 生效）
 const chatCursor = new Map();     // pid -> 已下发过的聊天时间戳
 
 /** xenter / 传送门共用：登记目标图，下一次 r13 生效。 */
@@ -1046,7 +1055,9 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
   if (type === 'farm') {
     const owner = farm.farmOwnerOfMap(mapId);
     if (!owner) return u8(0);
+    if (farmStateSent.get(String(pid)) === Number(mapId)) return u8(0);
     const acc = accounts.findPlayer(owner);
+    farmStateSent.set(String(pid), Number(mapId));
     return farm.segment(acc ? farm.farmOf(acc) : null, owner);
   }
   if (onFarm) {
@@ -1062,6 +1073,8 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
     if (type === 'ba2') return missionSegment([]);
     if (type === 'stats') return u8(0);
     if (type === 'entities') return Buffer.concat([u8(0), u8(0)]);
+    if (type === 'tex') return u8(0);
+    if (type === 'timer' || type === 'time') return i32(0);
   }
   switch (type) {
     case 'player': {
@@ -1196,7 +1209,8 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
                            grid: (y,x) => m.grid[y]?.[x] ?? 0,
                            // 碰撞位图与服务端 isWalkable 同源：客户端移动/游走同规则
                            blocked: (y,x) => !world.isWalkable(m, x, y),
-                           props: m.props || [] })
+                           // mapProps 会给 PG/旧数据里缺 gate 的传送门补 9004
+                           props: world.mapProps(m) })
                : coScene({});
     }
     case 'ba1': {
@@ -1207,10 +1221,20 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
       const m = world.getMap(mapId);
       const groups = m?.monsterGroups || [];
       const defaultGid = groups[0]?.id ?? 1;
+      // ★ 传送门格不能站战斗 ba：客户端先判定碰撞开战，玩家会以为“门的位置
+      //   只有一个战斗 NPC”。内容/PG 里的旧摆位可能仍有重叠，运行时再兜底过滤。
+      const portalTiles = new Set((m?.portals || [])
+        .map(p => `${Number(p.x)},${Number(p.y)}`));
       const bas = [
         ...(m?.bas || []),
-        ...(m?.mobs || []).map(x => mobToBaObject(x, x.groupId ?? defaultGid)),
-      ];
+        ...(m?.mobs || [])
+          .filter(x => !portalTiles.has(`${Number(x.x)},${Number(x.y)}`))
+          .map(x => mobToBaObject(x, x.groupId ?? defaultGid)),
+      // ★ sprite(bz)<=0 的 ba 客户端不加载模型（bg=null），但 type>0 时仍会
+      //   在头顶画交互图标 → 地图上只剩一个悬空图标，玩家不知道是什么。
+      //   这类条目（如内容包里的空任务锚点 8999）不进入场景；任务定义仍走
+      //   bit14 的 missionSegment（那边按 questIds 单独合并，不依赖 ba1）。
+      ].filter(b => Number(b.sprite) > 0);
       return bas.length ? baSegment(bas) : i16(0);
     }
     case 'ba2': {
@@ -1275,16 +1299,15 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
       // bit19(524288) → ai.k(dis) @ ai.java:3266 → co.w[id][帧] 装饰贴图
       const farmOwner = farm.farmOwnerOfMap(mapId);
       if (farmOwner) {
+        // 农场建筑贴图走客户端 JAR 的 /building/9701-9704（tools/inject-art.mjs）。
+        // 服务端只发 1 号图原有装饰物的模型/贴图。
         const base = world.getMap(1);
-        const acc = accounts.findPlayer(farmOwner);
-        const f = acc ? farm.farmOf(acc) : null;
-        return propSegment([
-          ...(base ? world.propResources(base) : []),
-          ...farm.propArtRows(f),
-        ]);
+        const art = base ? world.propArt(base) : { props: [], spriteArt: [] };
+        return propSegment(art.props, art.spriteArt);
       }
       const m = world.getMap(mapId);
-      return propSegment(m ? world.propResources(m) : []);
+      const art = m ? world.propArt(m) : { props: [], spriteArt: [] };
+      return propSegment(art.props, art.spriteArt);
     }
     case 'res': {
       const m = world.getMap(mapId);
@@ -1505,13 +1528,23 @@ export function handleMap(params = {}) {
   // 场景(2048) | 建筑点击 ba(8192) | 建筑贴图(524288)。
   if ((Number(map) & farm.FARM_BIT) !== 0) {
     const first = farmSceneSent.get(pidKey) !== map;
-    flags = 2 | 256 | (1 << 25);
+    // ★ 必须应答客户端本次请求的所有位，否则它会无限重发同一个 b=...
+    //   农场不需要的段在 mapSegmentPayload 里回安全空包。
+    // ★ bit25 只在首包发：ai.n case 0x2000000 会先 `aW=0` 再解析农场段，
+    //   之后每包发空段会把农场主（aW）清掉 → 客户端把玩家判成非农场主，
+    //   建筑菜单变成「收获物品」且生产/收获按钮失效（实机踩过）。
+    flags = (requested & 0x7FFFFFFC & ~(1 << 25)) | 2 | 256;
     if (first) {
-      flags |= 2048 | 8192 | 524288;
+      // 贴图(524288) 不能和场景(2048)同包：客户端按 bit 升序解析，
+      // bit19 在 bit25 之前，bo.c() 建贴图队列时农场 ap 还没挂上，
+      // 队列里只有场景占位对象 → 农场建筑永远 ap.j=null。
+      // 首包发场景+ba+农场段，客户端随后自己会发 b=524288 的 r13。
+      flags |= 2048 | 8192 | (1 << 25);
       farmSceneSent.set(pidKey, map);
     }
   } else {
     farmSceneSent.delete(pidKey);
+    farmStateSent.delete(pidKey);
   }
   // 调试开关：按位覆盖下发段，用来二分定位"哪一包让客户端退回登录"。
   // 例：EMPIRE_MAP_MASK_OVERRIDE=0x19291a
