@@ -336,7 +336,11 @@ function teamInviteTargetOf(cmd, map, selfPid) {
   return m;
 }
 const arenaRows = new Map();      // pid -> 最近一次 r47 对手列表（按顺序）
-const pendingMaps = new Map();    // pid -> r=90 选中的目标地图（下一次 r13 生效）
+const pendingMaps = new Map();
+// 已下发过静态段的农场图（pid -> mapId）。场景段(2048)/贴图(524288)/ba(8192)
+// 只在**进图第一个 r13**发一次：每包都发会让客户端反复「正在创建地图…」，
+// 贴图也永远加载不完（实机踩过）。
+const farmSceneSent = new Map();    // pid -> r=90 选中的目标地图（下一次 r13 生效）
 const chatCursor = new Map();     // pid -> 已下发过的聊天时间戳
 
 /** xenter / 传送门共用：登记目标图，下一次 r13 生效。 */
@@ -1047,7 +1051,14 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
   }
   if (onFarm) {
     // 农场图不是战斗图：不发怪物/NPC/任务表，避免把 base 地图的 ba 带进农场。
-    if (type === 'ba1') return i16(0);
+    // 农场建筑点击载体（bi.java:18918）：4 个 bz=0 的隐形 ba，
+    // bk = slot+1，客户端 co.e(bk) 反查到场景 ap 后弹窗口 156。
+    if (type === 'ba1') {
+      const owner = farm.farmOwnerOfMap(mapId);
+      const acc = owner ? accounts.findPlayer(owner) : null;
+      const rows = farm.buildingBas(acc ? farm.farmOf(acc) : null);
+      return rows.length ? baSegment(rows) : i16(0);
+    }
     if (type === 'ba2') return missionSegment([]);
     if (type === 'stats') return u8(0);
     if (type === 'entities') return Buffer.concat([u8(0), u8(0)]);
@@ -1161,6 +1172,24 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
     }
     case 'chat': return chatSegmentFor(accounts.findPlayer(pid));
     case 'co': {
+      // 农场图：客户端 `co.c(场景 id) == 2` 才走 bi.java:18918 的农场建筑交互，
+      // 所以场景 id 必须是 0x20000000|pid；场景本身用 1 号图的地形 + 4 栋建筑。
+      const farmOwner = farm.farmOwnerOfMap(mapId);
+      if (farmOwner) {
+        const base = world.getMap(1) || { width: 16, height: 12 };
+        const acc = accounts.findPlayer(farmOwner);
+        const f = acc ? farm.farmOf(acc) : null;
+        const extra = farm.buildingProps(f);
+        const buildingTiles = new Set(extra.map(p => `${p.gx},${p.gy}`));
+        return coScene({
+          id: Number(mapId), name: f?.name || '农场',
+          width: base.width, height: base.height,
+          layers: base.layers, tiles: world.tileSet(base),
+          grid: (y, x) => base.grid?.[y]?.[x] ?? 0,
+          blocked: (y, x) => !world.isWalkable(base, x, y) || buildingTiles.has(`${x},${y}`),
+          props: [...(base.props || []), ...extra],
+        });
+      }
       const m = world.getMap(mapId);
       return m ? coScene({ id: m.id, name: m.name, width: m.width, height: m.height,
                            layers: m.layers, tiles: world.tileSet(m),
@@ -1244,6 +1273,16 @@ function mapSegmentPayload(type, mapId = 1, pid = 1) {
     case 'spx': return u8(0);
     case 'fra': {
       // bit19(524288) → ai.k(dis) @ ai.java:3266 → co.w[id][帧] 装饰贴图
+      const farmOwner = farm.farmOwnerOfMap(mapId);
+      if (farmOwner) {
+        const base = world.getMap(1);
+        const acc = accounts.findPlayer(farmOwner);
+        const f = acc ? farm.farmOf(acc) : null;
+        return propSegment([
+          ...(base ? world.propResources(base) : []),
+          ...farm.propArtRows(f),
+        ]);
+      }
       const m = world.getMap(mapId);
       return propSegment(m ? world.propResources(m) : []);
     }
@@ -1462,7 +1501,18 @@ export function handleMap(params = {}) {
   // 农场图：bit25 农场信息段（0x2000000），客户端据此把建筑挂到场景 r 对象。
   // ★ 只发 2(玩家) | 256(mapId) | bit25，避免把普通地图的 questflags/背包/
   //   ba 段带进农场（早期段解析异常会让客户端整包丢弃，连 mapId 都不切）。
-  if ((Number(map) & farm.FARM_BIT) !== 0) flags = 2 | 256 | (1 << 25);
+  // 农场图：玩家(2) | 地图 id(256) | 农场段(bit25)；进图首包再补
+  // 场景(2048) | 建筑点击 ba(8192) | 建筑贴图(524288)。
+  if ((Number(map) & farm.FARM_BIT) !== 0) {
+    const first = farmSceneSent.get(pidKey) !== map;
+    flags = 2 | 256 | (1 << 25);
+    if (first) {
+      flags |= 2048 | 8192 | 524288;
+      farmSceneSent.set(pidKey, map);
+    }
+  } else {
+    farmSceneSent.delete(pidKey);
+  }
   // 调试开关：按位覆盖下发段，用来二分定位"哪一包让客户端退回登录"。
   // 例：EMPIRE_MAP_MASK_OVERRIDE=0x19291a
   const maskOverride = process.env.EMPIRE_MAP_MASK_OVERRIDE;
