@@ -1334,9 +1334,10 @@ test('r90 世界地图列表 + 选图挂起（ai.b @ ai.java:1770）', () => {
   assert.equal(b.readUInt8(p), 0); p += 1;   // 无附加图片
   assert.equal(p, b.length, 'r90 字节完全消费');
 
-  // 选图确认（客户端再发一次 r90&map=<c>）→ 下一次 r13 响应头换成目标图
-  handleMapSwitch({ pid, map: '2' });
-  const switched = handleMap({ r: '13', pid, map: '1', b: '2304' });
+  // 选图确认（客户端再发一次 r90&map=<c>）→ 直接回 head=13，
+  // 客户端 bi.b 按首字节分发，响应头 n3 就是目标图。
+  const switched = handleMapSwitch({ pid, map: '2' });
+  assert.equal(switched[0], 13, '选图回 r13 包（不是 r90 列表）');
   assert.equal(switched.readInt32BE(5), 2, '响应头 n3 = 目标地图');
   const back = handleMap({ r: '13', pid, map: '1', b: '2304' });
   assert.equal(back.readInt32BE(5), 1, '切换只生效一次');

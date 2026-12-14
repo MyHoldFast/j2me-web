@@ -3503,7 +3503,14 @@ function accNameOf(acc) {
 export function handleMapSwitch(params = {}) {
   const pid = String(Number.parseInt(params.pid ?? '0', 10) || 0);
   const target = Number.parseInt(params.map ?? '0', 10) || 0;
-  if (target > 0) pendingMaps.set(pid, target);
+  if (target > 0) {
+    pendingMaps.set(pid, target);
+    // ★ 世界地图「进入 <地图>」：客户端 r=90 只用来发请求，真正换图仍只认
+    //   r13 头（ai.n case 256 → aJ=n3 → ai.ae()）。而 r=90 的回包解析器
+    //   不会换图，所以这里直接回一个 **head=13** 包；客户端 bi.b 按首字节
+    //   分发，会走 case 13 应用 pending 地图（家园→荒村实测）。
+    return handleMap({ r: '13', pid: String(pid), map: '0', b: '0', t: '0' });
+  }
   const maps = (world.allMaps?.() || [])
     .filter(m => Number(m.id) >= 1 && Number(m.id) <= 10);
   const list = maps.map((m, i) => ({

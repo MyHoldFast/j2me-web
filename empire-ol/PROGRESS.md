@@ -1258,6 +1258,22 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
   xfarm 命令/ce type4 进农场 + bit25 段）；
   server **681 单测（680 通过 + 1 PG 跳过）**；`content:check` OK。
 
+### 5.85 家园（121 号图）接入
+
+- **客户端证据**：主菜单 `Home` 子菜单第 1 项 `Into the home`
+  （`av.M = ["Into the home", ...]`，bi.java:1621/13656）→
+  `ce type4 e=10 f=10 m=121`（bi.java:13667）。
+- **内容**：`server/content/world.v2.json` 新增 `maps[121] 家园`：
+  12×12 石砖室内、边界不可走、固定落点 (10,10)，3 个装饰物，
+  (10,9) 一格传送门回荒村（world.portalAt 在移动后切图）。
+- **PG 权威模式**：`world.applyDbMaps(rows,{mergeContentOnly:true})`
+  只补 PG 里没有的 content-only 图（121），不覆盖已有图；
+  `index.js` 启动调用时传该选项。
+- **真机**：Home → 进入家园 → `ai.aJ=121`、落点 (10,10)、
+  场景稳定（`/tmp/home-map2.png`）；向北走一格 → 传送门回 1 号图。
+- 测试：`server/test/homeMap.test.js`（内容加载/落点/传送门/
+  PG 合并）与 `content.test.js` 地图计数 9。
+
 ### 6. 验证
 
 - server：**660 单测（659 通过 + 1 条 PG 按需跳过）**，新增
