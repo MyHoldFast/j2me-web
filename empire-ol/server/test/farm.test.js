@@ -113,3 +113,31 @@ test('ce type4 m=0x20000000|pid：r13 进农场图并下发农场段', () => {
   assert.ok(flags & (1 << 25), '带 bit25 农场信息段');
   assert.ok(resp.includes(Buffer.from('农场', 'utf8')), '包含农场名');
 });
+
+test('农场场景：建筑贴图/坐标与点击 ba 对齐（co/bit13/bit19）', () => {
+  const p = newPlayer('scene');
+  farm.create(p, 1);
+  const props = farm.buildingProps(p.farm);
+  assert.deepEqual(props.map(x => x.id), [9701, 9702, 9703, 9704], 'ap.b = 9700+kind');
+  assert.deepEqual(props.map(x => [x.gx, x.gy]), farm.SLOT_POS.map(x => [x.x, x.y]),
+    '场景对象坐标 = SLOT_POS');
+  const bas = farm.buildingBas(p.farm);
+  assert.deepEqual(bas.map(b => b.id), [1, 2, 3, 4], 'ba.bk = slot+1（co.e 反查 ap.i）');
+  assert.ok(bas.every(b => b.sprite === 0 && b.kind === 0), 'bz=0 才不会被 co.c 换成占位 ba');
+
+  const fid = farm.farmMapId(p.id);
+  handleHeartbeat({ r: '12', pid: String(p.id), map: '1', d: type4Hex(p.id, fid) });
+
+  // 进图第一个 r13：场景 2048 + ba 8192 + 贴图 524288 + 农场段一次性下发。
+  const first = handleMap({ r: '13', pid: String(p.id), map: '1', b: '0', t: '1' });
+  const fidBuf = Buffer.alloc(4); fidBuf.writeInt32BE(fid, 0);
+  assert.ok(first.includes(fidBuf), '场景 id = 农场图 id（co.c==2 才走农场交互）');
+  assert.ok(first.includes(Buffer.from([0x25, 0xe5])), '场景含 9701 建筑对象');
+  assert.ok(first.includes(Buffer.from('池塘', 'utf8')), 'bit13 含建筑 ba');
+  assert.ok(first.includes(Buffer.from('综合农场', 'utf8')), 'bit25 含农场名');
+
+  // 后续 r13 不再重复场景段，否则客户端会反复「正在创建地图…」。
+  const next = handleMap({ r: '13', pid: String(p.id), map: String(fid), b: '2', t: '0' });
+  assert.equal(next.includes(Buffer.from([0x25, 0xe5])), false, '不重复下发场景对象');
+  assert.ok(next.includes(Buffer.from('综合农场', 'utf8')), '农场段仍需每包更新');
+});

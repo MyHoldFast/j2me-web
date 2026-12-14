@@ -9,7 +9,19 @@
 //   · 收获：`xfarmharvest <slot>`（bi.java:8895）。
 //   · r105 请求：`ai.b(type, tid, pos)` → type 1 生产总览 / 2 建设管理 / 3 建筑详情。
 //   · 建筑详情 status=3 的 (a,b,c,g,h,i,j...) 布局见 protocol.shopFarmResponse。
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import * as items from './items.js';
+
+const ASSETS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets');
+// 农场建筑贴图（bit19 propSegment → co.w[id][1]）。ap.b = 9700+kind。
+const FARM_PROP_FILES = {
+  9701: 'sprites/farm_pond.png',
+  9702: 'sprites/farm_mine.png',
+  9703: 'sprites/farm_forest.png',
+  9704: 'sprites/farm_field.png',
+};
 
 export const FARM_BIT = 0x20000000;
 
@@ -175,9 +187,70 @@ export function detailRow(farm, slot) {
   };
 }
 
+// 四个建筑槽位对应的场景 r 对象（实测自客户端 ai.D.n：ap.e=层内 x、ap.f=层）。
+// 位置同时给 bit25 段（挂 ap）和 bit13 段（点击用 ba）复用，保证点到的
+// 就是看到的建筑。
+// 农场场景里 4 栋建筑的格坐标（y=5 一行，玩家从 y=6 面朝上交互）。
+// 注意：客户端 co.a(objId, layer) 的「layer」实际是场景对象所在 **y**，
+// objId 是对象的 **x**（co.java:280 `r.g.e == n`，r.g.e 是格 x）。
+export const SLOT_POS = [
+  { x: 4,  y: 5, dir: 3 },
+  { x: 7,  y: 5, dir: 3 },
+  { x: 10, y: 5, dir: 3 },
+  { x: 13, y: 5, dir: 3 },
+];
+
+// bit19 用的建筑贴图行（直接读 assets，避免动 PROP_CATALOG）。
+export function propArtRows(farm) {
+  if (!farm) return [];
+  return farm.buildings.map(b => {
+    const id = 9700 + Number(b.kind);
+    const file = FARM_PROP_FILES[id];
+    if (!file) return null;
+    try {
+      return { id, frames: [{ j: 1, png: fs.readFileSync(path.join(ASSETS_DIR, file)) }] };
+    } catch {
+      return null;
+    }
+  }).filter(Boolean);
+}
+
+// 农场场景的 ap 装饰对象：id = 9700+kind（ap 构造器算出的 ap.b），
+// 位置与 SLOT_POS 一致，bit25 段再把建筑 ap 挂到这些对象上。
+export function buildingProps(farm) {
+  if (!farm) return [];
+  return farm.buildings.map(b => ({
+    id: 9700 + Number(b.kind),
+    frame: 1,
+    gx: SLOT_POS[Number(b.slot) % SLOT_POS.length].x,
+    gy: SLOT_POS[Number(b.slot) % SLOT_POS.length].y,
+  }));
+}
+
 // r13 bit25（0x2000000）农场信息段：ai.g(dis) @ ai.java:3046。
 //   u8 count>0 / i32 owner / UTF name / i16 points / u8 aY / u8 aZ / u8 ba /
 //   u8 nBuildings / 每栋 u8 kind,u8 level,u8 x,u8 slot,u8 layer,u8 flag
+// 农场建筑的点击载体：客户端把农场建筑画成场景 ap，但**交互**走 ba：
+// bi.java:18918 `a(ba)` → `co.e(bk)`（bk-1 就是 ap.i）→ 窗口 156。
+// 所以农场图必须在 bit13 发 4 个「隐形」ba（sprite=0 → ba.d() 不改状态，
+// 客户端 co.c() 才返回真实 ba；有 sprite 时 h()!=0 会返回占位 ba.a）。
+export function buildingBas(farm) {
+  if (!farm) return [];
+  return farm.buildings.map(b => {
+    const kind = KIND[b.kind] || KIND[4];
+    const pos = SLOT_POS[Number(b.slot) % SLOT_POS.length];
+    return {
+      id: Number(b.slot) + 1,             // bk：co.e(bk) 用 bk-1 匹配 ap.i
+      name: `${kind.name} Lv${b.level}`,
+      kind: 0,                            // bj=0：NPC 类，不触发战斗
+      x: pos.x, y: pos.y, dir: pos.dir,
+      sprite: 0,                          // bz=0：不画精灵，只做点击目标
+      b: -1,                              // 不自动触发（3 = 靠近自动）
+      J: true,
+    };
+  });
+}
+
 export function segment(farm, ownerPid) {
   if (!farm) {
     return Buffer.from([0]);
@@ -206,19 +279,17 @@ export function segment(farm, ownerPid) {
   //   layer 1: ap.e=13, layer 2: ap.e=14, layer 8: ap.e=9, layer 9: ap.e=7
   // 客户端 `co.a(n2, by5)` 按「层 + ap.e」把建筑挂上去；用 9000+ 的自造 id
   // 会找不到 r 对象 → 农场上看不到建筑。
-  const SLOT_OBJ = [
-    { n2: 13, layer: 1 },
-    { n2: 14, layer: 2 },
-    { n2: 9, layer: 8 },
-    { n2: 7, layer: 9 },
-  ];
+  const SLOT_OBJ = SLOT_POS.map(p => ({ n2: p.x, layer: p.y }));
   for (const b of farm.buildings) {
     const obj = SLOT_OBJ[Number(b.slot) % SLOT_OBJ.length];
-    parts.push(u8(b.kind));       // by2 → ap.a：建筑类型
-    parts.push(u8(b.level));      // by3 → ap.c：等级
-    parts.push(u8(b.slot));       // n3  → ap.i：slot（r105 type3 的 pos）
-    parts.push(u8(obj.n2));       // n2  → ap.e：场景 r 对象 id
-    parts.push(u8(obj.layer));    // by5 → ap.f：场景层
+    // ★ 每栋固定 6 字节（ai.g @ ai.java:3060）。ap.i（slot）由客户端
+    //   循环下标 n3 自动写入，不要把 slot 当字段发（多发一个字节会把
+    //   后面 3 栋整体错位，实机踩过）。
+    parts.push(u8(b.kind));       // by2 → ap.a：建筑类型（ap.b = 9700+kind）
+    parts.push(u8(b.level));      // by3 → ap.c：等级（取 art 帧 1）
+    parts.push(u8(0));            // by4 → ap.b 系列（0 = 9700+kind）
+    parts.push(u8(obj.n2));       // n2  → ap.e：对象格 x
+    parts.push(u8(obj.layer));    // by5 → ap.f：对象格 y
     parts.push(u8(b.state === 'growing' ? 1 : 0)); // by6
   }
   return Buffer.concat(parts);
