@@ -18,6 +18,7 @@ import * as gems from './gems.js';
 import * as wedding from './wedding.js';
 import * as skills from './skills.js';
 import * as gm from './gm.js';
+import * as push from './push.js';
 import * as chat from './chat.js';
 import { playerFor } from './handlers.js';
 import { goldOf, ledgerTail, spendGold, economySummary } from './economy.js';
@@ -749,6 +750,38 @@ export function handleLiveOpsApi(req, res, pathname, config = {}, deps = {}) {
       }
       savePlayer(accounts, r.player);
       return res.ok ? ok({ nation: res.nation }) : fail(400, res.reason || '审批失败');
+    });
+  }
+
+  if (method === 'POST' && pathname === '/api/nations/invite') {
+    return bodyOr(body => {
+      const r = ownPlayer(body.pid);
+      if (r.error) return send(r);
+      const target = accounts.findPlayer(body.targetPid);
+      if (!target) return fail(404, '目标角色不存在');
+      const res = social.inviteNation(r.player, target.id);
+      savePlayer(accounts, r.player);
+      // 被邀请者下一次心跳会收到 ce type41，客户端自动发 xcountryacceptinvite
+      return res.ok ? ok({ nationId: res.nationId, targetPid: String(target.id) })
+        : fail(400, res.reason || '邀请失败');
+    });
+  }
+
+  if (method === 'POST' && pathname === '/api/nations/kick') {
+    return bodyOr(body => {
+      const r = ownPlayer(body.pid);
+      if (r.error) return send(r);
+      const target = accounts.findPlayer(body.targetPid);
+      if (!target) return fail(404, '目标角色不存在');
+      const res = social.kickNationMember(r.player, target.id, { targetPlayer: target });
+      if (res.ok) {
+        target.nationId = null;
+        savePlayer(accounts, target);
+        try { push.control(target.id, 'xreset_country 0'); } catch { /* ignore */ }
+      }
+      savePlayer(accounts, r.player);
+      return res.ok ? ok({ nationId: res.nationId, kicked: res.kicked, members: res.members })
+        : fail(400, res.reason || '踢人失败');
     });
   }
 

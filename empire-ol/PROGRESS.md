@@ -1,5 +1,44 @@
 # 烬野 / Emberwild 逆向复活进度
 
+## 最新进展（2026-12-14 续：国家邀请/踢人真机闭环 + 心跳尾部聊天通道）
+
+### 1. 国家邀请：客户端请求窗是死代码 → 改走聊天命令
+
+- 逆向确认：`ce type41`（`l`=邀请者、`m`=被邀请者，`ce.java:544`）解析后会
+  `ce.b(ce)` 进 `ce.d`；但把 `ce.d` 变成可见请求列表的 `bi.q()`
+  （`bi.java:5407`）**没有任何调用点**，窗口 69/70 与其中的
+  `xcountryacceptinvite <l>`（`bi.java:5401`）全是死代码。
+- 服务端补齐：`social.inviteNation` / `acceptNationInvite` / `kickNationMember`；
+  `xcommands` 新增 `xcountryacceptinvite`（短别名 `xi <邀请者pid>`）、
+  `xcountrykick`（短别名 `xk <pid>`，客户端菜单 `av.d(356)` 发长名）。
+- 邀请时同时下发聊天提示「国家「X」邀请你加入，聊天输入 xi <id> 接受」；
+  接受/踢人都同步 `pushNationInfo`，客户端国家 id/官阶/名字实时变化。
+
+### 2. ★ 心跳尾巴本来就能带聊天/命令段
+
+- `ai.k` 解析完 r=12 的 ce 命令后还会调 `ai.u(dis)`（`ai.java:4463`），
+  格式与 r13 bit1024 聊天段一致。以前没利用，导致 `push.notify/control`
+  只能等换图（r13 一轮加载结束后客户端不再请求）。
+- 现在 `handleHeartbeat` 把 `chatSegmentFor` 追加到响应尾部：
+  邀请提示、国家命令、竞技配对通知等都在 ≤10s 内到达客户端。
+  真机验证：`xi 24` 接受后客户端下一次心跳就出现 `bG=1/bI=1/bH=测试国`；
+  `xk 1000` 踢人后客户端 `bG=0/bI=0/bH=""`。
+
+### 3. 单 token 命令被客户端静默丢弃（真机踩坑）
+
+- `bi.b(String)` 第一行 `if (arr.length < 2) return;`（`bi.java:19239`），
+  所以 `xreset_country`、`xfullupdate` 必须带占位参数（`xreset_country 0`）。
+  之前踢人后客户端国家不消失就是这个原因。
+
+### 4. 测试
+
+- 新增 `server/test/nationInvite.test.js`；`marriage-chat` / `regression-audit`
+  / `nation-push` 按「通知在心跳尾部」调整断言。
+- 全量：**698 单测（697 通过 + 1 PG 跳过）**，`content:check` 保持通过。
+
+---
+
+
 ## 最新进展（2026-12-13 续：推送通道接入 + NPC 菜单打通）
 
 承接上午的回归调研，这一轮把「后端有、客户端没入口」的系统真正接上，并破解了 NPC 菜单。

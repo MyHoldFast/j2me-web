@@ -24,7 +24,9 @@ test('登录推送国家身份：无国家 xreset_country；有国家 id/name/ra
   texts(p.id);                                   // 清掉历史队列
 
   handleMainLogin({ pid: String(p.id), map: '1' });
-  assert.ok(texts(p.id).includes('xreset_country'), '无国家时必须清空客户端国家状态');
+  // 必须带参数：bi.b(String) 开头 `if (arr.length < 2) return;`（bi.java:19239），
+  // 单 token 命令会被客户端整条丢弃（真机踩过：踢人后客户端国家还在）。
+  assert.ok(texts(p.id).includes('xreset_country 0'), '无国家时必须清空客户端国家状态');
 
   assert.equal(social.createNation(p, '测试国').ok, true);
   handleMainLogin({ pid: String(p.id), map: '1' });

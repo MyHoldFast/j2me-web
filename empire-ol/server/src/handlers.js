@@ -1,6 +1,6 @@
 // 协议 handler 实现。每个 handler 的证据写在注释里，指向 decompiled/*.java 行号。
 // 原则：只返回源码证据支持的字节结构，不猜字段值。
-import { loginResponse, stringTableResponse, ok, i16, utf, u8, i32, playerEntity, pListResponse, loginFullResponse, npcEntity, heartbeatResponse, coScene, resourceSegment, propSegment, bxListResponse, bxNameListResponse, inventorySegment, taskListResponse, beListResponse, battleReportResponse, list23Response, list24Response, mailListResponse, mailDetailResponse, petFusionResponse, bvListResponse, simplePlayerListResponse, searchListResponse, playerDetailListResponse, nationMemberResponse, confirmResponse, equipmentListResponse, profileResponse, warehouseResponse, rankRowsResponse, combatCommandResponse, itemOpResponse, shopListResponse, shopFarmResponse, nationTextResponse, nationBuildingResponse, nationInfoResponse, attributeListResponse, textMessageResponse, moveAckResponse, merchantListResponse, petDetailResponse, skillDetailResponse, itemDetailResponse, commandResultResponse, auctionListResponse, gemListResponse, shopEnterResponse, shopLeaveResponse, mapUpdateResponse, itemUseResponse, skillOpResponse, rankPairListResponse, arenaInfoResponse, arenaDetailResponse, rankListResponse, battleActionResponse, zoneLoginResponse, removePlayerResponse, captchaResponse, skillInfoResponse, sessionCheckResponse, battleStartResponse, versionCheckResponse, accountOpResponse, mapSwitchResponse, marriageBriefResponse, marriageInfoResponse, marriageListResponse, cfListResponse, battleEndResponse, baSegment, monsterGroupsSegment, monsterDefsSegment, battleBvEntity, mapTickBattleResponse, mapTickEmptyResponse, heartbeatBattleResponse, packText, packFaceCoords, questFlagSegment, questListSegment, missionSegment, ceMissionCommand, ceMissionProgress, ceBagAdd, ceHandshakeCommand, cePositionCommand, heartbeatCommands, ceTeamInviteCommand } from './protocol.js';
+import { loginResponse, stringTableResponse, ok, i16, utf, u8, i32, playerEntity, pListResponse, loginFullResponse, npcEntity, heartbeatResponse, coScene, resourceSegment, propSegment, bxListResponse, bxNameListResponse, inventorySegment, taskListResponse, beListResponse, battleReportResponse, list23Response, list24Response, mailListResponse, mailDetailResponse, petFusionResponse, bvListResponse, simplePlayerListResponse, searchListResponse, playerDetailListResponse, nationMemberResponse, confirmResponse, equipmentListResponse, profileResponse, warehouseResponse, rankRowsResponse, combatCommandResponse, itemOpResponse, shopListResponse, shopFarmResponse, nationTextResponse, nationBuildingResponse, nationInfoResponse, attributeListResponse, textMessageResponse, moveAckResponse, merchantListResponse, petDetailResponse, skillDetailResponse, itemDetailResponse, commandResultResponse, auctionListResponse, gemListResponse, shopEnterResponse, shopLeaveResponse, mapUpdateResponse, itemUseResponse, skillOpResponse, rankPairListResponse, arenaInfoResponse, arenaDetailResponse, rankListResponse, battleActionResponse, zoneLoginResponse, removePlayerResponse, captchaResponse, skillInfoResponse, sessionCheckResponse, battleStartResponse, versionCheckResponse, accountOpResponse, mapSwitchResponse, marriageBriefResponse, marriageInfoResponse, marriageListResponse, cfListResponse, battleEndResponse, baSegment, monsterGroupsSegment, monsterDefsSegment, battleBvEntity, mapTickBattleResponse, mapTickEmptyResponse, heartbeatBattleResponse, packText, packFaceCoords, questFlagSegment, questListSegment, missionSegment, ceMissionCommand, ceMissionProgress, ceBagAdd, ceHandshakeCommand, cePositionCommand, heartbeatCommands, ceTeamInviteCommand, ceNationInviteCommand } from './protocol.js';
 import gameStrings from './game-strings.json' with { type: 'json' };
 import { branding, applyBrandText } from './branding.js';
 import { AccountStore } from './accounts.js';
@@ -165,14 +165,16 @@ export function handleLogin(params, ctx = {}) {
 //   xalter_countryid <id>    → ai.g.bG（bi.java:19481 bv.bG = n）
 //   xalter_countryrank <n>   → ai.g.bI（bi.java:19493 bv.bI = (byte)n）
 //   xalter_countryname <名>  → ai.g.bH（bi.java:19499 bv.bH = 名）
-// 没有国家时用 `xreset_country`（bi.java:19489 把 bG/bI/bH 清零）。
+// 没有国家时用 `xreset_country`（bi.java:19497 把 bG/bI/bH 清零）。
+// ★ 必须带一个参数：bi.b(String) 第一行 `if (arr.length < 2) return;`
+//   （bi.java:19239），单 token 的命令会被客户端整条丢弃。
 // 未推送时客户端 bG=0 → 国家管理/建筑窗直接弹「你没有国家！」（12-13 实机）。
 // 官阶字节：4=国王、3=将军/官员、1=国民（bi.java:18377 只有 3/4 能拆建筑）。
 export function pushNationInfo(player) {
   if (!player?.id) return false;
   const pid = String(player.id);
   const n = social.nationOf(player);
-  if (!n) return push.control(pid, 'xreset_country') != null;
+  if (!n) return push.control(pid, 'xreset_country 0') != null;
   const rank = social.nationRank(player) || 'member';
   const rankByte = social.nationRankCode(player) || (rank === 'leader' ? 4 : 1);
   // 客户端按空格分词，国家名里不能带空格。
@@ -768,6 +770,15 @@ export function handleHeartbeat(params = {}) {
           if (/^x(country|opencountry)/i.test(text)) {
             try { pushNationInfo(cp); } catch { /* ignore */ }
           }
+          // 踢人：被踢者也要立刻清客户端国家（xreset_country），否则成员窗还显示旧国家
+          if (/^xcountrykick/i.test(text)) {
+            const kickedId = String(text.split(/\s+/)[1] || '');
+            const kicked = kickedId ? accounts.findPlayer(kickedId) : null;
+            if (kicked) {
+              accounts.updatePlayer(kicked.id, { nationId: null });
+              try { pushNationInfo(kicked); } catch { /* ignore */ }
+            }
+          }
         }
       }
       if (!cmdRes) handleChatSend(cp, msgText, params.type);
@@ -809,8 +820,15 @@ export function handleHeartbeat(params = {}) {
     if (actor) {
       for (const c of q.commands) {
         const toPid = teamInviteTargetOf(c, map, pid);
-        if (!toPid) continue;
-        team.invite(actor, toPid, { players: accounts.state.players || [] });
+        if (toPid) {
+          team.invite(actor, toPid, { players: accounts.state.players || [] });
+          continue;
+        }
+        // 国家邀请：ce type41 l=邀请者（请求方） m=被邀请者（bi.java:16202/16009）
+        if (Number(c.type) === 41) {
+          const invited = Number(c.fields?.m) || 0;
+          if (invited) social.inviteNation(actor, invited);
+        }
       }
       const teamRes = team.applyCommands(actor, q.commands, { players: accounts.state.players || [] });
       if (teamRes.changed) {
@@ -861,11 +879,26 @@ export function handleHeartbeat(params = {}) {
 
   // ★ 任务状态镜像：ce type12/e=82（客户端 az.a(mask,id)，ce.java:1163）
   //   必须夹在心跳命令块里下发，且 head 仍为 12（ai.k @ ai.java:4438）。
+  // ★ 心跳尾部还能带一段聊天/命令块：ai.k(byte[]) 解析完 ce 命令后调用
+  //   ai.u(dis)（ai.java:4463），格式就是 r13 bit1024 的聊天段。
+  //   这样 push.notify / push.control 不必等换图才下发（原实现只在 r13 发，
+  //   r13 一轮地图加载结束后客户端不再请求 → 通知要等下次换图）。
+  const base = heartbeatCommands(Date.now() & 0x7fffffff, pendingPushChunks(pid, mapId, map));
+  const chatBody = chatSegmentFor(accounts.findPlayer(pid));
+  return Buffer.concat([base, chatBody]);
+}
+
+/**
+ * 心跳补包：队伍邀请（ce37）、国家邀请（ce41）、首次位置同步。
+ * ★ 必须对**所有**心跳都执行：客户端常规心跳是 `r=12&...&d=`（空），
+ *   原实现把这段放在 `if (map && params.d)` 里，空 d 的心跳永远推不到邀请，
+ *   邀请会被挂到下次有移动命令时才发（实测 pid1000 一直收不到 ce41）。
+ */
+function pendingPushChunks(pid, mapId, map) {
   const chunks = [];
   // 队伍邀请：在 r=12 命令块里下发 ce type37（客户端 ce.b(ce) → ce.d 请求列表）。
   // 只发给与邀请者同图的玩家，客户端才能用 ai.g(邀请者) 找到名字。
   const myMap = Number(mapId) || 0;
-  const invNow = Date.now();
   for (const inv of team.pendingFor(pid).slice(0, 3)) {
     // 同一邀请只下发一次：重复下发会让客户端把已打开的请求列表
     // 关掉重建（bi.q()），玩家正在选“接受”时会被打断。
@@ -875,6 +908,11 @@ export function handleHeartbeat(params = {}) {
     team.markInviteSent(pid, inv.fromPid);
     chunks.push(ceTeamInviteCommand(inv.fromPid, Number(pid) || 1));
   }
+  // 国家邀请：ce type41；客户端收到后立即发 xcountryacceptinvite <邀请者 pid>
+  // （bi.java:5401）。只投一次，避免重复接受。
+  for (const inv of social.pendingNationInvites(pid).slice(0, 3)) {
+    chunks.push(ceNationInviteCommand(inv.inviterPid, Number(pid) || 1));
+  }
   const synced = Number(posSynced.get(pid) || 0);
   if (synced < 1 && Number(mapId) > 0 && accounts.findPlayer(pid)) {
     const p = playerPosition(pid, map) || map?.entry || map?.spawn;
@@ -883,7 +921,7 @@ export function handleHeartbeat(params = {}) {
       posSynced.set(pid, synced + 1);
     }
   }
-  return heartbeatCommands(Date.now() & 0x7fffffff, [...chunks, ...missionChunks(pid)]);
+  return [...chunks, ...missionChunks(pid)];
 }
 
 // 地图数据（r=13，响应类型 13，解析 ai.n(byte[]) @ ai.java:5068）

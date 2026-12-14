@@ -196,6 +196,16 @@ export function heartbeatBattleResponse(tick, playerId = 1, groupId = 1, e = 2, 
   return heartbeatCommands(tick, [ceHandshakeCommand(playerId, groupId, e, m)]);
 }
 
+/** ce type41 国家邀请（12B 压缩流：共享 l=邀请者，m=被邀请者）。
+ *  客户端 bi.java:5401 执行时发 `xcountryacceptinvite <l>`。 */
+export function ceNationInviteCommand(fromPid = 1, toPid = 1) {
+  const b = Buffer.alloc(12);
+  b.writeInt32BE(Number(fromPid) >>> 0, 0);   // 共享 l = 邀请者 pid
+  b[4] = 41;                                  // type 41 = 受邀加入国家
+  b.writeInt32BE(Number(toPid) >>> 0, 5);     // m = 被邀请者
+  return b;
+}
+
 /** ce type37 队伍邀请（12B 压缩流：共享 l=邀请者，m=被邀请者）。 */
 export function ceTeamInviteCommand(fromPid = 1, toPid = 1) {
   const b = Buffer.alloc(12);
