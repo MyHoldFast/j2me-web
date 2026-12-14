@@ -33,7 +33,7 @@ test('packText 与 av.c 同形：每字符 2 字节大端，ASCII 也占两字�
 });
 
 test('packText ↔ unpackText 往返（unpackText 是 av.b 的复刻）', () => {
-  for (const s of ['Hello', '你好世界', '烬野 EMPIRE·OL 12:30', '混合 ok 了 ✓']) {
+  for (const s of ['Hello', '你好世界', '王者帝国 KING·OL 12:30', '混合 ok 了 ✓']) {
     assert.equal(unpackText(packText(s)), s, `往返失败: ${s}`);
   }
 });
@@ -46,7 +46,7 @@ test('av.b 的两条特殊规则：0xFEFF 填充被跳过、奇数长度丢尾�
 });
 
 test('packText 不产出奇数长度（截断由调用方落在偶数边界）', () => {
-  for (const s of ['a', 'ab', '了', '一了', '烬野大陆']) {
+  for (const s of ['a', 'ab', '了', '一了', '王者帝国大陆']) {
     assert.equal(packText(s).length % 2, 0, s);
   }
 });
@@ -89,8 +89,10 @@ test('竞技场配对给双方各排一条定向推送（push.notify，不经 he
 
   const hb = handleHeartbeat({ pid: a.pid, map: String(map.id) });
   assert.equal(hb[0], 12, '心跳响应保持 head=12（ai.k 会丢弃其它 head）');
+  // 通知在心跳尾部（ai.k → ai.u @ ai.java:4463），不等换图/下一次 r13。
+  assert.ok(hb.includes(Buffer.from('ARENA', 'utf8')), '通知发件人名 ARENA');
+  assert.ok(hb.includes(packText('匹配成功')), '通知正文以打包流下发');
 
   const buf = handleMap({ pid: a.pid, map: String(map.id), b: '1024' });
-  assert.ok(buf.includes(Buffer.from('ARENA', 'utf8')), '通知发件人名 ARENA');
-  assert.ok(buf.includes(packText('匹配成功')), '通知正文以打包流下发');
+  assert.equal(buf[0], 13, 'r13 仍然返回 head=13');
 });

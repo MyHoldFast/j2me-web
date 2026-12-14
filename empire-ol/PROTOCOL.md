@@ -2170,3 +2170,66 @@ matchOrderWithListing(buyer, seller, listing, order):
 - 客户端 `&msg=`/`&cmd=` 的 hex 是 `av.c()` 的 **2 字节/字符打包流**，
   不是 UTF-8 hex；`decodeClientText` 必须按 UTF-16BE 解（ASCII 为 `00 xx`），
   否则真实客户端的命令会被控制字符判断拒绝。
+
+## 三十四、国家邀请 / 踢人 + 心跳尾部聊天通道（12-14 真机闭环）
+
+### 34.1 客户端证据
+
+- **邀请发起**：国家窗口「受邀加入国家」→ `ce.f(inviterPid, targetPid)` 放进 `ce.a`
+  （`bi.java:16009-16013`，o=41）。服务端按 ce **type41** 解析：
+  `l` = 邀请者（请求方），`m` = 被邀请者（`ce.java:544-550`）。
+- **客户端收邀请**：`ai.k` 解析到 o=41 时走 `ce.b(ce)`（`ai.java:4463`），
+  要求 `ai.g(l) != null`（邀请者必须是本图实体）且 `m == 自己`；
+  随后 `bi.q()` 才把请求列表窗口（j=69/70）打开。
+- **★ `bi.q()` 在本包里没有调用点**（`grep -nE "[^a-zA-Z_]q\(\)" bi.java` 只有
+  定义），请求列表窗口 69/70 与其中的 `xcountryacceptinvite <l>`
+  （`bi.java:5401`）都是**死代码**。真机实测：ce41 已进入 `ce.d`，
+  但玩家看不到任何 UI，也不会自动发命令。
+- **踢人**：国家成员窗口 → `av.d(356)` → `xcountrykick <targetPid>`
+  （`bi.java:17909-17915`）。
+
+### 34.2 服务端实现（social.js / xcommands.js / handlers.js）
+
+- `social.inviteNation/invite`：仅 leader/officer；存 `nationInvites`（TTL 120s，
+  每次邀请只下发一次 ce41）。
+- `social.acceptNationInvite(target, inviterPid)`：校验邀请者后入国、
+  写 `memberRanks`、审计、落库；`nationRankCode` 决定客户端官阶字节。
+- `social.kickNationMember`：leader/officer；不能踢国王/自己；同步清被踢者的
+  `nationId`。客户端还有下拉菜单 `xcountrykick`（长名）与短别名 `xk <pid>`。
+- 因为请求列表 UI 是死代码，接受入口改成**聊天命令**：
+  邀请时同时下发 `国家「X」邀请你加入，聊天输入 xi <邀请者pid> 接受`；
+  `xi` 是 `xcountryacceptinvite` 的短别名（手机键盘输入长命令不现实）。
+- 踢人后除目标 `nationId=null`，还要 `pushNationInfo(target)` → 客户端
+  `xreset_country`，否则成员窗仍显示旧国家（真机验证过）。
+
+### 34.3 ★ 心跳尾部也可以带聊天/命令段（本轮最大发现）
+
+- `ai.k(byte[]) @ ai.java:4432` 解析 r=12 响应：`u8 12 + i32 tick +
+  bx 列表 + i16 命令长度 + ce 命令流`，**最后还调用 `ai.u(dis)`
+  （`ai.java:4463`）解析聊天段**；`ai.u` 在 `available()<=0` 时直接返回。
+- 聊天段格式与 r13 bit1024 完全一致：
+  `u8 条数` + 每条 `u8 频道 + i32 pid + UTF 名字 + u8 长度 + 打包文本`
+  （`ai.java:4812-4833`）；`bi.a(String)` 命中 `xalter/xreset/xfullupdate/
+  xenter/xnewtopic` 前缀时直接执行命令，否则进聊天窗。
+- 因此 `push.notify/control` 不必再等换图：`handleHeartbeat` 现在把
+  `chatSegmentFor(player)` 追加在心跳响应尾部。真机：接受国家邀请后，
+  客户端 `bv.bG=1 / bI=1 / bH=测试国` 在下一次心跳（≤10s）就生效，
+  不用重登或换图。邀请提示也在同一通道到达（客户端 `bi.w` 里可读到原文）。
+- 仍保留 r13 bit1024 路径（登录/换图时批量补发）。
+
+### 34.4 单 token 服务端命令会被客户端丢弃
+
+- `bi.b(String) @ bi.java:19233` 第一行 `av.b(str," ")` 后立刻
+  `if (arr.length < 2) return;`（`bi.java:19239`）。
+- 所以 `xreset_country`、`xfullupdate` 这类不带参数的命令**必须补一个占位参数**，
+  例如 `xreset_country 0`。真机踩坑：踢人后服务端确实下发了
+  `xreset_country`，客户端却毫无反应；改成带参数后立刻清零。
+
+### 34.5 验证
+
+- 单测：`server/test/nationInvite.test.js`（ce41 解码、邀请→心跳 ce41 +
+  短命令提示、xi 入国、xk 权限/国王保护、pushNationInfo 走心跳尾部）。
+- 真机（两个客户端 pid 24 leader / pid 1000）：
+  邀请 → 客户端收到 ce41 + 聊天提示 → `xi 24` → 服务端 `nationId` 置位、
+  客户端 `bG=1 bI=1 bH=测试国`；leader `xk 1000` → 服务端清空、
+  客户端 `bG=0 bI=0 bH=""`。

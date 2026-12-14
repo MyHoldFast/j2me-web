@@ -1162,6 +1162,80 @@ export function removeNationBuilding(player, id, { slot = null } = {}) {
   return { ok: true, removed: bid, refund, buildings: nationBuildings(n) };
 }
 
+// ── 国家邀请（ce type41 / xcountryacceptinvite / xcountrykick）──
+// 客户端只有「受邀加入国家」入口（av.d(963)，bi.java:16202/16441），
+// 选中后 ce.f(inviter, target)，服务端把 ce type41 推给 target；
+// target 客户端执行 bi.java:5401 → `xcountryacceptinvite <邀请者 pid>`。
+const nationInvites = new Map();   // targetPid -> { inviterPid, nationId, at, sent }
+const NATION_INVITE_TTL = 120_000;
+
+export function inviteNation(player, targetPid) {
+  const n = nationOf(player);
+  if (!n) return { ok: false, reason: 'not_in_nation' };
+  const rank = nationRankOf(n, player.id);
+  if (rank !== 'leader' && rank !== 'officer') return { ok: false, reason: 'no_permission' };
+  const id = String(targetPid || '');
+  if (!id || id === String(player.id)) return { ok: false, reason: 'bad_target' };
+  if (n.members.map(String).includes(id)) return { ok: false, reason: 'already_member' };
+  nationInvites.set(id, { inviterPid: String(player.id), nationId: n.id, at: Date.now(), sent: false });
+  // ★ 客户端「请求列表」窗口（bi.java:5407 q()）在本包里没有调用点（死代码），
+  //   收到 ce type41 不会有任何可见 UI；所以同时用已验证的聊天通道告诉玩家
+  //   怎么接受（聊天里输入客户端自己的命令 xcountryacceptinvite <邀请者pid>）。
+  announce([id], `国家「${n.name}」邀请你加入，聊天输入 xi ${player.id} 接受`, '国家');
+  return { ok: true, targetPid: id, nationId: n.id, inviterPid: String(player.id) };
+}
+
+/** 心跳命令块用：只返回尚未下发过的一条（避免重复触发客户端接受）。 */
+export function pendingNationInvites(pid) {
+  const id = String(pid || '');
+  const inv = nationInvites.get(id);
+  if (!inv) return [];
+  if (Date.now() - inv.at > NATION_INVITE_TTL) { nationInvites.delete(id); return []; }
+  if (inv.sent) return [];
+  inv.sent = true;
+  return [inv];
+}
+
+export function acceptNationInvite(player, inviterPid) {
+  const id = String(player?.id || '');
+  const inv = nationInvites.get(id);
+  if (!inv || String(inv.inviterPid) !== String(inviterPid)) {
+    return { ok: false, reason: 'no_invite' };
+  }
+  const n = liveops.state.nations[String(inv.nationId)];
+  if (!n) { nationInvites.delete(id); return { ok: false, reason: 'not_found' }; }
+  nationInvites.delete(id);
+  if (player.nationId && String(player.nationId) !== String(n.id)) {
+    return { ok: false, reason: 'already_in_nation' };
+  }
+  if (!n.members.map(String).includes(id)) n.members.push(id);
+  n.memberRanks ||= {};
+  if (!n.memberRanks[id]) n.memberRanks[id] = 'member';
+  player.nationId = n.id;
+  liveops.audit({ actor: id, action: 'nation_invite_accept', pid: id, detail: { nationId: n.id, inviter: String(inviterPid) } });
+  liveops.save();
+  announce([id], `已加入国家「${n.name}」`, '国家');
+  announce([inviterPid], `${player.name ?? '玩家'} 已接受邀请，加入国家「${n.name}」`, '国家');
+  return { ok: true, nation: n };
+}
+
+export function kickNationMember(player, targetPid, { targetPlayer = null } = {}) {
+  const n = nationOf(player);
+  if (!n) return { ok: false, reason: 'not_in_nation' };
+  const rank = nationRankOf(n, player.id);
+  if (rank !== 'leader' && rank !== 'officer') return { ok: false, reason: 'no_permission' };
+  const id = String(targetPid || '');
+  if (!id) return { ok: false, reason: 'bad_target' };
+  if (String(n.leaderPid) === id) return { ok: false, reason: 'cannot_kick_leader' };
+  if (!n.members.map(String).includes(id)) return { ok: false, reason: 'not_member' };
+  n.members = n.members.filter(x => String(x) !== id);
+  if (n.memberRanks) delete n.memberRanks[id];
+  if (targetPlayer && String(targetPlayer.nationId) === String(n.id)) targetPlayer.nationId = null;
+  liveops.audit({ actor: String(player.id), action: 'nation_kick', pid: id, detail: { nationId: n.id } });
+  liveops.save();
+  return { ok: true, nationId: n.id, kicked: id, members: [...n.members] };
+}
+
 export function applyNation(player, nationId) {
   const n = liveops.state.nations[String(nationId)];
   if (!n) return { ok: false, reason: 'not_found' };

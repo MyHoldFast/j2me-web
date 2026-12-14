@@ -168,8 +168,25 @@ export function dispatchXCommand(player, raw, deps = {}) {
       result = social.approveNation(player, n.id, num(args[0]));
       break;
     }
-    case 'xcountrykick': {
-      result = { ok: false, reason: 'unsupported' };
+    case 'xcountrykick':
+    case 'xk': {
+      // `xk <pid>` 是 xcountrykick 的短别名（客户端菜单 av.d(356) 发的是长名）。
+      const targetId = num(args[0]);
+      const target = deps.resolvePlayer ? deps.resolvePlayer(targetId) : null;
+      result = social.kickNationMember(player, targetId, { targetPlayer: target });
+      break;
+    }
+    case 'xcountryacceptinvite':
+    case 'xi': {
+      // bi.java:5401：参数是邀请者 pid。
+      // ★ 客户端「请求列表」窗口是死代码，玩家实际要在聊天框里手打命令，
+      //   所以给一个短别名 `xi <邀请者pid>`（手机键盘输入长命令太痛苦）。
+      result = social.acceptNationInvite(player, num(args[0]));
+      break;
+    }
+    case 'xcountryinvite': {
+      // 服务端主动邀请（客户端 UI 走 ce type41，见 handlers）
+      result = social.inviteNation(player, num(args[0]));
       break;
     }
     case 'xcountrydismiss':
