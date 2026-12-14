@@ -288,6 +288,8 @@ bit13 (8192)  空 ba[] → co.m → bo.a(4)      （退出 NPE）
 
 - 战斗结束 → 状态 45 → `ai.a(cr,int)` @ ai.java:2037 发 `r=33`：
   `mgid`(组id)、`bs`(cr.c 结果)、`p`(压缩战斗日志)、`hp/mp/ehp/emp`、`seed`。
+  **r=33 不带 `map` 参数**：服务端必须按「permit 签发地图 > 会话地图」回填，
+  否则非 1 号地图（副本/野外）会因 `reason=map` 被 strict 拒绝（真机已复现）。
 - `bs` 含义（cr.java:160-175）：**2 = 敌方全灭（胜）**、1 = 我方全灭、3 = 同归于尽、
   4 = 30 回合超时、5 = 继续。服务端按 `bs===2` 发经验/金币。
 - 响应 `ai.h(byte[],StringBuffer)` @ ai.java:5411：status、exp、gold、战斗日志 ce[]、
