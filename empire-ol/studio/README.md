@@ -49,6 +49,9 @@ npm run dev            # 后端 8920 + Vite 5173；Vite 代理 /studio/api
    会询问「恢复草稿 / 丢弃草稿」；保存成功自动清理。
 4. **发布**：必须填写发布备注并二次确认；默认严格门禁（reload 或 r13/r90 冒烟失败会回滚
    world.json）。发布记录 author / note / sha256，可在「构建发布」查看与回滚。
+   r13 冒烟需要一个真实角色 id：用 `EMPIRE_SMOKE_PID=<角色id>` 启动创作台；
+   未配置时 r13 标记 SKIP，r90 仍是阻塞项。严格鉴权下 r13 需要会话，本地验证可临时用
+   `EMPIRE_AUTH_MODE=off` 启动游戏端。
 5. **状态与审计**：`GET /studio/api/status` 聚合校验、内容计数、revision、游戏端探活和写权限；
    `GET /studio/api/activity` 提供 revision 审计流。总览页所有数字来自这两条接口。
 

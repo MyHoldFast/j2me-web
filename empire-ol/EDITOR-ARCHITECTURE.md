@@ -124,3 +124,15 @@ world坐标 → camera(scale, pan) → 可见格范围
 | 可观测 | 保存/发布后的 `stamp` 回写到编辑器基线，避免下一次误报冲突 | 保存成功后可继续编辑并再次保存 |
 
 测试基线：`npm run typecheck` 全绿；`npm test` 12 个文件 / 82 条通过（含真实 Fastify API 集成测试）。
+
+生产主路径实测（worktree 内启动游戏端 8910）：
+
+```text
+publish → 200 published=true
+reload  → ok=true（游戏端 /__admin/reload，stats.maps=2）
+golden  → before/after ok=true，r13 18732B / r90 18732B，byteIdentical=true
+revision→ v1 改名、v2 恢复；active = rev-…-blnd；world.json 最终恢复「荒村」
+```
+
+注意：r13 冒烟需要真实角色 pid（`EMPIRE_SMOKE_PID`），严格鉴权下还需要会话；
+本地无会话时可临时 `EMPIRE_AUTH_MODE=off` 验证，r90 始终是阻塞项。
