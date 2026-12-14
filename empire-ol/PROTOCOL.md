@@ -986,6 +986,35 @@ bu + (i16 aj, utf ak, i8 al) ×3（三种材料） + i32 as, i32 at, i32 au（�
 若内容要混用银/铜，把单价拆进 `shopItems` 的 `v1/v2/v3` 并在 `handleMerchant` 里映射即可。
 
 
+## 十七·农场（12-15）
+
+- **进入**：`ce type4 e=10 f=10 m=0x20000000|owner`（bi.java:19201
+  `co.d(pid)`）；服务端把 pendingMaps 记成该 id，r13 头 n3 原样返回。
+  `world.getMap` 对高 bit id 会回落 1 号图，**不能**用 dest.id 覆盖。
+- **r13 bit25（0x2000000）农场段**（ai.g(dis) @ ai.java:3046）：
+  ```
+  u8 4            // >0 才解析
+  i32 owner
+  UTF name
+  i16 points
+  u8 aY / u8 aZ / u8 ba
+  u8 n
+  每栋: u8 kind, u8 level, u8 slot, u8 objId, u8 layer, u8 flag
+  ```
+  客户端用 `co.a(objId, layer)` 找场景 r 对象并把 `ap` 挂上去。
+  农场图实测对象：(13,1)、(14,2)、(9,8)、(7,9) → slot 0..3。
+  非农场图收到 bit25 必须回 `u8(0)`（空段），否则后续段错位退回登录。
+- **r105**：
+  - type=1 生产总览：`[105][i16 1][u8 n] + n×[u8 a,c,g + i32 剩余秒]
+    + UTF label + u8 b + i32 总秒`；
+  - type=2 建设管理：`[105][i16 2][u8 n] + n×cs(a,c,b,p,s,...)`；
+  - type=3 建筑详情：`[105][i16 3]` + ai.p case 3 布局
+    （c,b,a,g,h,i/UTF k,j/UTF l,o,秒,f,d,bi.e,bi.h）。
+  - type3 的请求 `tid` = 农场主人（`ai.aW`），`pos` = 建筑 slot。
+- **命令**：`xfarmcreate <1..5>`、`xfarmdelete`、
+  `xfarmproduce <slot> <workers> <item1> <item2>`、
+  `xfarmharvest <slot>`、`xfarmupgrade|guarder|steal`（暂回 unsupported）。
+
 ## 十八、r=33 结算声明的校验（12-13 反作弊）
 
 ### 18.1 客户端上报的字段（ai.a(cr,int) @ ai.java:2037-2097）

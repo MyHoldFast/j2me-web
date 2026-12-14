@@ -217,7 +217,11 @@ export function dispatchCommands(player, commands = [], deps = {}) {
       // 「Enter event map」= ce type4：(e,f)=格坐标、m=目标地图 id
       // （cq.java:151 / bi.java:16714；执行时 bx.b(e,f) 设 bp/bq）。
       // 先按地图解析；不是地图时才回落到活动/任务目标 id。
-      if (target && typeof deps.isMap === 'function' && deps.isMap(target)) {
+      // ★ 农场：m = 0x20000000|owner（bi.java:19201 `co.d(pid)`），
+      //   不是普通地图 id，必须走 enterFarm。
+      if ((target & 0x20000000) && typeof deps.enterFarm === 'function') {
+        result = deps.enterFarm(player, target & 0x1fffffff);
+      } else if (target && typeof deps.isMap === 'function' && deps.isMap(target)) {
         result = deps.enterMap ? deps.enterMap(player, target, gx, gy) : null;
       } else if (target && (quests.questDef(target) || activityDef(target))) {
         // 原版活动入口：m 是行里的目标 id。

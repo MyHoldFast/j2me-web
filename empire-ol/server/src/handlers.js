@@ -26,6 +26,7 @@ import { sessionTokens } from './sessionTokens.js';
 import { errorResponse } from './protocol.js';
 import * as shop from './shop.js';
 import * as team from './team.js';
+import * as farm from './farm.js';
 import * as quests from './quests.js';
 import * as mailbox from './mail.js';
 import * as social from './social.js';
@@ -340,18 +341,22 @@ const chatCursor = new Map();     // pid -> 已下发过的聊天时间戳
 
 /** xenter / 传送门共用：登记目标图，下一次 r13 生效。 */
 function enterMapFor(pid, mapId, pos = null) {
-  const dest = world.getMap(Number(mapId) || 0);
+  const requested = Number(mapId) || 0;
+  const dest = world.getMap(requested);
   if (!dest) return { ok: false, reason: 'unknown_map' };
   const entry = dest.entry || dest.spawn || { x: 48, y: 48, dir: 0 };
   // pos 是像素坐标（type4 的 e/f 是格坐标，调用方已 ×24）
   const px = Number(pos?.x);
   const py = Number(pos?.y);
+  // ★ 农场图 id（0x20000000|pid）在 world.getMap 里会回落到 1 号图，
+  //   但响应头必须保留农场 id，否则客户端不会进入农场。
+  const targetId = (requested & 0x20000000) ? requested : Number(dest.id);
   pendingMaps.set(String(pid), {
-    map: Number(dest.id),
+    map: targetId,
     x: Number.isFinite(px) && px >= 0 ? px : (Number(entry.x) || 48),
     y: Number.isFinite(py) && py >= 0 ? py : (Number(entry.y) || 48),
   });
-  return { ok: true, map: Number(dest.id) };
+  return { ok: true, map: targetId };
 }
 
 /** type4 的 (e,f) 是格坐标（bx.bp/bq），进入地图时换成像素落点。 */
@@ -370,6 +375,8 @@ function activityDeps(map) {
     //   活动/任务 id 都被当成地图。这里只认真实存在的地图 id。
     isMap: id => world.allMaps().some(x => Number(x.id) === Number(id)),
     enterMap: (p, id, gx, gy) => enterMapFromGrid(p, id, gx, gy),
+    // ce type4 m=0x20000000|pid：进入农场（bi.java:19201，e/f=10/10 固定落点）。
+    enterFarm: (p, owner) => enterMapFor(p.id, farm.farmMapId(owner), { x: 10 * TILE_PX, y: 10 * TILE_PX }),
   };
 }
 
@@ -901,7 +908,7 @@ const MAP_SEGMENTS = [
   [22,  'skill2', null],
   [23,  'timer', null],
   [24,  'flag', null],
-  [25,  'monster', null],
+  [25,  'farm', null],       // 0x2000000 农场信息段（ai.g(dis) @ ai.java:3046）
   [26,  'time', null],
 ];
 
@@ -1028,6 +1035,23 @@ function chatSegmentFor(player) {
 }
 
 function mapSegmentPayload(type, mapId = 1, pid = 1) {
+  const onFarm = (Number(mapId) & farm.FARM_BIT) !== 0;
+  // ★ 客户端在**普通地图**也会请求 bit25（av.aE 的递进表含 0x2000000）。
+  //   非农场图必须回一个 u8(0) 空段；返回空 buffer 会让后续段整体错位，
+  //   客户端解析失败直接退回登录（本轮实测踩过）。
+  if (type === 'farm') {
+    const owner = farm.farmOwnerOfMap(mapId);
+    if (!owner) return u8(0);
+    const acc = accounts.findPlayer(owner);
+    return farm.segment(acc ? farm.farmOf(acc) : null, owner);
+  }
+  if (onFarm) {
+    // 农场图不是战斗图：不发怪物/NPC/任务表，避免把 base 地图的 ba 带进农场。
+    if (type === 'ba1') return i16(0);
+    if (type === 'ba2') return missionSegment([]);
+    if (type === 'stats') return u8(0);
+    if (type === 'entities') return Buffer.concat([u8(0), u8(0)]);
+  }
   switch (type) {
     case 'player': {
       const m = world.getMap(mapId);
@@ -1335,13 +1359,18 @@ export function handleMap(params = {}) {
   //   客户端 ai.n case 256：`cc = aJ==0 || aJ != n3` → 地图变化 → ai.ae() 清缓存，
   //   然后按新的 aJ 重新请求段。这就是换图的落地方式（见 handleMapSwitch）。
   let map = mapId > 0 ? mapId : 1;
-  const pendingMap = pendingMaps.get(pidKey);
-  const pendingId = typeof pendingMap === 'object' && pendingMap
-    ? Number(pendingMap.map) : Number(pendingMap);
-  if (pendingId > 0) {
+  // 应用 pending 地图（r90 选图 / 传送门 / ce type4 进农场）。
+  // 需要调用两次：请求进来时可能有上一次留下的 pending；本次 d 里又可能
+  // 新设置 pending（客户端把 ce type4 挂在 r13 的 d 上，实机农场进入就是这样），
+  // 第二次调用让**同一个 r13 响应**就切到目标图。
+  const takePending = () => {
+    const pendingMap = pendingMaps.get(pidKey);
+    const pendingId = typeof pendingMap === 'object' && pendingMap
+      ? Number(pendingMap.map) : Number(pendingMap);
+    if (!(pendingId > 0)) return;
     map = pendingId;
     pendingMaps.delete(pidKey);
-    // 落点：r=90 用目标地图 entry；传送门用 portal 指定的目标坐标
+    // 落点：r=90 用目标地图 entry；传送门/farm 用 pending 指定的坐标
     const pm = world.getMap(map);
     const sp = (typeof pendingMap === 'object' && pendingMap)
       ? { x: pendingMap.x, y: pendingMap.y, dir: 2 }
@@ -1355,7 +1384,8 @@ export function handleMap(params = {}) {
       y: Math.floor(pos.y / TILE_PX),
       dir: pos.dir,
     });
-  }
+  };
+  takePending();
   // 客户端移动也会挂在 r13 的 d 参数上（不只 r12 心跳）；这里同样应用，
   // 否则自动战斗的邻近判断拿不到最新坐标。
   // ★ 怪物游走由客户端 ba.f() 本地模拟（ba.java:258），服务端不再推进 mob 坐标；
@@ -1372,6 +1402,22 @@ export function handleMap(params = {}) {
       // 服务端**不做**碰撞检测——见 mobToBaObject 的注释。
       applyMovesFor(mpid, m, moves, params.t);
     }
+    // ★ r13 的 d 里也有 UI 动作（ce type4 进活动图/农场）。以前只在 r12
+    //   分发，客户端把农场 entry 挂在 r13 时就被丢掉（实机踩过）。
+    const actor = accounts.findPlayer(String(mpid));
+    if (actor) {
+      const acts = activities.dispatchCommands(actor, q.commands, activityDeps(m));
+      if (acts.length) {
+        persistItems(actor);
+        accounts.updatePlayer(actor.id, {
+          quests: actor.quests, activities: actor.activities,
+          gold: goldOf(actor), goldLedger: actor.goldLedger,
+          bag: actor.bag, worn: actor.worn, farm: actor.farm ?? null,
+        });
+      }
+    }
+    // 本次 d 可能刚设置 pending（进农场）→ 同一响应立即切图。
+    takePending();
   }
 
   // 首次（b=0 或 map=-1）：给基础段 2|8|256|2048|8192|0x100000
@@ -1413,6 +1459,10 @@ export function handleMap(params = {}) {
   const wantBa = firstForPid || (requested & 8192) !== 0;
   if (firstForPid) baSyncedMap.set(pidKey, map);
   let flags = mask | 2 | (wantBa ? 8192 : 0);
+  // 农场图：bit25 农场信息段（0x2000000），客户端据此把建筑挂到场景 r 对象。
+  // ★ 只发 2(玩家) | 256(mapId) | bit25，避免把普通地图的 questflags/背包/
+  //   ba 段带进农场（早期段解析异常会让客户端整包丢弃，连 mapId 都不切）。
+  if ((Number(map) & farm.FARM_BIT) !== 0) flags = 2 | 256 | (1 << 25);
   // 调试开关：按位覆盖下发段，用来二分定位"哪一包让客户端退回登录"。
   // 例：EMPIRE_MAP_MASK_OVERRIDE=0x19291a
   const maskOverride = process.env.EMPIRE_MAP_MASK_OVERRIDE;
@@ -1728,6 +1778,7 @@ export function handleMove(params) {
           skills: xp.skills, level: xp.level, exp: xp.exp, expMax: xp.expMax,
           inventory: xp.inventory, equipment: xp.equipment,
           pets: xp.pets, activePetId: xp.activePetId,
+          farm: xp.farm ?? null,
         });
       }
     }
@@ -3539,10 +3590,26 @@ export function handleShop(params = {}) {
 // 请求的 type 选择模式；1=计时列表 2=列表 3=详情。
 export function handleShopFarm(params = {}) {
   const mode = Number.parseInt(params.mode ?? params.type ?? '2', 10) || 2;
-  const m = mapOf(params);
-  if (mode === 1) return shopFarmResponse(1, m?.shopFarm || []);
-  if (mode === 3) return shopFarmResponse(3, m?.shopFarm || []);
-  return shopFarmResponse(2, m?.shopFarm || []);
+  const self = accounts.findPlayer(String(params.pid ?? '0'));
+  // type=3 的 tid 是农场主人（ai.aW），type 1/2 的 tid 一般是自己。
+  const ownerPid = mode === 3
+    ? (Number.parseInt(params.tid ?? '0', 10) || Number(self?.id ?? 0))
+    : Number(self?.id ?? 0);
+  const owner = ownerPid && ownerPid !== Number(self?.id)
+    ? accounts.findPlayer(String(ownerPid))
+    : self;
+  const f = farm.farmOf(owner || {});
+  if (mode === 1) {
+    const rows = farm.timerRows(f);
+    const label = rows.pop();
+    return shopFarmResponse(1, rows, label);
+  }
+  if (mode === 3) {
+    const slot = Number.parseInt(params.pos ?? '0', 10) || 0;
+    const row = farm.detailRow(f, slot);
+    return shopFarmResponse(3, row ? [row] : []);
+  }
+  return shopFarmResponse(2, farm.listRows(f));
 }
 
 // r=83 国家：type=1 总览 / type=2 建筑列表 / type=3 国家文本
