@@ -242,6 +242,45 @@ function SpriteGuide() {
       </div>
 
       <div className="s2-panel">
+        <div className="s2-panel-head"><h3>到底在客户端拼，还是服务端拼？</h3><span>运行时口径</span></div>
+        <table className="s2-mini-table spr-runtime-table">
+          <thead>
+            <tr><th>资源</th><th>运行时谁拼</th><th>数据从哪来</th><th>服务端实际下发</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>角色 / NPC / 怪物帧</td>
+              <td><b>客户端</b> JAR 内 <code>ar.a()</code></td>
+              <td><code>/ani/&lt;id&gt;</code> 索引色 PNG + 5 字节帧描述 + sprite 索引表</td>
+              <td>只发选择器：<code>descId</code> / <code>bz</code> / <code>partCode</code> / <code>face</code> / 坐标</td>
+            </tr>
+            <tr>
+              <td>地图地形 / 装饰 PNG</td>
+              <td><b>客户端</b>按 r13 场景数据绘制</td>
+              <td>服务端 HTTP 下发 PNG + r13 bit19/20 资源段</td>
+              <td>PNG 字节 + tile/prop id；不是拼好的整张地图</td>
+            </tr>
+            <tr>
+              <td>Studio 里的角色预览</td>
+              <td><b>服务端预览服务</b>（仅给编辑器看）</td>
+              <td>服务端读同一份 JAR `/ani`，复刻 <code>ar.a()</code></td>
+              <td><code>/art/desc.png</code> / <code>/art/actor.png</code>，游戏客户端不请求它</td>
+            </tr>
+            <tr>
+              <td>新像素 / 新部件段</td>
+              <td><b>必须重出 JAR</b></td>
+              <td>sprite 模板 → lint → 草稿 → 导出 → 注入 JAR</td>
+              <td>客户端下次加载新 JAR 才生效；只改 descId/partCode 不用重出</td>
+            </tr>
+          </tbody>
+        </table>
+        <div className="s2-panel-body s2-muted">
+          一句话：<b>角色帧的“拼图”在客户端 JAR 里完成；服务端只发“用哪套帧/哪个部件”的选择器。
+          地图 PNG 由服务端发，但拼成场景也在客户端。Studio 的服务端渲染只是为了让你所见即协议。</b>
+        </div>
+      </div>
+
+      <div className="s2-panel">
         <div className="s2-panel-head"><h3>参考的开源项目</h3><span>调研结论</span></div>
         <div className="s2-panel-body spr-refs">
           <div><a href="https://github.com/mapeditor/tiled" target="_blank" rel="noreferrer">Tiled</a><span>地形层 / 图块集 / 对象层 / Wang 自动拼贴；我们已采用 tile group + autotile + placement 的对象层模型。</span></div>

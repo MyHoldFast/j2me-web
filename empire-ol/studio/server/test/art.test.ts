@@ -267,6 +267,14 @@ describe('导出与路由', () => {
     const parts = await app.inject({ method: 'GET', url: '/studio/api/art/parts?model=6&gender=0' });
     expect(parts.json().variants.length).toBe(16);
 
+    // sprite → 描述反向索引：7012 与同组 7013 都应该命中 desc 401。
+    const usage = await app.inject({ method: 'GET', url: '/studio/api/art/usage?sprite=7012' });
+    expect(usage.statusCode).toBe(200);
+    expect(usage.json().segment).toBe(7000);
+    expect((usage.json().descriptions as Array<{ id: number }>).some(d => d.id === 401)).toBe(true);
+    const variantUsage = await app.inject({ method: 'GET', url: '/studio/api/art/usage?sprite=7013' });
+    expect((variantUsage.json().descriptions as Array<{ id: number }>).some(d => d.id === 401)).toBe(true);
+
     const detail = (await app.inject({ method: 'GET', url: '/studio/api/art/template?template=sprite:7012' })).json();
     const indices = Buffer.from(detail.indicesBase64, 'base64');
     indices[0] = 1;

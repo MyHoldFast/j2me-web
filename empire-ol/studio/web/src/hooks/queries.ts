@@ -220,6 +220,15 @@ export function useArtDraftsQuery() {
   });
 }
 
+export function useArtSpriteUsageQuery(sprite: number) {
+  return useQuery({
+    queryKey: ['studio', 'art', 'usage', sprite],
+    queryFn: () => api.artSpriteUsage(sprite),
+    enabled: sprite > 0,
+    staleTime: 5 * 60_000,
+  });
+}
+
 export function useArtActorMetaQuery(
   p: { model: number; gender: 0 | 1; partCode: number; frame: number },
   enabled = true,

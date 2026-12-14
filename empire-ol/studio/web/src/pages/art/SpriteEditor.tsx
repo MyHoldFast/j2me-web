@@ -5,16 +5,17 @@ import {
 } from 'antd';
 import {
   BgColorsOutlined, ClearOutlined, DownloadOutlined, EditOutlined, EyeOutlined,
-  FormatPainterOutlined, ReloadOutlined, SaveOutlined, UndoOutlined, RedoOutlined,
+  FormatPainterOutlined, ReloadOutlined, SaveOutlined, TeamOutlined, UndoOutlined, RedoOutlined,
 } from '@ant-design/icons';
 import type { ArtDraftMeta, ArtLintResult, ArtTemplateDetail } from '@empire/studio-shared';
 import { api, ApiError } from '@/api/client';
 import {
   useArtDeleteDraftMutation, useArtDraftsQuery, useArtLintMutation,
-  useArtRegistryQuery, useArtSaveDraftMutation, useArtTemplateQuery,
+  useArtRegistryQuery, useArtSaveDraftMutation, useArtSpriteUsageQuery, useArtTemplateQuery,
 } from '@/hooks/queries';
 import { Panel } from '@/components/Panel';
 import { tokens } from '@/theme/tokens';
+import { useWorldStore } from '@/store/worldStore';
 
 interface Props {
   templateId: string;
@@ -40,6 +41,73 @@ export function SpriteEditor({ templateId, onTemplateChange }: Props) {
   const lintMutation = useArtLintMutation();
 
   const detail = template.data;
+  const world = useWorldStore(s => s.world);
+  const spriteId = useMemo(
+    () => Number((templateId.split(':')[1] ?? '').replace(/\D/g, '')) || 0,
+    [templateId],
+  );
+  const usageQuery = useArtSpriteUsageQuery(spriteId);
+  const describedBy = useMemo(() => usageQuery.data?.descriptions ?? [], [usageQuery.data]);
+  // 精灵不是孤立的 PNG：sprite → 动画描述 → Actor → 地图摆放，全链路直接列出来。
+  const usage = useMemo(() => {
+    const empty = {
+      actors: [] as Array<{ key: string; kind: string; name: string; placements: number; maps: number[] }>,
+      descriptions: [] as typeof describedBy,
+      placements: 0, maps: 0, directMobs: 0,
+    };
+    if (!world || !spriteId) return empty;
+    const descIds = new Set(describedBy.map(d => d.id));
+    const c = world.catalogs;
+    const actors = c.actors ?? [];
+    const matchDesc = (a: typeof actors[number]): boolean => {
+      const explicit = Number(a.appearance?.descId);
+      const desc = explicit > 0 ? explicit
+        : a.kind === 'monster' ? Number(a.monster?.bz ?? 0) : Number(a.npc?.sprite ?? a.npc?.modelId ?? 0);
+      return descIds.has(desc);
+    };
+    const groupMembers = new Map<number, number[]>();
+    for (const g of c.monsterGroups ?? []) {
+      groupMembers.set(Number(g.id), (g.members ?? []).map(m => Number(m.id)));
+    }
+    const hits = new Map<string, { key: string; kind: string; name: string; placements: number; maps: Set<number> }>();
+    for (const a of actors) {
+      if (!matchDesc(a)) continue;
+      hits.set(`${a.kind}:${a.id}`, { key: `${a.kind}:${a.id}`, kind: a.kind, name: a.name, placements: 0, maps: new Set() });
+    }
+    let directMobs = 0;
+    const mapIds = new Set<number>();
+    for (const m of world.maps) {
+      for (const p of m.placements.npcs ?? []) {
+        const key = `npc:${Number(p.npcId)}`;
+        const hit = hits.get(key);
+        if (hit) { hit.placements += 1; hit.maps.add(Number(m.id)); mapIds.add(Number(m.id)); }
+      }
+      for (const o of m.placements.objects ?? []) {
+        if (o.kind !== 'npc') continue;
+        const hit = hits.get(`npc:${Number(o.refId)}`);
+        if (hit) { hit.placements += 1; hit.maps.add(Number(m.id)); mapIds.add(Number(m.id)); }
+      }
+      for (const mob of m.placements.mobs ?? []) {
+        const members = groupMembers.get(Number(mob.groupId)) ?? [];
+        let matched = false;
+        for (const member of members) {
+          const hit = hits.get(`monster:${member}`);
+          if (hit) { hit.placements += 1; hit.maps.add(Number(m.id)); mapIds.add(Number(m.id)); matched = true; break; }
+        }
+        if (!matched && Number(mob.model ?? 0) === spriteId) directMobs += 1;
+      }
+    }
+    const list = [...hits.values()]
+      .map(h => ({ key: h.key, kind: h.kind, name: h.name, placements: h.placements, maps: [...h.maps] }))
+      .sort((a, b) => b.placements - a.placements || a.name.localeCompare(b.name));
+    return {
+      actors: list,
+      descriptions: describedBy,
+      placements: list.reduce((n, a) => n + a.placements, 0),
+      maps: mapIds.size,
+      directMobs,
+    };
+  }, [world, spriteId, describedBy]);
   const [indices, setIndices] = useState<Uint8Array>(new Uint8Array(0));
   const indicesRef = useRef<Uint8Array>(new Uint8Array(0));
   const [selectedColor, setSelectedColor] = useState(1);
@@ -538,6 +606,62 @@ export function SpriteEditor({ templateId, onTemplateChange }: Props) {
               ))}
               {!(detail.records ?? []).length && <span className="inline-hint">无记录</span>}
             </div>
+          </Panel>
+
+          <Panel title="精灵使用链路" size="small" style={{ marginTop: 12 }}>
+            <div className="spr-usage-summary">
+              <span><b>{(detail.records ?? []).length}</b> 帧记录</span>
+              <i>→</i>
+              <span>段 <b>{detail.segment ?? 0}</b></span>
+              <i>→</i>
+              <span><b>{usage.descriptions.length}</b> 个描述</span>
+              <i>→</i>
+              <span><b>{usage.actors.length}</b> 个 Actor</span>
+              <i>→</i>
+              <span><b>{usage.placements}</b> 处摆放</span>
+            </div>
+            {usage.descriptions.length > 0 && (
+              <div className="spr-usage-desc">
+                被描述引用：{usage.descriptions.slice(0, 8).map(d => (
+                  <Tag key={d.id} className="mono">desc {d.id} · {d.frames}帧</Tag>
+                ))}
+                {usage.descriptions.length > 8 && <span>等 {usage.descriptions.length} 个</span>}
+              </div>
+            )}
+            {usageQuery.isFetching && <div className="inline-hint">正在扫描 /ani 描述引用…</div>}
+            <div className="spr-usage-list">
+              {usage.actors.map(a => (
+                <button
+                  key={a.key}
+                  className="spr-usage-row"
+                  onClick={() => { window.location.hash = `#/actor?select=${a.key}`; }}
+                  title="在角色合成里打开这个 Actor"
+                >
+                  <TeamOutlined />
+                  <span className="spr-usage-name">{a.name}</span>
+                  <Tag>{a.kind}</Tag>
+                  <span className="spr-usage-count">{a.placements} 摆放 · {a.maps.length} 图</span>
+                </button>
+              ))}
+              {!usage.actors.length && (
+                <div className="inline-hint">
+                  这个 sprite 还没有 Actor 引用；它可能只是部件/备用帧，或需要先在角色合成里绑定 descId。
+                </div>
+              )}
+            </div>
+            {usage.directMobs > 0 && (
+              <div className="inline-hint" style={{ marginTop: 6 }}>
+                另有 {usage.directMobs} 个地图怪直接以 model={spriteId} 引用，未绑定 Actor 定义。
+              </div>
+            )}
+            <Space wrap style={{ marginTop: 8 }}>
+              <Button size="small" icon={<TeamOutlined />} onClick={() => { window.location.hash = '#/sprite/parts'; }}>
+                部件换装
+              </Button>
+              <Button size="small" icon={<DownloadOutlined />} onClick={() => { window.location.hash = '#/sprite/jar'; }}>
+                JAR 发布
+              </Button>
+            </Space>
           </Panel>
 
           <Panel title="草稿" size="small" style={{ marginTop: 12 }}>

@@ -212,6 +212,18 @@ export const api = {
   artTemplate: (id: string) => request<ArtTemplateDetail>(`art/template?template=${encodeURIComponent(id)}`),
   artActorMeta: (p: { model: number; gender: 0 | 1; partCode: number; frame: number }) =>
     request<ArtActorPreviewMeta>(`art/actor/meta?model=${p.model}&gender=${p.gender}&partCode=${p.partCode}&frame=${p.frame}`),
+  artSpriteUsage: (sprite: number) =>
+    request<{
+      sprite: number;
+      segment: number;
+      total: number;
+      descriptions: Array<{
+        id: number;
+        frames: number;
+        layers: Array<{ key: number; spriteId: number; segment: number }>;
+        segments: number[];
+      }>;
+    }>(`art/usage?sprite=${sprite}`),
   artParts: (model: number, gender: 0 | 1) =>
     request<{
       model: number; gender: 0 | 1; descId: number;

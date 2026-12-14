@@ -21,6 +21,18 @@
 地图瓦片与装饰 PNG（`server/assets/real_*.png`，24×24 格）也属于精灵图范畴，
 只是目标资源是 `m/6k` / `co.y` / `co.w`，不是角色 ani。
 
+### 1.1 运行时到底谁在拼
+
+| 资源 | 谁拼 | 服务端实际发什么 | 证据 |
+|---|---|---|---|
+| 角色 / NPC / 怪物帧 | **客户端**用 JAR 里的 `/ani` + `ar.a()` 本地拼 | 只发 `descId` / `bz` / `partCode` / `face` / 坐标 | `ar.java:177-222`；`protocol.js` 的 `bxListResponse` / `packFaceCoords` |
+| 地图地形 / 装饰 | **客户端**按 r13 场景数据绘制 | PNG 字节 + r13 bit19/20 的 tile/prop 段 | `protocol.js:resourceSegment/propSegment` |
+| Studio 角色预览 | **服务端预览服务**，只给编辑器看 | `/art/desc.png` / `/art/actor.png` | `studio/server/src/art/ani.ts:renderDescription` |
+| 新像素 / 新部件段 | 必须**重出 JAR** | 客户端下次加载新 JAR 生效 | `studio/server/src/art/jar.ts` |
+
+结论：**服务端不渲染角色帧，也不下发拼好的地图；它只发选择器和 PNG 资源。
+拼装发生在客户端 JAR。** Studio 的服务端合成是为了让编辑器“所见即协议”。
+
 ---
 
 ## 2. 硬格式：美术必须长这样，否则引擎渲染不了

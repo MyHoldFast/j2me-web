@@ -821,3 +821,22 @@ body {
 .s2-kpi-label.is-warn { color: var(--s2-gold); }
 .s2-ellipsis { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .s2-health b { max-width: 62%; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 精灵使用链路：sprite → 帧记录 → 段 → Actor → 地图摆放 */
+.spr-usage-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 10px; color: var(--s2-muted); }
+.spr-usage-summary b { color: var(--s2-text); font-weight: 600; }
+.spr-usage-summary i { color: var(--s2-faint); font-style: normal; }
+.spr-usage-list { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; }
+.spr-usage-row { display: flex; align-items: center; gap: 6px; width: 100%; padding: 5px 6px; border: 1px solid transparent; border-radius: 6px; background: rgba(255,255,255,.02); color: var(--s2-text-2); font-size: 11px; text-align: left; }
+.spr-usage-row:hover { border-color: var(--s2-line-2); background: rgba(224,106,53,.08); }
+.spr-usage-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spr-usage-row .ant-tag { margin-inline-end: 0; font-size: 9px; line-height: 16px; padding-inline: 5px; }
+.spr-usage-count { font-family: var(--s2-mono); font-size: 9px; color: var(--s2-faint); white-space: nowrap; }
+
+/* 精灵运行时口径表：客户端 JAR 拼角色帧 vs 服务端只发选择器 */
+.spr-runtime-table { width: 100%; margin: 4px 0 10px; }
+.spr-runtime-table th { font-size: 10px; color: var(--s2-faint); text-align: left; font-weight: 500; }
+.spr-runtime-table td { font-size: 11px; line-height: 1.55; color: var(--s2-text-2); vertical-align: top; }
+.spr-runtime-table code { font-family: var(--s2-mono); font-size: 10px; color: var(--s2-gold); background: rgba(231,183,94,.08); padding: 0 3px; border-radius: 3px; }
+.spr-usage-desc { margin-top: 7px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 9px; color: var(--s2-faint); }
+.spr-usage-desc .ant-tag { margin-inline-end: 0; font-size: 9px; line-height: 15px; padding-inline: 4px; }

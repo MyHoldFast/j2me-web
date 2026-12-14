@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ArtDraft } from '@empire/studio-shared';
-import { renderActor, renderDescription } from './ani.js';
+import { renderActor, renderDescription, segmentOf } from './ani.js';
 import { encodeRgbaPng, scaleRgba } from './png.js';
 import { lintDraft } from './lint.js';
 import { buildExport } from './export.js';
@@ -49,6 +49,44 @@ export async function registerArtRoutes(
     const detail = reg.detail(id);
     if (!detail) return reply.code(404).send({ error: `模板不存在：${id}` });
     return detail;
+  });
+
+  /**
+   * sprite → 动画描述 的反向索引：哪些 desc 的图层引用了这个 sprite（含 7000/8400 段的
+   * 4 变体组）。客户端 ar.a() 就是按这些段做部件替换；创作台用它展示真实使用链路。
+   */
+  app.get<{ Querystring: { sprite?: string } }>('/studio/api/art/usage', async (req, reply) => {
+    const sprite = Number(req.query.sprite ?? 0);
+    if (!Number.isInteger(sprite) || sprite <= 0) return reply.code(400).send({ error: 'sprite 必须是正整数' });
+    const isVariant = (id: number): boolean => {
+      if (sprite >= 7000 && sprite < 8000) {
+        const base = 7000 + Math.floor((sprite - 7000) / 4) * 4;
+        return id >= base && id < base + 4;
+      }
+      if (sprite >= 8400 && sprite < 9000) {
+        const base = 8400 + Math.floor((sprite - 8400) / 4) * 4;
+        return id >= base && id < base + 4;
+      }
+      return id === sprite;
+    };
+    const descriptions: Array<{
+      id: number; frames: number;
+      layers: Array<{ key: number; spriteId: number; segment: number }>;
+      segments: number[];
+    }> = [];
+    for (const id of reg.lib.descriptionIds()) {
+      const d = reg.lib.description(id);
+      if (!d) continue;
+      const hits = d.layers.filter(l => isVariant(l.spriteId));
+      if (!hits.length) continue;
+      descriptions.push({
+        id,
+        frames: d.frames.length,
+        layers: hits.map(l => ({ key: l.key, spriteId: l.spriteId, segment: segmentOf(l.spriteId) })),
+        segments: [...new Set(hits.map(l => segmentOf(l.spriteId)))],
+      });
+    }
+    return { sprite, segment: segmentOf(sprite), descriptions, total: descriptions.length };
   });
 
   app.get<{ Querystring: Query }>('/studio/api/art/preview', async (req, reply) => {
