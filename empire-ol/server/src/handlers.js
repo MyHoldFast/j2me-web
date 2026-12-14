@@ -27,6 +27,7 @@ import { errorResponse } from './protocol.js';
 import * as shop from './shop.js';
 import * as team from './team.js';
 import * as farm from './farm.js';
+import { SPA_ITEMS, homeOf } from './home.js';
 import * as quests from './quests.js';
 import * as mailbox from './mail.js';
 import * as social from './social.js';
@@ -2800,13 +2801,46 @@ export function handleArenaQueue(params = {}) {
     : { ok: true, matched: false, queued: arena.queued(pid) };
 }
 
-// r=51 竞技场详情（ai.m(byte[],Vector) @2976）
+// ── 家园/温泉（r=51 type=1 仓库 / type=2 温泉；r=52 温泉可领物品）──
+// 客户端证据：
+//   ai.a((byte)1) → r=51&type=1&pid（bi.java:9026 浏览家园仓库）
+//   ai.a((byte)2) → r=51&type=2&pid（bi.java:9075 升级温泉）
+//   ai.I()        → r=52&pid（bi.java:9082 领取温泉物品）
+// 响应解析：
+//   ai.m @ ai.java:2976 → bt(k,a,b,c,d,j,e,f,g,h,i)
+//   ai.l @ ai.java:2951 → [i32 id, UTF 名称] 列表
+// 注意：r=51/52 在客户端**只**用于家园/温泉（全工程没有第二个 r=51/52
+// 请求构造点），旧实现把它当竞技场详情/排行，属于误标。
+export function handleHomeInfo(params = {}) {
+  const p = accounts.findPlayer(String(params.pid ?? '0'));
+  const type = Number.parseInt(params.type ?? '1', 10) || 1;
+  if (!p) return arenaDetailResponse({ k: type, b: 1 });
+  const h = homeOf(p);
+  const level = type === 1 ? h.warehouseLevel : h.spaLevel;
+  return arenaDetailResponse({
+    k: type, a: 0,
+    // bt.a() 显示 `b-1` 为当前等级、b 为下一级（bt.java:30-39）
+    b: Math.max(1, Math.min(255, Number(level) + 1)),
+    c: type === 1 ? 30 : 60,          // 升级时长（分钟）
+    d: type === 1 ? 0 : SPA_ITEMS[0].id,
+    j: type === 1 ? '' : SPA_ITEMS[0].name,
+    e: 0, f: 1000, g: 0, h: 0,
+    i: 0,                              // >0 = 正在升级
+  });
+}
+
+// r=51 旧名保留：无家园玩家请求时走竞技场详情（避免旧调用点断裂）。
 export function handleArenaDetail(params = {}) {
+  if (params.pid != null && params.type != null) return handleHomeInfo(params);
   return arenaDetailResponse(mapOf(params)?.arenaDetail || {});
 }
 
-// r=52 排行列表（ai.l(byte[],Vector) @2951）
+// r=52 温泉可领物品（有 pid 且能查到玩家时）；否则保留排行行旧行为。
 export function handleRank52(params = {}) {
+  const pid = params.pid == null ? '' : String(params.pid);
+  if (pid && accounts.findPlayer(pid)) {
+    return rankListResponse(SPA_ITEMS.map(it => ({ a: it.id, b: it.name })));
+  }
   const m = mapOf(params);
   const top = arena.rankRows(accounts.state.players || [], 50);
   if (!top.length) return rankListResponse(m?.rank52 || []);

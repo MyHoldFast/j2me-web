@@ -18,6 +18,8 @@ import * as wedding from './wedding.js';
 import * as economy from './economy.js';
 import * as team from './team.js';
 import * as farm from './farm.js';
+import * as items from './items.js';
+import { homeOf, SPA_ITEMS, claimSpaItem } from './home.js';
 import * as push from './push.js';
 
 /** URL 解码：客户端用 URLEncoder，空格会变成 '+'。 */
@@ -320,6 +322,24 @@ export function dispatchXCommand(player, raw, deps = {}) {
     case 'xfarmguarder':
     case 'xfarmsteal': {
       result = { ok: false, reason: 'unsupported', command: name };
+      break;
+    }
+
+    // ── 家园/温泉（bi.java:9111/9082）
+    case 'xhome_upgrade1':
+    case 'xhome_upgrade2': {
+      const h = homeOf(player);
+      if (!h) { result = { ok: false, reason: 'no_player' }; break; }
+      if (name === 'xhome_upgrade1') h.warehouseLevel = Number(h.warehouseLevel || 1) + 1;
+      else h.spaLevel = Number(h.spaLevel || 1) + 1;
+      result = {
+        ok: true,
+        warehouseLevel: h.warehouseLevel, spaLevel: h.spaLevel,
+      };
+      break;
+    }
+    case 'xhome_get_item': {
+      result = claimSpaItem(player, num(args[0]), items.addItem);
       break;
     }
 
