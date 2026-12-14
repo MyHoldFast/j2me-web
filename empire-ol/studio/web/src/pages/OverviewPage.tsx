@@ -111,7 +111,7 @@ export function OverviewPage({ onNavigate }: Props) {
             showIcon
             style={{ marginBottom: 12 }}
             message={status?.data.loadError ? 'world.json 加载失败' : conflict ? '与其他会话冲突' : '有未保存改动'}
-            description={status?.data.loadError ?? (conflict ? '服务端文件已被其他会话修改，保存前请先刷新或确认覆盖。' : `本地草稿未写回 world.json，上次保存 ${when(status?.data.stamp?.mtime)}。`)}
+            description={status?.data.loadError ?? (conflict ? '服务端文件已被其他会话修改，保存前请先刷新或确认覆盖。' : `本地草稿尚未写回 world.json；服务端文件时间 ${when(status?.data.stamp?.mtime)}。`)}
           />
         )}
         {status && !status.game.reachable && (

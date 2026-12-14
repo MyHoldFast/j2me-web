@@ -41,7 +41,7 @@ export interface StudioStore {
   updateMap: (recipe: (map: GameMapV2) => void, historyKey?: string) => void;
   updateCatalog: (recipe: (catalog: ContentCatalog) => void) => void;
   updateActors: (recipe: (actors: ActorDef[]) => void) => void;
-  addMap: () => void;
+  addMap: (opts?: { name?: string; width?: number; height?: number }) => void;
   duplicateMap: (index: number) => void;
   deleteMap: (index: number) => void;
   setBrush: (value: number) => void;
@@ -224,22 +224,37 @@ export const useWorldStore = create<StudioStore>()(
       state.dirty = true;
     }),
 
-    addMap: () => set(state => {
+    addMap: (opts) => set(state => {
       const base = state.world?.maps[state.mapIndex];
       if (!state.world || !base) return;
       pushHistory(state);
       const map = createMapV2From(base, nextId(state.world.maps));
+      if (opts?.name?.trim()) map.name = opts.name.trim();
+      if (opts?.width || opts?.height) {
+        const width = Math.max(5, Math.min(64, Math.round(opts.width ?? map.width)));
+        const height = Math.max(5, Math.min(64, Math.round(opts.height ?? map.height)));
+        map.width = width;
+        map.height = height;
+        map.grid = Array.from({ length: height }, (_, y) =>
+          Array.from({ length: width }, (_, x) => map.grid[y]?.[x] ?? 0));
+        // 只有显式编辑过碰撞的地图才保留 walk；否则继续由图块组 walk 推导。
+        if (map.walk) {
+          map.walk = Array.from({ length: height }, (_, y) =>
+            Array.from({ length: width }, (_, x) => map.walk?.[y]?.[x] ?? true));
+        }
+      }
       state.world.maps.push(map);
       state.mapIndex = state.world.maps.length - 1;
       state.dirty = true;
       state.place = null;
+      state.selection = null;
     }),
 
     duplicateMap: index => set(state => {
       const src = state.world?.maps[index];
       if (!state.world || !src) return;
       pushHistory(state);
-      const copy = structuredClone(src);
+      const copy = JSON.parse(JSON.stringify(src)) as GameMapV2;
       copy.id = nextId(state.world.maps);
       copy.name = `${src.name || '地图'} 副本`;
       state.world.maps.push(copy);

@@ -11,7 +11,7 @@ import type { PreviewR13, PreviewR90, TestRunResult, ValidationResult, WorldV2 }
 import { Panel } from '@/components/Panel';
 import { InlineHint } from '@/components/cells';
 import { useSaveMutation, useStateQuery, useStatusQuery, useValidateMutation } from '@/hooks/queries';
-import { api, ApiError, studioAuthor } from '@/api/client';
+import { api, ApiError, setStudioAuthor, studioAuthor } from '@/api/client';
 import { useMapList, useWorldStore } from '@/store/worldStore';
 
 function IssueList({ result }: { result: ValidationResult }) {
@@ -141,7 +141,7 @@ export function PublishPage() {
   const restore = (name: string) => {
     modal.confirm({
       title: `恢复备份 ${name}？`,
-      content: '当前数据会先自动备份，然后被该备份覆盖。',
+      content: dirty ? '当前未保存改动会丢失；服务端数据会先自动备份，然后被该备份覆盖。' : '当前数据会先自动备份，然后被该备份覆盖。',
       okButtonProps: { danger: true },
       onOk: async () => {
         try {
@@ -156,7 +156,7 @@ export function PublishPage() {
     });
   };
 
-  const onFile = async (file: File): Promise<void> => {
+  const importFile = async (file: File): Promise<void> => {
     try {
       const parsed = JSON.parse(await file.text()) as WorldV2;
       const r = await api.importState(parsed);
@@ -167,6 +167,17 @@ export function PublishPage() {
       if (e instanceof ApiError) message.error(`导入失败：${e.message}`);
       else message.error(`导入失败：${(e as Error).message}`);
     }
+  };
+
+  const onFile = async (file: File): Promise<void> => {
+    if (!dirty) { await importFile(file); return; }
+    modal.confirm({
+      title: '导入会替换当前未保存草稿',
+      content: '建议先保存或导出当前草稿；导入后仍需点「保存并备份」才会写入 world.json。',
+      okText: '继续导入',
+      okButtonProps: { danger: true },
+      onOk: () => importFile(file),
+    });
   };
 
   const runTests = async () => {
@@ -226,16 +237,31 @@ export function PublishPage() {
       }
     } finally {
       setPublishing(false);
+      void loadRevisions();
+      void statusQuery.refetch();
     }
   };
 
-  const runPublish = () => {
+  const runPublish = async () => {
     if (!world) return;
     if (!publishNote.trim()) {
       message.warning('发布前请填写备注：回滚时靠它判断版本内容。');
       return;
     }
-    const errors = validation?.ok === false ? validation.errors.length : statusQuery.data?.validation.errors ?? 0;
+    // 先校验当前草稿，而不是用服务端上次保存的状态“看起来通过”。
+    let check: ValidationResult;
+    try {
+      check = await validate.mutateAsync(world);
+      setValidation(check);
+    } catch (e) {
+      message.error(`发布前校验失败：${(e as Error).message}`);
+      return;
+    }
+    if (!check.ok) {
+      message.error(`发布前校验有 ${check.errors.length} 个错误，先修复再发布。`);
+      return;
+    }
+    const errors = check.errors.length;
     modal.confirm({
       title: '发布到线上并 reload 游戏端？',
       width: 560,
@@ -260,7 +286,7 @@ export function PublishPage() {
   const rollbackRev = (id: string) => {
     modal.confirm({
       title: `回滚到 ${id}？`,
-      content: '当前 world.json 会先自动备份，然后被该 revision 覆盖，并触发游戏端 reload。',
+      content: dirty ? '当前未保存改动会丢失；world.json 会先自动备份，然后被该 revision 覆盖，并触发游戏端 reload。' : '当前 world.json 会先自动备份，然后被该 revision 覆盖，并触发游戏端 reload。',
       okButtonProps: { danger: true },
       onOk: async () => {
         try {
@@ -350,7 +376,7 @@ export function PublishPage() {
         <Space direction="vertical" style={{ width: '100%' }} size={8}>
           <Input
             value={author}
-            onChange={e => setAuthor(e.target.value)}
+            onChange={e => { setAuthor(e.target.value); setStudioAuthor(e.target.value); }}
             placeholder="发布者署名（写进 revision.author）"
             maxLength={40}
             addonBefore="作者"

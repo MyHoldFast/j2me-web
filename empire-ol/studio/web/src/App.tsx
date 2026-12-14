@@ -189,7 +189,18 @@ export default function App() {
     });
   };
 
-  const refreshFromServer = async (silent = false): Promise<boolean> => {
+  const refreshFromServer = async (force = false, silent = false): Promise<boolean> => {
+    if (!force && dirty) {
+      modal.confirm({
+        title: '刷新会丢弃当前未保存改动',
+        content: '当前编辑还没写回 world.json。刷新会载入服务端版本；如需保留请先取消并保存。',
+        okText: '丢弃并刷新',
+        okButtonProps: { danger: true },
+        cancelText: '取消',
+        onOk: () => { void refreshFromServer(true, silent); },
+      });
+      return false;
+    }
     const fresh = await stateQuery.refetch();
     if (fresh.data) {
       replaceWorld(fresh.data.state, fresh.data.stamp ?? null);
@@ -217,7 +228,7 @@ export default function App() {
       okText: '覆盖服务端',
       okButtonProps: { danger: true },
       cancelText: '先刷新（推荐）',
-      onCancel: () => { void refreshFromServer(); },
+      onCancel: () => { void refreshFromServer(true); },
       onOk: async () => {
         if (!world) return;
         try {
@@ -403,13 +414,17 @@ export default function App() {
     }
   };
 
+  const remoteChanged = !!status?.data.stamp && !!baseEtag
+    && status.data.stamp.etag !== baseEtag && !dirty && !statusQuery.isFetching;
   const pageHint = conflict
     ? '与其他会话冲突'
     : page === 'sprite'
       ? '美术草稿在页内保存'
       : dirty
         ? '有未保存改动'
-        : '数据已同步';
+        : remoteChanged
+          ? '服务端有新版本'
+          : '数据已同步';
   const envLabel = !status?.project.env || status.project.env === 'local'
     ? '本地 DEV'
     : status.project.env.toUpperCase();
@@ -442,8 +457,8 @@ export default function App() {
               <Button size="small" danger icon={<KeyOutlined />} onClick={() => setAuthOpen(true)}>需要令牌</Button>
             </Tooltip>
           )}
-          <Tooltip title={savedAt ? `上次保存 ${savedAt.replace('T', ' ').slice(0, 19)}` : '尚未保存'}>
-            <span className={`s2-sync ${conflict ? 'bad' : dirty ? 'warn' : 'ok'}`}><i />{pageHint}</span>
+          <Tooltip title={remoteChanged ? '服务端文件已被更新：⌘K → 刷新世界数据' : savedAt ? `上次保存 ${savedAt.replace('T', ' ').slice(0, 19)}` : '尚未保存'}>
+            <span className={`s2-sync ${conflict ? 'bad' : dirty || remoteChanged ? 'warn' : 'ok'}`}><i />{pageHint}</span>
           </Tooltip>
           <Tooltip title="撤销 (⌘Z)">
             <Button size="small" type="text" icon={<UndoOutlined />} disabled={!canUndo} onClick={undo} />

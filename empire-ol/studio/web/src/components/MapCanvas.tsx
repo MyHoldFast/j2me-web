@@ -605,6 +605,9 @@ export function MapCanvas({
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      const typing = t?.tagName === 'INPUT' || t?.tagName === 'TEXTAREA' || t?.tagName === 'SELECT' || t?.isContentEditable;
+      if (typing) return;
       if (e.code === 'Space') { spaceRef.current = true; }
       if (e.key === '0') setView({ zoom: 1, panX: 0, panY: 0 });
     };

@@ -78,6 +78,7 @@ export function useSaveMutation() {
       if (r.saved) {
         void qc.invalidateQueries({ queryKey: ['studio', 'state'] });
         void qc.invalidateQueries({ queryKey: ['studio', 'status'] });
+        void qc.invalidateQueries({ queryKey: ['studio', 'activity'] });
       }
     },
   });

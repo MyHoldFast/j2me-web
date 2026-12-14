@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  App, Button, Drawer, Empty, Input, InputNumber, Select, Space, Switch, Tag, Tooltip,
+  App, Button, Drawer, Empty, Input, InputNumber, Modal, Select, Space, Switch, Tag, Tooltip,
 } from 'antd';
 import {
   AimOutlined, AppstoreAddOutlined, BgColorsOutlined, BlockOutlined, BorderOutlined, ClearOutlined,
@@ -11,7 +11,7 @@ import {
 import type {
   ContentCatalog, GameMapV2, MonsterGroup, NpcDef, PlaceKind, PropCatalogEntry, TileGroup,
 } from '@empire/studio-shared';
-import { bakeAutotile, M6K_TILE_INDEX, TILE_CATALOG } from '@empire/studio-shared';
+import { bakeAutotile, M6K_TILE_INDEX, nextId, TILE_CATALOG } from '@empire/studio-shared';
 import { MapCanvas, DEFAULT_LAYERS, type MapLayers, type MapTool } from '@/components/MapCanvas';
 import { useCurrentMap, useMapList, useWorldStore, type Selection } from '@/store/worldStore';
 import { useMetaQuery } from '@/hooks/queries';
@@ -108,6 +108,10 @@ export function SceneEditorPage({ onNavigate }: Props) {
   const [multi, setMulti] = useState<Selection[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [addTileId, setAddTileId] = useState<number | null>(null);
+  const [newMapOpen, setNewMapOpen] = useState(false);
+  const [newMapName, setNewMapName] = useState('');
+  const [newMapW, setNewMapW] = useState(16);
+  const [newMapH, setNewMapH] = useState(12);
 
   // 深链接选中： #/scene?select=npc:1 或 ?multi=npc:0,npc:1,prop:2
   useEffect(() => {
@@ -595,7 +599,12 @@ export function SceneEditorPage({ onNavigate }: Props) {
           <div className="sve-maps-head">
             <span>场景</span>
             <Space size={2}>
-              <Tooltip title="新建场景"><Button size="small" type="text" icon={<PlusOutlined />} onClick={addMap} /></Tooltip>
+              <Tooltip title="新建场景"><Button size="small" type="text" icon={<PlusOutlined />} onClick={() => {
+                setNewMapName('');
+                setNewMapW(16);
+                setNewMapH(12);
+                setNewMapOpen(true);
+              }} /></Tooltip>
             </Space>
           </div>
           <div className="sve-maps">
@@ -859,7 +868,7 @@ export function SceneEditorPage({ onNavigate }: Props) {
               catalog={catalog}
               onDelete={removeSelection}
               onNavigate={onNavigate}
-              onChange={(fn) => updateMap(m => fn(m))}
+              onChange={(fn) => updateMap(m => fn(m), 'inspector')}
             />
           ) : (
             <SceneSummary
@@ -885,11 +894,11 @@ export function SceneEditorPage({ onNavigate }: Props) {
         className="sve-drawer"
       >
         <div className="sve-form-section">基本</div>
-        <div className="sve-form-row"><label>名称</label><Input value={map.name} onChange={e => updateMap(m => { m.name = e.target.value; })} /></div>
-        <div className="sve-form-row"><label>宽 / 高（格）</label><Space.Compact><InputNumber value={map.width} min={5} max={64} onChange={v => updateMap(m => resizeMap(m, 'width', Number(v ?? m.width)))} /><InputNumber value={map.height} min={5} max={64} onChange={v => updateMap(m => resizeMap(m, 'height', Number(v ?? m.height)))} /></Space.Compact></div>
-        <div className="sve-form-row"><label>世界坐标 X / Y</label><Space.Compact><InputNumber value={map.world?.x ?? 0} onChange={v => updateMap(m => { m.world = { ...(m.world ?? { levelMin: 1, levelMax: 10, x: 0, y: 0 }), x: Number(v ?? 0) }; })} /><InputNumber value={map.world?.y ?? 0} onChange={v => updateMap(m => { m.world = { ...(m.world ?? { levelMin: 1, levelMax: 10, x: 0, y: 0 }), y: Number(v ?? 0) }; })} /></Space.Compact></div>
-        <div className="sve-form-row"><label>等级范围</label><Space.Compact><InputNumber value={map.world?.levelMin ?? 1} onChange={v => updateMap(m => { m.world = { ...(m.world ?? { x: 0, y: 0, levelMin: 1, levelMax: 10 }), levelMin: Number(v ?? 1) }; })} /><InputNumber value={map.world?.levelMax ?? 10} onChange={v => updateMap(m => { m.world = { ...(m.world ?? { x: 0, y: 0, levelMin: 1, levelMax: 10 }), levelMax: Number(v ?? 10) }; })} /></Space.Compact></div>
-        <div className="sve-form-row"><label>出生点 X / Y</label><Space.Compact><InputNumber value={map.entry?.x ?? 48} onChange={v => updateMap(m => { m.entry = { ...(m.entry ?? { x: 48, y: 48, dir: 0 }), x: Number(v ?? 0) }; })} /><InputNumber value={map.entry?.y ?? 48} onChange={v => updateMap(m => { m.entry = { ...(m.entry ?? { x: 48, y: 48, dir: 0 }), y: Number(v ?? 0) }; })} /></Space.Compact></div>
+        <div className="sve-form-row"><label>名称</label><Input value={map.name} onChange={e => updateMap(m => { m.name = e.target.value; }, 'map-name')} /></div>
+        <div className="sve-form-row"><label>宽 / 高（格）</label><Space.Compact><InputNumber value={map.width} min={5} max={64} onChange={v => updateMap(m => resizeMap(m, 'width', Number(v ?? m.width)), 'map-size')} /><InputNumber value={map.height} min={5} max={64} onChange={v => updateMap(m => resizeMap(m, 'height', Number(v ?? m.height)), 'map-size')} /></Space.Compact></div>
+        <div className="sve-form-row"><label>世界坐标 X / Y</label><Space.Compact><InputNumber value={map.world?.x ?? 0} onChange={v => updateMap(m => { m.world = { ...(m.world ?? { levelMin: 1, levelMax: 10, x: 0, y: 0 }), x: Number(v ?? 0) }; }, 'map-world')} /><InputNumber value={map.world?.y ?? 0} onChange={v => updateMap(m => { m.world = { ...(m.world ?? { levelMin: 1, levelMax: 10, x: 0, y: 0 }), y: Number(v ?? 0) }; }, 'map-world')} /></Space.Compact></div>
+        <div className="sve-form-row"><label>等级范围</label><Space.Compact><InputNumber value={map.world?.levelMin ?? 1} onChange={v => updateMap(m => { m.world = { ...(m.world ?? { x: 0, y: 0, levelMin: 1, levelMax: 10 }), levelMin: Number(v ?? 1) }; }, 'map-level')} /><InputNumber value={map.world?.levelMax ?? 10} onChange={v => updateMap(m => { m.world = { ...(m.world ?? { x: 0, y: 0, levelMin: 1, levelMax: 10 }), levelMax: Number(v ?? 10) }; }, 'map-level')} /></Space.Compact></div>
+        <div className="sve-form-row"><label>出生点 X / Y</label><Space.Compact><InputNumber value={map.entry?.x ?? 48} onChange={v => updateMap(m => { m.entry = { ...(m.entry ?? { x: 48, y: 48, dir: 0 }), x: Number(v ?? 0) }; }, 'map-entry')} /><InputNumber value={map.entry?.y ?? 48} onChange={v => updateMap(m => { m.entry = { ...(m.entry ?? { x: 48, y: 48, dir: 0 }), y: Number(v ?? 0) }; }, 'map-entry')} /></Space.Compact></div>
 
         <div className="sve-form-section">图块组 <span>{map.tiles?.length ?? 0}</span></div>
         <div className="sve-tile-groups">
@@ -901,7 +910,7 @@ export function SceneEditorPage({ onNavigate }: Props) {
               <span className="sve-tg-meta"><b>#{g.id}</b><span>{g.label} · {g.sub}</span></span>
               <label className="sve-tg-walk">
                 <Switch size="small" checked={map.tiles.find(t => Number(t.id) === g.id)?.walk !== false}
-                  onChange={v => updateMap(m => { const t = m.tiles.find(t2 => Number(t2.id) === g.id); if (t) t.walk = v; })} />
+                  onChange={v => updateMap(m => { const t = m.tiles.find(t2 => Number(t2.id) === g.id); if (t) t.walk = v; }, 'tile-walk')} />
                 可走
               </label>
             </div>
@@ -928,6 +937,31 @@ export function SceneEditorPage({ onNavigate }: Props) {
           属性只影响这张场景；实体定义去「内容 / 角色」改，改一处所有引用同步。
         </div>
       </Drawer>
+
+      <Modal
+        title="新建场景"
+        open={newMapOpen}
+        onCancel={() => setNewMapOpen(false)}
+        okText="创建"
+        onOk={() => {
+          addMap({ name: newMapName || undefined, width: newMapW, height: newMapH });
+          setNewMapOpen(false);
+          message.success(`已创建场景${newMapName ? `「${newMapName}」` : ''}`);
+        }}
+      >
+        <div className="sve-form-row" style={{ marginBottom: 10 }}>
+          <label style={{ width: 72 }}>名称</label>
+          <Input autoFocus value={newMapName} onChange={e => setNewMapName(e.target.value)} placeholder={`新地图 ${nextId(maps)}`} />
+        </div>
+        <div className="sve-form-row">
+          <label style={{ width: 72 }}>宽 / 高</label>
+          <Space.Compact>
+            <InputNumber min={5} max={64} value={newMapW} onChange={v => setNewMapW(Number(v ?? 16))} addonAfter="格" />
+            <InputNumber min={5} max={64} value={newMapH} onChange={v => setNewMapH(Number(v ?? 12))} addonAfter="格" />
+          </Space.Compact>
+        </div>
+        <div className="sve-summary-note">新场景会沿用当前地图的图块组与资源，只清空摆放；id 自动分配。</div>
+      </Modal>
     </div>
   );
 }

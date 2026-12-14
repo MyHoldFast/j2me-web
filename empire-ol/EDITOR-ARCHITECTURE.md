@@ -123,4 +123,4 @@ world坐标 → camera(scale, pan) → 可见格范围
 | 发布安全 | 发布必须填备注并二次确认；默认严格门禁；失败自动回滚 world.json；记录 author | 发布页确认框显示作者/场景/门禁；严格失败回到发布前 |
 | 可观测 | 保存/发布后的 `stamp` 回写到编辑器基线，避免下一次误报冲突 | 保存成功后可继续编辑并再次保存 |
 
-测试基线：`npm run typecheck` 全绿；`npm test` 12 个文件 / 81 条通过（含真实 Fastify API 集成测试）。
+测试基线：`npm run typecheck` 全绿；`npm test` 12 个文件 / 82 条通过（含真实 Fastify API 集成测试）。

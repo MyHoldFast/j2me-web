@@ -40,6 +40,17 @@ describe('WorldStore', () => {
     expect(store.listBackups().length).toBe(0);
   });
 
+  it('同一秒内连续保存不会覆盖备份', () => {
+    const a = store.load();
+    a.maps[0].name = '连存 A';
+    const r1 = store.save(a);
+    const b = store.load();
+    b.maps[0].name = '连存 B';
+    const r2 = store.save(b);
+    expect(r1.backup).not.toBe(r2.backup);
+    expect(store.listBackups().length).toBe(2);
+  });
+
   it('恢复备份', () => {
     const state = store.load();
     const before = state.maps[0].name;

@@ -50,7 +50,8 @@ export function createMapFrom(base: GameMap, id: number): GameMap {
 
 /** V2 地图模板：只保留地形/属性，清空摆放与引用。 */
 export function createMapV2From(base: GameMapV2, id: number): GameMapV2 {
-  const map: GameMapV2 = structuredClone(base);
+  // base 可能是 immer draft proxy；structuredClone 不能克隆 Proxy，JSON 往返最稳。
+  const map: GameMapV2 = JSON.parse(JSON.stringify(base)) as GameMapV2;
   map.id = id;
   map.name = `新地图 ${id}`;
   map.world = {
