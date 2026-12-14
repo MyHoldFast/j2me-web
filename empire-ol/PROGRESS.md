@@ -1183,6 +1183,32 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
 - 测试：`client-loop.test.js` 增加 r47 行报名费字段解析断言；
   server **675 单测（674 通过 + 1 PG 跳过）**；`content:check` OK。
 
+### 5.83 副本战斗结算修复 + 活动/副本闭环（矿洞清剿）
+
+- **根因（真机日志）**：
+  ```
+  [permit] issue 24 map 4 group null seed 2144299792 i -5
+  [battle] permit 24 reason map map 1 ... permitMap 4
+  ```
+  r=33 请求不带 `map`，`mapOf(params)` 默认 1，strict 凭证因
+  `reason=map` 拒绝 → 击杀不推进任务。
+- **修复**：
+  - `handleBattleEnd`：`params.map` 缺失时按
+    `战斗 permit.mapId > sessions.mapId > 1` 回填地图；
+  - `killed` 组成员兼容两种内容形态：V2 是 `{id,flag}`、
+    内置默认是裸数字（旧代码只读 `m.id`，默认世界击杀恒为 0）。
+- **真机闭环**（活动 10003「矿洞清剿」→ 废弃矿洞 map 4）：
+  1. 活动窗 →「矿洞清剿」→「进入活动地图」，客户端 `ai.aJ=4`；
+  2. 矿工头目接取任务 1008（`state=active`）；
+  3. 第 1 场矿洞虫群：`progress 0→2`；
+  4. 第 2 场：`progress 2→4`，`state=done`；
+  5. 回矿工头目 → 菜单「完成 <矿洞入口>」→ 交付：
+     `state=claimed, claims=1`，金币 `1818→2618`（+800）、
+     经验 `776→1976`（+1200）、背包 20006 `+2`。
+- 测试：`battlePermit.test.js` 新增「非 1 号地图 r33 不带 map」
+  用例（permit 地图结算 + 整组击杀计数）；
+  server **676 单测（675 通过 + 1 PG 跳过）**；`content:check` OK。
+
 ### 6. 验证
 
 - server：**660 单测（659 通过 + 1 条 PG 按需跳过）**，新增

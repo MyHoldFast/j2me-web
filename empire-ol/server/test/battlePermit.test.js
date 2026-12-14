@@ -6,6 +6,8 @@ import {
 } from '../src/handlers.js';
 import { world } from '../src/world.js';
 import { BattlePermitStore, battlePermits } from '../src/battlePermit.js';
+import { sessions } from '../src/sessions.js';
+import * as quests from '../src/quests.js';
 
 function type50Hex(l, i, e = 0, m = 0) {
   const b = Buffer.alloc(12);
@@ -140,4 +142,31 @@ test('issueBattlePermit 测试助手：指定 seed 时与 r33 对齐', () => {
   assert.equal(p.seed, 4242);
   const r = handleBattleEnd({ r: '33', pid, bs: '1', mgid: '1', seed: '4242' });
   assert.equal(statusOf(r), 1);
+});
+
+test('非 1 号地图：r33 不带 map 时按 permit 地图结算，并推进击杀任务', () => {
+  // 组内容按当前运行内容动态取（默认世界与 V2 内容的组 id/成员不同）
+  const g = (world.getMap(2).monsterGroups || [])[0];
+  assert.ok(g, 'map 2 至少有一组怪');
+  const gid = Number(g.id);
+  const ids = (g.members || []).map(m => Number(m && typeof m === 'object' ? m.id : m)).filter(Boolean);
+  assert.ok(ids.length > 0);
+  quests.setQuestDefs([{ id: 99001, name: '副本测试', type: 'kill', count: ids.length + 1, targetDefIds: ids }]);
+  const pid = newPlayer('bp-map2');
+  const acc = accounts.findPlayer(pid);
+  quests.accept(acc, 99001);
+  sessions.touch(pid, { mapId: 2 });
+  const seed = seedOfPlayer(acc, pid);
+  // 客户端在 map 2 的进场握手（ce50 i=组 id）
+  handleHeartbeat({ r: '12', pid, map: '2', d: type50Hex(Number(pid), gid) });
+  const permit = battlePermits.get(pid);
+  assert.equal(permit?.mapId, 2, 'permit 签发在地图 2');
+  assert.equal(permit?.groupId, gid);
+
+  // r33 客户端不带 map（真机样本就是没有）
+  const r = handleBattleEnd({ r: '33', pid, bs: '2', mgid: String(gid), seed: String(seed), hp: '50', mp: '10' });
+  assert.equal(statusOf(r), 1, '不再因 reason=map 被拒');
+  const st = quests.stateOf(accounts.findPlayer(pid), 99001);
+  assert.equal(st?.progress, ids.length, '整组怪都计入击杀');
+  quests.setQuestDefs([]);
 });

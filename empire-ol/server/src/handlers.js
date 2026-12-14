@@ -557,18 +557,20 @@ function noteBattleHandshake(pid, mapId, commands = []) {
   if (!owner || owner === '0') return req;
   const i = Number(req.fields?.i ?? 0);
   if (i > 0) {
-    battlePermits.issue({
+    const permit = battlePermits.issue({
       pid: owner, mapId,
       groupId: i,
       seed: seedOfPlayer(accounts.findPlayer(owner), owner),
     });
+    console.log('[permit] issue', owner, 'map', mapId, 'group', i, 'seed', permit?.seed, 'i', i);
   } else if (i === -5) {
     // 没有组 id 也先签：组 id 会在 r=33 的 mgid 里补上（verify 时校验）。
-    battlePermits.issue({
+    const permit = battlePermits.issue({
       pid: owner, mapId,
       groupId: null,
       seed: seedOfPlayer(accounts.findPlayer(owner), owner),
     });
+    console.log('[permit] issue', owner, 'map', mapId, 'group', null, 'seed', permit?.seed, 'i', i);
   }
   return req;
 }
@@ -2690,7 +2692,19 @@ export function handleBattleEnd(params = {}) {
   //   服务端战斗顺手结束掉（尤其是 PvP）。
   const active = battles.get(pid);
   const activeKind = active?.kind || null;
-  const map = mapOf(params);
+  // ★ r=33 不带 map 参数（客户端只回 pid/bs/mgid/p/seed）。以前 mapOf()
+  //   默认成 1，导致非 1 号地图（副本/野外）的战斗凭证因 `reason=map`
+  //   被 strict 拒绝 → 击杀不推进任务。这里按「permit 签发地图 > 会话地图」
+  //   回填，permit 本身就是服务端按当时地图签的，可信。
+  let map = mapOf(params);
+  if (params.map == null) {
+    const livePermit = battlePermits.get(pid);
+    const sess = sessions.get(pid);
+    const liveMapId = Number(livePermit?.mapId ?? sess?.mapId ?? 0) || 0;
+    if (liveMapId && Number(map?.id) !== liveMapId) {
+      map = world.getMap(liveMapId) || map;
+    }
+  }
 
   // 纯 PvP 重发：客户端 PvP 的 r=33 只带 bid（ai.a(cr,int) 的 `i==1` 分支），
   // 会话已经结束 → active=null。直接回空结算，不重复发奖。
@@ -2725,6 +2739,10 @@ export function handleBattleEnd(params = {}) {
           return battleEndResponse({ status: 1, by2: 1, exp: 0, gold: 0, inventory: [] });
         }
         const permitSeed = v.permit?.seed ?? null;
+        console.warn('[battle] permit', pid, 'reason', v.reason,
+          'map', map?.id ?? null, 'mgid', params.mgid ?? null,
+          'seed', params.seed ?? null, 'permitSeed', permitSeed,
+          'permitMap', v.permit?.mapId ?? null, 'permitGroup', v.permit?.groupId ?? null);
         lastBattleLog.set(pid, {
           at: Date.now(), rejected: 'permit', reason: v.reason,
           seedMismatch: v.reason === 'seed',
@@ -2942,7 +2960,11 @@ export function handleBattleEnd(params = {}) {
       });
     }
     // ── 任务进度：击杀 + 拾取 ─────────────────────────────────────
-    const killed = victory ? (group?.members || []).map(m => Number(m.id)).filter(Boolean) : [];
+    // 组成员在 V2 内容是 {id,flag}；内置默认世界是裸数字。两种都要取到 defId，
+    // 否则默认世界的击杀永远推不动任务（bug：map 2 战斗 progress 恒为 0）。
+    const killed = victory
+      ? (group?.members || []).map(m => Number(m && typeof m === 'object' ? m.id : m)).filter(Boolean)
+      : [];
     const questChanges = [
       ...(killed.length ? quests.onKill(acc, killed) : []),
       ...looted.flatMap(it => quests.onItemGain(acc, it.defId, it.count)),
