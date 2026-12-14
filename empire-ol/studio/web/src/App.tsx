@@ -328,6 +328,7 @@ export default function App() {
       ['level', '等级 / 经验', '经验曲线与节奏'],
       ['item', '物品 / 商店', '物品模板、装备、商店'],
       ['skill', '技能', '技能定义与蓝耗'],
+      ['selector', '选择器 / 引用', 'Actor → 投影 → 地图 → 协议字段自检'],
     ].map(([tab, label, desc]) => ({
       key: `content:${tab}`,
       group: '内容' as const,

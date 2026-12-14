@@ -49,7 +49,7 @@ export function deriveActorFromNpc(npc: NpcDef): ActorDef {
   const appearance: ActorDef['appearance'] = { descId };
   if (num(raw.face) !== undefined) appearance.face = num(raw.face);
   if (num(raw.partCode) !== undefined) appearance.partCode = num(raw.partCode);
-  if (num(raw.modelId) !== undefined) appearance.look = num(raw.modelId);
+  // modelId 是 bit3 旧场景字段，不是外观 look；不要再混进 appearance.look。
   return {
     id: Number(id),
     kind: 'npc',
@@ -96,7 +96,6 @@ export function projectActorToNpc(actor: ActorDef): NpcDef {
     name: actor.name || String(payload.name ?? `NPC ${actor.id}`),
     sprite: descId,
   };
-  if (num(payload.modelId) === undefined && num(appearance.look) !== undefined) out.modelId = num(appearance.look);
   if (num(appearance.face) !== undefined) out.face = num(appearance.face);
   if (num(appearance.partCode) !== undefined) out.partCode = num(appearance.partCode);
   if (actor.desc) out.desc = actor.desc;

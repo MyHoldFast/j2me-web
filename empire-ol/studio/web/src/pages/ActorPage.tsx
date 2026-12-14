@@ -369,7 +369,7 @@ function ActorInspector({
               </Col>
             </Row>
 
-            <Form.Item label="外观（descId / face / partCode）" style={{ marginBottom: 8 }}>
+            <Form.Item label="外观（descId / face / partCode）" style={{ marginBottom: 4 }}>
               <Space wrap>
                 <Space size={4}>
                   <span className="inline-hint">desc</span>
@@ -386,10 +386,13 @@ function ActorInspector({
                   />
                 </Space>
                 <Space size={4}>
-                  <span className="inline-hint">partCode</span>
+                  <span className="inline-hint">partCode（仅预览）</span>
                   <NumCell width={86} min={0} max={255} value={partCode} onChange={x => onPatch(a => { a.appearance = { ...(a.appearance ?? {}), partCode: x }; })} />
                 </Space>
               </Space>
+              <div className="inline-hint" style={{ marginTop: 4 }}>
+                partCode 只对玩家装备写进 bz 高字节生效；NPC/地图怪的 ba 只发短整型 sprite，这里改了只影响预览。
+              </div>
             </Form.Item>
 
             <Form.Item label="描述" style={{ marginBottom: 8 }}>

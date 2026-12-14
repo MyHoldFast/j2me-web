@@ -33,7 +33,10 @@ export interface SaveResponse extends ValidationResult {
 
 export interface StudioStatus {
   project: { id: string; name: string; fullName: string; studio: string; env: string };
-  data: { file: string; stamp: WorldStamp | null; loadError?: string };
+  data: {
+    file: string; stamp: WorldStamp | null; loadError?: string;
+    content?: { file: string; exists: boolean; mtime?: string; newerThanRuntime: boolean };
+  };
   validation: { ok: boolean; errors: number; warnings: number; first?: string };
   counts: { maps: number; placements: number; entities: number; actors: number; tiles: number; props: number };
   revisions: { count: number; active: string | null };

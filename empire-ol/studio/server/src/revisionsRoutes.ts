@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import type { WorldV2 } from '@empire/studio-shared';
 import { validateWorld } from '@empire/studio-shared';
@@ -153,6 +155,22 @@ export async function registerRevisionRoutes(
     }
     const game = await probeGameServer();
     const revs = revisions.list();
+    // 运行时 world.json 与内容包谁更新：内容包更新却不生效时，总览/选择器页要明确提示。
+    const contentFile = process.env.EMPIRE_CONTENT_FILE
+      || path.join(config.repoRoot, 'server', 'content', 'world.v2.json');
+    let content: { file: string; exists: boolean; mtime?: string; newerThanRuntime: boolean } = {
+      file: contentFile, exists: false, newerThanRuntime: false,
+    };
+    try {
+      const st = fs.statSync(contentFile);
+      const runtimeMs = stamp?.mtime ? Date.parse(stamp.mtime) : 0;
+      content = {
+        file: contentFile,
+        exists: true,
+        mtime: st.mtime.toISOString(),
+        newerThanRuntime: st.mtimeMs > runtimeMs,
+      };
+    } catch { /* 内容包不存在 */ }
     return {
       project: {
         id: publicBranding.id,
@@ -165,6 +183,7 @@ export async function registerRevisionRoutes(
         file: store.dataFile,
         stamp,
         loadError,
+        content,
       },
       validation,
       counts,

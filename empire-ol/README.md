@@ -1,6 +1,6 @@
-# 烬野 / Emberwild 逆向工程与重制工作目录
+# 王者帝国 / King's Empire 逆向工程与重制工作目录
 
-> **品牌**：交付产物统一使用 **烬野 / Emberwild**（烬野纪元 / Emberwild Chronicles），
+> **品牌**：交付产物统一使用 **王者帝国 / King's Empire**（王者帝国OL / King's Empire Online），制作商 xiaochao，
 > 配置与原创 Logo 资源在 [`branding/`](branding/README.md)。
 > 下文出现的 `Empire Online`、`lakoo`、`帝国OL` 等名称只用于标识被研究的原作，
 > 已通过 `tools/apply-branding.mjs` 在客户端 / 服务端 / 创作台出口处替换。
@@ -50,11 +50,37 @@ empire-ol/
 4. **JAR 服务器全关**：`221.130.*:9090` 等 IP 超时，`acc1.lakoo.net:8081` 空响应。APK 的 `www.fooapp.com/empire/api/version.json` 仍返回 200。
 5. **反编译可行**：CFR 实测全量输出 7.5 万行 Java；但缺 `javax.microedition.*` 依赖，不能直接 javac 编译，需 MicroEmulator/J2ME Loader 提供 API。
 
+## 运行时技术栈（客户端）
+
+这不是“自研现代引擎”，而是 **J2ME / MIDP-1.0 / CLDC-1.0** 的老式客户端：
+
+| 层 | 技术 | 证据 |
+|---|---|---|
+| 运行环境 | CLDC-1.0 / MIDP-1.0，Java 1.4 class | `jar/META-INF/MANIFEST.MF`、class major 45 |
+| UI / 画布 | `javax.microedition.lcdui.Image` + `Graphics` | `decompiled/ar.java`、`bi.java` |
+| 资源包 | JAR 内 `getResourceAsStream("/ani/...")` | `ar.java:586-620` |
+| 精灵格式 | 私有格式：索引色 PNG（PLTE/tRNS）+ 5 字节帧记录 + 动画描述 | `/ani/99`、`1k`、`2k`、`0-17`；`ar.java:625-645` |
+| 角色拼装 | 客户端本地 `ar.a(model, partCode, gender)` 按 7000/8000/3000 段替换 sprite | `ar.java:177-222` |
+| 网络 | HTTP `GET /m/h?r=...` + 裸二进制 `DataInputStream` | `ag.java`、`ai.java` |
+| 本地存储 | RMS `RecordStore`（区服地址等） | `av.java:887`；`MANIFEST.md` RMS 章节 |
+
+**已验证 / 仍需谨慎的边界**：
+
+- 已验证：JAR 资源路径、5 字节帧记录、part 段替换、r13 位段顺序、`bz` 高低字节、RMS。
+- 已验证：NPC/地图怪的 `ba` 只发 **i16 sprite**，没有 partCode 高字节（`protocol.js:baSegment`）。
+- 已验证：玩家 `bz` 高字节的 partCode 来自**装备**，不是 Actor 外观（`items.applyPartCode`）。
+- 仍属推断/未完全验证：战斗怪物定义的 `bz` 高字节是否被客户端当作 partCode 使用；目前未接入，
+  所以编辑器把 NPC/怪物的 `partCode` 标成“仅预览”，不当作运行时字段。
+- 双数据源：游戏端优先读 `server/.data/world.json`；`server/content/world.v2.json` 只有
+  显式 `EMPIRE_CONTENT_FILE` 才优先。两边不一致时以运行时的 `.data` 为准，创作台会给出提示。
+
 ## 已落地的基础设施
 
 - **本地服务端**：`server/`，Node.js，环境变量配置，请求原样抓包落盘
-- **创作工作台**：`studio/`，独立前后端；编辑地图/NPC/怪物/战斗/物品/技能，
-  产出 `server/.data/world.json` 供游戏服务端消费（`studio/README.md`）
+- **创作工作台**：`studio/`，独立前后端；编辑地图/NPC/怪物/战斗/物品/技能/任务/等级，
+  产出 `server/.data/world.json` 供游戏服务端消费；「美术创作」页做索引色精灵
+  编辑、动画/部件预览、P2 JAR 注入与资产包导出；发布页做 revision/diff/回滚/门禁
+  （`studio/README.md`、`ART-SYSTEM.md`）
 - **JAR patch**：`tools/patch-jar.mjs`（URL 常量）+ `tools/patch-av-static.mjs`（区服表静态初始化）
 - **协议校验**：`tools/verify-response.mjs` 用客户端解析逻辑反向验证响应字节
 - **一键脚本**：`tools/e2e.sh`（patch → 部署 → 校验 → 打印操作指引）

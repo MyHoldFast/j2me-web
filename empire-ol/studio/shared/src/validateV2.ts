@@ -236,6 +236,16 @@ export function validateWorldV2(input: unknown): ValidationResult {
         const hasDesc = Number.isFinite(Number(a.appearance?.descId)) || Number.isFinite(Number(a.npc?.sprite));
         if (!hasDesc) warn(`${ap}.appearance.descId`, 'NPC 没有外观 descId，投影会回落到 212');
       }
+      // 运行时选择器自检：desc 必须在人形/怪物段，partCode 只对玩家装备生效。
+      const desc = Number(a.appearance?.descId
+        ?? (a.kind === 'monster' ? a.monster?.bz : a.npc?.sprite) ?? 0);
+      if ((a.kind === 'npc' || a.kind === 'monster') && desc > 0 && desc < 200) {
+        warn(`${ap}.appearance.descId`, `desc ${desc} 属于道具/特效模型段（<200），NPC/怪物通常画不出人形`);
+      }
+      const partCode = Number(a.appearance?.partCode ?? 0);
+      if ((a.kind === 'npc' || a.kind === 'monster') && partCode > 0) {
+        warn(`${ap}.appearance.partCode`, 'NPC/地图怪物 ba 只发短整型 sprite，partCode 不会生效；换装请改 descId');
+      }
       if (a.kind === 'monster') {
         const shorts = Array.isArray(a.monster?.shorts) ? a.monster.shorts : [];
         if (shorts.length && shorts.length !== 15) warn(`${ap}.monster.shorts`, `战斗属性应为 15 个 short，当前 ${shorts.length}`);

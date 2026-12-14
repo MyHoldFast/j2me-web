@@ -840,3 +840,18 @@ body {
 .spr-runtime-table code { font-family: var(--s2-mono); font-size: 10px; color: var(--s2-gold); background: rgba(231,183,94,.08); padding: 0 3px; border-radius: 3px; }
 .spr-usage-desc { margin-top: 7px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 9px; color: var(--s2-faint); }
 .spr-usage-desc .ant-tag { margin-inline-end: 0; font-size: 9px; line-height: 15px; padding-inline: 4px; }
+
+/* 选择器 / 引用自检：Actor → 旧目录投影 → 地图摆放 → 协议字段 */
+.sel-page { display: flex; flex-direction: column; }
+.sel-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.sel-kpis > div { display: flex; align-items: baseline; gap: 6px; padding: 8px 10px; border: 1px solid var(--s2-line); border-radius: 8px; background: var(--s2-panel-2); }
+.sel-kpis b { font-size: 17px; color: var(--s2-text); font-family: var(--s2-mono); }
+.sel-kpis span { font-size: 10px; color: var(--s2-muted); }
+.sel-kpis .bad b { color: var(--s2-red); }
+.sel-kpis .warn b { color: var(--s2-gold); }
+.sel-contract td { vertical-align: top; }
+.sel-contract td:first-child { white-space: nowrap; }
+.sel-actor { display: flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; color: var(--s2-text-2); font-size: 11px; text-align: left; cursor: pointer; }
+.sel-actor:hover { color: var(--s2-gold); }
+.sel-actor .ant-tag { margin-inline-end: 0; font-size: 9px; line-height: 16px; padding-inline: 4px; }
+.sel-actor .mono { color: var(--s2-faint); font-size: 9px; }

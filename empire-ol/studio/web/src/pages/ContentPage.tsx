@@ -12,12 +12,13 @@ import { QuestPage } from './QuestPage';
 import { LevelPage } from './LevelPage';
 import { ItemPage } from './ItemPage';
 import { SkillPage } from './SkillPage';
+import { SelectorPage } from './SelectorPage';
 
 interface Props {
   onNavigate: (page: PageKey) => void;
 }
 
-const CONTENT_TABS = ['entity', 'battle', 'quest', 'level', 'item', 'skill'] as const;
+const CONTENT_TABS = ['entity', 'battle', 'quest', 'level', 'item', 'skill', 'selector'] as const;
 
 function contentTabFromHash(): string | null {
   const parts = window.location.hash.replace(/^#\/?/, '').split('/');
@@ -134,6 +135,11 @@ export function ContentPage({ onNavigate }: Props) {
               key: 'skill',
               label: <span><CheckCircleOutlined /> 技能</span>,
               children: <SkillPage />,
+            },
+            {
+              key: 'selector',
+              label: <span><BranchesOutlined /> 选择器 / 引用</span>,
+              children: <SelectorPage />,
             },
           ]}
         />
