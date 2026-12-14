@@ -436,7 +436,9 @@ if (isMain) {
       console.warn(`[world] EMPIRE_WORLD_SOURCE=content → 忽略 PG 里的 ${dbMaps.length} 张图，`
         + '以本地内容包/内置默认为准（库里地图不会被删除）');
     } else if (dbMaps.length) {
-      const n = world.applyDbMaps(dbMaps);
+      // mergeContentOnly：PG 里没有、但内容包有的图（如 121 家园）要补进来，
+      // 客户端 Home 菜单固定 ce type4 m=121。
+      const n = world.applyDbMaps(dbMaps, { mergeContentOnly: true });
       console.log(`[db] world maps loaded: ${n}`);
       console.warn(`[world] 运行内容以 **PG 的 ${n} 张图** 为准（创作台写入）；`
         + '改动 content/world.v2.json 或内置默认不会生效。'

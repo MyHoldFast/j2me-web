@@ -5786,6 +5786,416 @@
         }
       ],
       "legacy": {}
+    },
+    {
+      "id": 121,
+      "name": "家园",
+      "width": 12,
+      "height": 12,
+      "layers": 1,
+      "tiles": [
+        {
+          "id": 491,
+          "cols": 4,
+          "rows": 2
+        }
+      ],
+      "grid": [
+        [
+          0,
+          3,
+          6,
+          1,
+          4,
+          7,
+          2,
+          5,
+          0,
+          3,
+          6,
+          1
+        ],
+        [
+          5,
+          0,
+          3,
+          6,
+          1,
+          4,
+          7,
+          2,
+          5,
+          0,
+          3,
+          6
+        ],
+        [
+          2,
+          5,
+          0,
+          3,
+          6,
+          1,
+          4,
+          7,
+          2,
+          5,
+          0,
+          3
+        ],
+        [
+          7,
+          2,
+          5,
+          0,
+          3,
+          6,
+          1,
+          4,
+          7,
+          2,
+          5,
+          0
+        ],
+        [
+          4,
+          7,
+          2,
+          5,
+          0,
+          0,
+          0,
+          0,
+          4,
+          7,
+          2,
+          5
+        ],
+        [
+          1,
+          4,
+          7,
+          2,
+          0,
+          0,
+          0,
+          0,
+          1,
+          4,
+          7,
+          2
+        ],
+        [
+          6,
+          1,
+          4,
+          7,
+          0,
+          0,
+          0,
+          0,
+          6,
+          1,
+          4,
+          7
+        ],
+        [
+          3,
+          6,
+          1,
+          4,
+          0,
+          0,
+          0,
+          0,
+          3,
+          6,
+          1,
+          4
+        ],
+        [
+          0,
+          3,
+          6,
+          1,
+          4,
+          7,
+          2,
+          5,
+          0,
+          3,
+          6,
+          1
+        ],
+        [
+          5,
+          0,
+          3,
+          6,
+          1,
+          4,
+          7,
+          2,
+          5,
+          0,
+          3,
+          6
+        ],
+        [
+          2,
+          5,
+          0,
+          3,
+          6,
+          1,
+          4,
+          7,
+          2,
+          5,
+          0,
+          3
+        ],
+        [
+          7,
+          2,
+          5,
+          0,
+          3,
+          6,
+          1,
+          4,
+          7,
+          2,
+          5,
+          0
+        ]
+      ],
+      "walk": [
+        [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false
+        ],
+        [
+          false,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false
+        ],
+        [
+          false,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false
+        ],
+        [
+          false,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false
+        ],
+        [
+          false,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false
+        ],
+        [
+          false,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false
+        ],
+        [
+          false,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false
+        ],
+        [
+          false,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false
+        ],
+        [
+          false,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false
+        ],
+        [
+          false,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false
+        ],
+        [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      ],
+      "entry": {
+        "x": 240,
+        "y": 240,
+        "dir": 3
+      },
+      "spawn": {
+        "x": 240,
+        "y": 240,
+        "dir": 3
+      },
+      "world": {
+        "x": 40,
+        "y": 60,
+        "levelMin": 1,
+        "levelMax": 10
+      },
+      "placements": {
+        "npcs": [],
+        "objects": [],
+        "mobs": [],
+        "props": [
+          {
+            "propId": 9002,
+            "gx": 2,
+            "gy": 2,
+            "frame": 1,
+            "anim": false
+          },
+          {
+            "propId": 9007,
+            "gx": 9,
+            "gy": 2,
+            "frame": 1,
+            "anim": false
+          },
+          {
+            "propId": 9007,
+            "gx": 2,
+            "gy": 9,
+            "frame": 1,
+            "anim": false
+          }
+        ],
+        "portals": [
+          {
+            "portalId": 1,
+            "x": 10,
+            "y": 9,
+            "targetMapId": 1,
+            "targetX": 48,
+            "targetY": 48
+          }
+        ]
+      },
+      "resources": [],
+      "legacy": {}
     }
   ],
   "playerDefaults": {

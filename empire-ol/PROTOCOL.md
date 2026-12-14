@@ -1024,6 +1024,16 @@ bu + (i16 aj, utf ak, i8 al) ×3（三种材料） + i32 as, i32 at, i32 au（�
   `xfarmproduce <slot> <workers> <item1> <item2>`、
   `xfarmharvest <slot>`、`xfarmupgrade|guarder|steal`（暂回 unsupported）。
 
+## 十七·家园（12-15）
+
+- 客户端 `Home → Into the home` 固定 `ce type4 e=10 f=10 m=121`
+  （bi.java:13667 `ce.b(10,10,pid,121)`）。服务端按普通地图处理：
+  pendingMaps=121 → r13 头 n3=121 → 客户端 `ai.aJ=121`。
+- 121 号图是室内图：12×12、边界 walk=false、落点 (10,10)；
+  (10,9) 放传送门回 1 号图（移动后 `world.portalAt` 写入 pendingMaps）。
+- PG 权威模式启动时 `applyDbMaps(...,{mergeContentOnly:true})`：
+  只合并 PG 缺失的 content-only 地图（121），不覆盖库里已有的图。
+
 ## 十八、r=33 结算声明的校验（12-13 反作弊）
 
 ### 18.1 客户端上报的字段（ai.a(cr,int) @ ai.java:2037-2097）

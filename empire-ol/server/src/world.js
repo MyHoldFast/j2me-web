@@ -851,11 +851,28 @@ export class WorldStore {
   }
 
   /** 用 PG 里的地图数据替换内存地图（启动时调用；行可直接是对象或 JSON 字符串） */
-  applyDbMaps(rows = []) {
+  applyDbMaps(rows = [], opts = {}) {
     const list = (Array.isArray(rows) ? rows : [])
       .map(r => (typeof r === 'string' ? JSON.parse(r) : r))
       .filter(m => m && Number(m.id) > 0);
     if (!list.length) return 0;
+    // ★ PG 是权威地图，但内容包里可能有「库里没有」的图（如 121 家园，
+    //   客户端 Home 菜单硬编码 ce type4 m=121）。生产启动时传
+    //   `{ mergeContentOnly: true }`，只补库里没有的 id，不覆盖已有图。
+    //   默认关闭：单测/导出等场景要求 applyDbMaps 严格等于入参。
+    if (opts.mergeContentOnly) {
+      try {
+        const packFile = process.env.EMPIRE_CONTENT_FILE
+          || path.join(HERE, '..', 'content', 'world.v2.json');
+        const pack = JSON.parse(fs.readFileSync(packFile, 'utf8'));
+        if (isWorldV2(pack)) {
+          const have = new Set(list.map(m => Number(m.id)));
+          for (const m of denormalizeV2(pack).maps) {
+            if (!have.has(Number(m.id))) list.push(m);
+          }
+        }
+      } catch { /* 内容包不存在时只跑 PG 地图 */ }
+    }
     this.state.maps = list;
     return this.state.maps.length;
   }
