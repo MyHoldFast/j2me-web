@@ -17,6 +17,7 @@ import * as pets from './pets.js';
 import * as wedding from './wedding.js';
 import * as economy from './economy.js';
 import * as team from './team.js';
+import * as farm from './farm.js';
 import * as push from './push.js';
 
 /** URL 解码：客户端用 URLEncoder，空格会变成 '+'。 */
@@ -295,6 +296,30 @@ export function dispatchXCommand(player, raw, deps = {}) {
       if (q) result = quests.claim(player, id);
       else if (activities.activityDef(id)) result = activities.claim(player, id);
       else result = { ok: false, reason: 'unknown_reward', id };
+      break;
+    }
+
+    // ── 农场（最小闭环）：创建/拆除/生产/收获
+    case 'xfarmcreate': {
+      result = farm.create(player, num(args[0]) || 1);
+      break;
+    }
+    case 'xfarmdelete': {
+      result = farm.remove(player);
+      break;
+    }
+    case 'xfarmproduce': {
+      result = farm.produce(player, num(args[0]), { workers: num(args[1]) || 1 });
+      break;
+    }
+    case 'xfarmharvest': {
+      result = farm.harvest(player, num(args[0]));
+      break;
+    }
+    case 'xfarmupgrade':
+    case 'xfarmguarder':
+    case 'xfarmsteal': {
+      result = { ok: false, reason: 'unsupported', command: name };
       break;
     }
 

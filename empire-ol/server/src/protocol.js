@@ -1430,7 +1430,7 @@ function csRecord(it = {}) {
   }
   return Buffer.concat(parts);
 }
-export function shopFarmResponse(status = 2, rows = []) {
+export function shopFarmResponse(status = 2, rows = [], label = null) {
   if (status === 2) {
     const parts = [u8(105), i16(2), u8(Math.min(rows.length, 127))];
     for (const r of rows) parts.push(csRecord(r));
@@ -1440,7 +1440,8 @@ export function shopFarmResponse(status = 2, rows = []) {
     // t 对象：[u8 n][每条 a,c,g(u8)+n4(i32)] + a(UTF) b(u8) c(i32)
     const parts = [u8(105), i16(1), u8(Math.min(rows.length, 127))];
     for (const r of rows) parts.push(u8(r.a ?? 0), u8(r.c ?? 0), u8(r.g ?? 0), i32(r.seconds ?? 0));
-    parts.push(utf(rows[0]?.label ?? ''), u8(rows[0]?.b ?? 0), i32(rows[0]?.totalSeconds ?? 0));
+    const tail = label || rows[0] || {};
+    parts.push(utf(tail.label ?? ''), u8(tail.b ?? 0), i32(tail.totalSeconds ?? 0));
     return Buffer.concat(parts);
   }
   // status===3：单条 cs + bi.e(u8) + bi.h 秒数(i32)

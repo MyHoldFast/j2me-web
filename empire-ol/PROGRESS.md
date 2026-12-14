@@ -1209,6 +1209,42 @@ base36 时间戳本身含数字 → 数字 id 会撞（点 A 读到 B），且�
   用例（permit 地图结算 + 整组击杀计数）；
   server **676 单测（675 通过 + 1 PG 跳过）**；`content:check` OK。
 
+### 5.84 农场最小闭环（状态 + r105 三模式 + xfarm 命令 + 进农场）
+
+- **服务端**（新 `server/src/farm.js`）：
+  - `player.farm`：类型/农场点/4 栋建筑（池塘/矿场/森林/田地）；
+  - r105：type=1 生产总览（t 对象计时）、type=2 建设管理
+    （cs 列表）、type=3 建筑详情（ai.p case 3 布局）；
+  - `xfarmcreate <1..5>` / `xfarmdelete` / `xfarmproduce <slot> <workers>`
+    / `xfarmharvest <slot>`，生产时长按建筑类型 30–90s；
+  - 进入农场：ce type4 `m=0x20000000|owner`（bi.java:19201
+    `co.d(pid)`，e/f=10/10）→ pendingMaps 保留农场 id；
+  - r13 bit25（0x2000000）农场段：`u8 4 / i32 owner / UTF name /
+    i16 points / u8 aY,aZ,ba / u8 n / 每栋 kind,level,slot,objId,layer,flag`
+    （ai.g(dis) @ ai.java:3046）。
+- **真机**（客户端主菜单 → Home → …）：
+  - 「创建农场」→ 类型窗（普通/矿产/农业/林业/渔业）→ 选普通 →
+    `xfarmcreate 1`，`/api/admin/player` 出现 4 栋建筑；
+  - 「生产总览」窗口显示：农场主 / 农场点 0 / 4 栋建筑 / 守卫「无」
+    （`/tmp/farm-overview.png`）；
+  - 「建设管理」打开 ck 列表（4 行）；
+  - 「进入农场」→ 客户端 `ai.aJ=536870936`（0x20000000|24），
+    农场图场景里 4 个 ap 的 `a` 分别被写成 1/2/3/4
+    （运行时 `CO_N` dump：e=13/14/9/7，对应 layer 1/2/8/9）。
+- **踩坑**：
+  - 客户端在普通地图也请求 bit25，非农场图必须回 `u8(0)`，
+    否则后续段错位、客户端退回登录；
+  - r13 的 `d` 里也会带 ce type4（农场 entry 就在 r13），
+    以前只在 r12 分发 → 农场进不去；
+  - 农场图 id 会被 `world.getMap` 回落成 1，`enterMapFor` 必须保留原 id。
+- **未完成**：农场里「点击建筑 → 生产/收获」这步在当前 headless
+  键位驱动下打不开建筑菜单（客户端需要农场 ba/建筑交互），
+  生产/收获命令与 r105 详情已有单测；下一步补农场建筑的
+  ba/精灵交互。
+- 测试：`server/test/farm.test.js`（创建/生产/收获/r105 三模式/
+  xfarm 命令/ce type4 进农场 + bit25 段）；
+  server **681 单测（680 通过 + 1 PG 跳过）**；`content:check` OK。
+
 ### 6. 验证
 
 - server：**660 单测（659 通过 + 1 条 PG 按需跳过）**，新增
